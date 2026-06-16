@@ -185,16 +185,6 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         timeout-minutes: 5
 
-      - name: Patch pre-commit for line-ending
-        id: patched-pre-commit-config
-        run: |
-          # We use the patched file as cache key,
-          # but it only works if it's a child of GITHUB_WORKSPACE
-          TEMP_FILE=${{ github.workspace }}/.pre-commit-config.patched.yaml
-          sed '/id: mixed-line-ending/a\        args: [ --fix=lf ]' .pre-commit-config.yaml > $TEMP_FILE
-          diff --unified .pre-commit-config.yaml $TEMP_FILE || true
-          echo "path=$TEMP_FILE" | tee $GITHUB_OUTPUT
-
       - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: taplo-cli@0.9.3
@@ -214,8 +204,6 @@ jobs:
       #   instead in `test-web-app`.
       # - `powrap`: Run in `docs`
       - uses: ./.github/actions/use-prek
-        with:
-          config-file: ${{ steps.patched-pre-commit-config.outputs.path }}
         env:
           SKIP: clippy,fmt,cspell,ruff-check,ruff-format,pyright,eslint,prettier,vue-tsc,deptry,sqlfluff,sqlfluff-in-python,powrap
         timeout-minutes: 5
