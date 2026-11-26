@@ -156,11 +156,11 @@ const deviceInfo = computed(() => {
 }
 
 .badge-active {
-  @include ms.font('label-md-medium');
+  @include ms.font('label-sm-emphasis');
   position: absolute;
   top: 1rem;
   right: 1rem;
-  background: ms.color('surface-brand-default-subtle-hover');
+  background: ms.color('surface-brand-default-subtle');
   color: ms.color('text-brand-default');
   flex-shrink: 0;
   padding: ms.spacing('padding-sm') ms.spacing('padding-lg');
