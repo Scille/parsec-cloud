@@ -46,7 +46,6 @@
     z-index: 2;
 
     &-item {
-      color: ms.color('text-base-description');
       transition: all 150ms linear;
       display: flex;
       gap: ms.spacing('gap-3xl');
@@ -54,6 +53,7 @@
       &::part(native) {
         justify-content: flex-start;
         padding: ms.spacing('padding-2xl') ms.spacing('padding-lg') !important;
+        --color: #{ms.color('text-base-description')};
         --background: #{ms.color('surface-neutral-default-subtle')};
         --background-hover: #{ms.color('surface-neutral-default-subtle-hover')};
         border-radius: ms.radius('lg');
@@ -65,7 +65,9 @@
       }
 
       &:hover {
-        color: ms.color('text-neutral-default-hover');
+        &::part(native) {
+          --color: #{ms.color('text-neutral-default-hover')};
+        }
 
         ion-icon {
           color: ms.color('icon-neutral-default-hover');
@@ -85,7 +87,7 @@
     }
 
     #trigger-customer-area-button {
-      color: ms.color('text-brand-default');
+      --color: #{ms.color('text-brand-default')};
       border-radius: ms.radius('lg');
       width: 100%;
 
@@ -96,7 +98,7 @@
       }
 
       &:hover {
-        color: ms.color('text-brand-default-hover');
+        --color: #{ms.color('text-brand-default-hover')};
 
         &::before {
           width: 100%;
