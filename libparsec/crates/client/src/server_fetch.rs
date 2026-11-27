@@ -392,6 +392,118 @@ pub(crate) async fn server_fetch_versions_workspace_manifest(
     Ok(manifests)
 }
 
+/// Fetch the given versions of a manifest, using as few `vlob_read_versions`
+/// requests as possible.
+///
+/// `vlob_id` can be the realm ID (i.e. the workspace manifest), in which case it
+/// is returned as a `ChildManifest::Folder`.
+///
+/// Unlike `server_fetch_child_manifests`, this is not best effort: all requested
+/// versions must be returned by the server and be valid, otherwise an error is
+/// returned. The manifests are returned in the same order as `versions`.
+pub(crate) async fn server_fetch_manifest_versions(
+    cmds: &AuthenticatedCmds,
+    certificates_ops: &CertificateOps,
+    realm_id: VlobID,
+    vlob_id: VlobID,
+    versions: &[VersionInt],
+) -> Result<Vec<ChildManifest>, ServerFetchVersionsManifestError> {
+    let mut manifests = Vec::with_capacity(versions.len());
+
+    for chunk in versions.chunks(VLOB_READ_BATCH_MAX_ITEMS) {
+        let VlobVersionsData {
+            needed_common_certificate_timestamp,
+            needed_realm_certificate_timestamp,
+            items,
+        } = fetch_versions_vlob(
+            cmds,
+            realm_id,
+            chunk.iter().map(|version| (vlob_id, *version)),
+        )
+        .await?;
+
+        // The server returns the items in the order they were requested, but omits
+        // the ones it doesn't have instead of returning an error.
+        if items.len() != chunk.len() {
+            return Err(anyhow::anyhow!(
+                "Server didn't return all requested versions of vlob {vlob_id}"
+            )
+            .into());
+        }
+
+        for (
+            version,
+            (item_vlob_id, key_index, expected_author, expected_version, expected_timestamp, blob),
+        ) in chunk.iter().zip(items)
+        {
+            // `expected_version` comes from the server, so validation alone doesn't
+            // guarantee we got the version we asked for.
+            if item_vlob_id != vlob_id || expected_version != *version {
+                return Err(anyhow::anyhow!(
+                    "Server returned version {expected_version} of vlob {item_vlob_id}, expected version {version} of vlob {vlob_id}"
+                )
+                .into());
+            }
+
+            let outcome = if vlob_id == realm_id {
+                certificates_ops
+                    .validate_workspace_manifest(
+                        needed_realm_certificate_timestamp,
+                        needed_common_certificate_timestamp,
+                        realm_id,
+                        key_index,
+                        expected_author,
+                        expected_version,
+                        expected_timestamp,
+                        &blob,
+                    )
+                    .await
+                    .map(ChildManifest::Folder)
+            } else {
+                certificates_ops
+                    .validate_child_manifest(
+                        needed_realm_certificate_timestamp,
+                        needed_common_certificate_timestamp,
+                        realm_id,
+                        key_index,
+                        vlob_id,
+                        expected_author,
+                        expected_version,
+                        expected_timestamp,
+                        &blob,
+                    )
+                    .await
+            };
+
+            let manifest = outcome.map_err(map_validate_versions_manifest_error)?;
+            manifests.push(manifest);
+        }
+    }
+
+    Ok(manifests)
+}
+
+fn map_validate_versions_manifest_error(
+    err: CertifValidateManifestError,
+) -> ServerFetchVersionsManifestError {
+    match err {
+        CertifValidateManifestError::Offline(e) => ServerFetchVersionsManifestError::Offline(e),
+        CertifValidateManifestError::Stopped => ServerFetchVersionsManifestError::Stopped,
+        CertifValidateManifestError::NotAllowed => ServerFetchVersionsManifestError::NoRealmAccess,
+        CertifValidateManifestError::RealmDeleted => ServerFetchVersionsManifestError::RealmDeleted,
+        CertifValidateManifestError::InvalidManifest(err) => {
+            ServerFetchVersionsManifestError::InvalidManifest(err)
+        }
+        CertifValidateManifestError::InvalidCertificate(err) => {
+            ServerFetchVersionsManifestError::InvalidCertificate(err)
+        }
+        CertifValidateManifestError::InvalidKeysBundle(err) => {
+            ServerFetchVersionsManifestError::InvalidKeysBundle(err)
+        }
+        CertifValidateManifestError::Internal(err) => err.context("Cannot validate vlob").into(),
+    }
+}
+
 struct VlobVersionsData {
     needed_common_certificate_timestamp: DateTime,
     needed_realm_certificate_timestamp: DateTime,
