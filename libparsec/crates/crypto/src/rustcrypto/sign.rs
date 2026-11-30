@@ -1,6 +1,7 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
-use ed25519_dalek::{Signature, Signer, Verifier};
+use ed25519_dalek::{Signature, Signer, Verifier, rand_core::UnwrapErr};
+use rand::rngs::SysRng;
 use serde::{Deserialize, Serialize};
 use serde_bytes::Bytes;
 
@@ -36,7 +37,7 @@ impl SigningKey {
     }
 
     pub fn generate() -> Self {
-        Self(ed25519_dalek::SigningKey::generate(&mut rand8::rngs::OsRng))
+        Self(ed25519_dalek::SigningKey::generate(&mut UnwrapErr(SysRng)))
     }
 
     /// Sign the message and prefix it with the signature.

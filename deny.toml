@@ -77,6 +77,9 @@ db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
 # The lint level for crates that have been yanked from their source registry
 yanked = "warn"
+
+unused-ignored-advisory = "deny" # Setting to deny to force cleaning up ignored advisories.
+
 # A list of advisory IDs to ignore. Note that ignored advisories will still
 # output a note when they are encountered.
 # https://embarkstudios.github.io/cargo-deny/checks/advisories/cfg.html#the-ignore-field-optional
@@ -125,6 +128,13 @@ A fix is available at https://github.com/transact-rs/sqlx/commit/10462fa4414c6c7
 id = "RUSTSEC-2026-0543"
 reason = """
 We need to migrate, but should be a dedicated task (https://github.com/Scille/parsec-cloud/issues/13841)
+"""
+
+# FIXME: https://github.com/RustCrypto/nacl-compat/pull/192
+[[advisories.ignore]]
+id = "RUSTSEC-2026-0620"
+reason = """
+We do not use the avx512 backend `--cfg curve25519_dalek_backend`
 """
 
 

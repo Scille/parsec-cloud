@@ -145,7 +145,7 @@ data-encoding = { version = "2.11.0", default-features = false }                
 dialoguer = { version = "0.12.0", default-features = false }
 digest = { version = "0.10.7", default-features = false }
 dirs = { version = "7.0.0", default-features = false }
-ed25519-dalek = { version = "2.2.0", default-features = false }
+ed25519-dalek = { version = "3.0.0", default-features = false }
 email-address-parser = { version = "2.0.2", default-features = false }
 env_logger = { version = "0.11.10", default-features = false }
 error_set = { version = "0.9.1", default-features = false }
@@ -227,7 +227,7 @@ widestring = { version = "1.2.1", default-features = false }
 windows-sys = { version = "0.61.2", default-features = false }
 winfsp_wrs = { version = "0.4.1", default-features = false }
 winfsp_wrs_build = { version = "0.4.1", default-features = false }
-x25519-dalek = { version = "2.0.1", default-features = false }
+x25519-dalek = { version = "3.0.0", default-features = false }
 x509-cert = { version = "0.3.0", default-features = false }
 zeroize = { version = "1.8.2", default-features = false }
 zstd = { version = "0.14.0", default-features = false }
