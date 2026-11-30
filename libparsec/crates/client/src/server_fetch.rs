@@ -41,7 +41,7 @@ pub(crate) enum ServerFetchManifestError {
 
 /// Maximum number of vlobs the server accepts in a single `vlob_read_batch` request
 /// (see `VLOB_READ_REQUEST_ITEMS_LIMIT` in the server).
-const VLOB_READ_BATCH_MAX_ITEMS: usize = 1000;
+pub(crate) const VLOB_READ_BATCH_MAX_ITEMS: usize = 1000;
 
 pub(crate) async fn server_fetch_child_manifest(
     cmds: &AuthenticatedCmds,
