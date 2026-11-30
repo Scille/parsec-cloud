@@ -603,7 +603,8 @@ async fn replaced_then_renamed(env: &TestbedEnv) {
 
 /// Many unrelated changes occur in the parent folder between the replacing entry's
 /// first version and the replacement: the folder version doing the replacement is
-/// far from the one at the entry's first version timestamp.
+/// far from the one at the entry's first version timestamp (but still within the
+/// search window, i.e. 10 versions).
 #[parsec_test(testbed = "minimal_client_ready", with_server)]
 async fn replaced_with_many_folder_versions_in_between(env: &TestbedEnv) {
     let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
@@ -614,15 +615,9 @@ async fn replaced_with_many_folder_versions_in_between(env: &TestbedEnv) {
             let bar_v1 = last_file_manifest(builder, wksp1_bar_txt_id);
             let new_v1 = create_file(builder, "alice@dev1", wksp1_id, wksp1_id, b"imported");
 
-            for i in 0..50 {
-                let other_id = builder
-                    .create_or_update_file_manifest_vlob("alice@dev1", wksp1_id, None, wksp1_id)
-                    .map(|e| e.manifest.id);
-                let name: EntryName = format!("other{i}.txt").parse().unwrap();
-                builder
-                    .create_or_update_workspace_manifest_vlob("alice@dev1", wksp1_id)
-                    .customize_children([(name, Some(other_id))].into_iter());
-            }
+            // 9 versions in between, so the replacement is the 10th version
+            // after the anchor (the last one of the search window)
+            add_unrelated_root_versions(builder, wksp1_id, 9);
 
             let root = builder
                 .create_or_update_workspace_manifest_vlob("alice@dev1", wksp1_id)
@@ -675,6 +670,96 @@ async fn replaced_with_parent_synced_before_child(env: &TestbedEnv) {
                 new_id,
                 vec![created(&bar_v1), replaced(&root, &new_v1, &bar_v1)],
             )
+        })
+        .await;
+
+    let alice = env.local_device("alice@dev1");
+    let ops = workspace_ops_factory(&env.discriminant_dir, &alice, wksp1_id).await;
+
+    let timeline = ops.list_file_timeline(new_id).await.unwrap();
+    p_assert_eq!(timeline, expected);
+}
+
+/// Add `count` unrelated files to the workspace root, one root version each.
+fn add_unrelated_root_versions(
+    builder: &mut TestbedTemplateBuilder,
+    realm_id: VlobID,
+    count: usize,
+) {
+    for i in 0..count {
+        let other_id = builder
+            .create_or_update_file_manifest_vlob("alice@dev1", realm_id, None, realm_id)
+            .map(|e| e.manifest.id);
+        let name: EntryName = format!("other{i}.txt").parse().unwrap();
+        builder
+            .create_or_update_workspace_manifest_vlob("alice@dev1", realm_id)
+            .customize_children([(name, Some(other_id))].into_iter());
+    }
+}
+
+/// Same as `replaced_with_many_folder_versions_in_between`, but the replacement
+/// is beyond the search window (10 versions after the anchor): it is not detected,
+/// so the timeline starts with the new entry.
+#[parsec_test(testbed = "minimal_client_ready", with_server)]
+async fn replaced_beyond_search_window_forward(env: &TestbedEnv) {
+    let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
+
+    let (new_id, expected) = env
+        .customize(|builder| {
+            let new_v1 = create_file(builder, "alice@dev1", wksp1_id, wksp1_id, b"imported");
+
+            // 10 versions in between, so the replacement is the 11th version
+            // after the anchor
+            add_unrelated_root_versions(builder, wksp1_id, 10);
+
+            builder
+                .create_or_update_workspace_manifest_vlob("alice@dev1", wksp1_id)
+                .customize_children([("bar.txt", Some(new_v1.id))].into_iter());
+
+            (new_v1.id, vec![created(&new_v1)])
+        })
+        .await;
+
+    let alice = env.local_device("alice@dev1");
+    let ops = workspace_ops_factory(&env.discriminant_dir, &alice, wksp1_id).await;
+
+    let timeline = ops.list_file_timeline(new_id).await.unwrap();
+    p_assert_eq!(timeline, expected);
+}
+
+/// Same as `replaced_with_parent_synced_before_child`, but the replacement is
+/// beyond the search window (more than 10 versions before the anchor): it is not
+/// detected, so the timeline starts with the new entry.
+#[parsec_test(testbed = "minimal_client_ready", with_server)]
+async fn replaced_beyond_search_window_backward(env: &TestbedEnv) {
+    let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
+
+    let (new_id, expected) = env
+        .customize(|builder| {
+            let new_id = builder.counters.next_entry_id();
+            builder
+                .create_or_update_workspace_manifest_vlob("alice@dev1", wksp1_id)
+                .customize_children([("bar.txt", Some(new_id))].into_iter());
+
+            // 10 versions after the replacement: the anchor (root version at
+            // `new_v1` timestamp) is 10 versions after the replacement, so the
+            // window (the 10 versions before the anchor) only contains versions
+            // referencing the new entry
+            add_unrelated_root_versions(builder, wksp1_id, 10);
+
+            let block_access = builder
+                .create_block("alice@dev1", wksp1_id, b"imported".as_ref())
+                .as_block_access(0);
+            let new_v1 = builder
+                .create_or_update_file_manifest_vlob("alice@dev1", wksp1_id, new_id, wksp1_id)
+                .customize(|e| {
+                    let manifest = Arc::make_mut(&mut e.manifest);
+                    manifest.size = block_access.size.get();
+                    manifest.blocks = vec![block_access];
+                })
+                .map(|e| e.manifest.clone());
+
+            (new_id, vec![created(&new_v1)])
         })
         .await;
 

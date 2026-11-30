@@ -8,6 +8,7 @@ use crate::{
     server_fetch::{
         ServerFetchManifestError, ServerFetchVersionsManifestError, VLOB_READ_BATCH_MAX_ITEMS,
         server_fetch_child_manifest, server_fetch_manifest_versions,
+        server_fetch_workspace_manifest,
     },
     workspace::{WorkspaceOps, store::GetManifestError},
 };
@@ -275,6 +276,281 @@ fn modified_entry(previous: &FileManifest, current: &FileManifest) -> FileTimeli
         previous_size: content_changed.then_some(previous.size),
         previous_parent: moved.then_some(previous.parent),
     }
+}
+
+/*
+ * Replacement detection
+ */
+
+/// Number of folder versions fetched around the anchor when searching for the
+/// version where an entry appears.
+///
+/// The folder is normally synced right after the entry, so the version we are
+/// looking for is a few versions away from the anchor. It can only be further
+/// if many concurrent changes occurred in the folder in the meantime, in which
+/// case the replacement is not detected: this bounds the cost of the search
+/// (otherwise a folder never containing the entry would be fully fetched).
+const SEARCH_WINDOW: VersionInt = 10;
+
+/// The entry has taken the place of another entry with the same name.
+#[derive(Debug)]
+struct Replacement {
+    /// The parent folder version that did the replacement (i.e. the first version
+    /// of the folder containing the entry).
+    folder: FolderManifest,
+    /// The entry that was under the same name in the previous folder version.
+    previous_entry_id: VlobID,
+}
+
+/// Where an entry first appears in a folder.
+struct Appearance {
+    /// First version of the folder containing the entry.
+    folder: FolderManifest,
+    /// The entry's name in `folder`.
+    name: EntryName,
+    /// The folder version right before `folder` (`None` if `folder` is version 1).
+    before: Option<FolderManifest>,
+}
+
+/// Find the entry replaced by the file whose versions are `versions` (if any).
+///
+/// The file can have been moved between folders, so each parent the file has
+/// had is searched in order, until the folder version where the file first
+/// appears is found. If the previous version of this folder had another entry
+/// under the same name, then the file has replaced it.
+async fn find_replacement(
+    ops: &WorkspaceOps,
+    versions: &[FileManifest],
+) -> Result<Option<Replacement>, WorkspaceListFileTimelineError> {
+    let Some(entry_id) = versions.first().map(|v| v.id) else {
+        return Ok(None);
+    };
+
+    // Split the versions into segments of consecutive versions with the same
+    // parent, each segment starting at the timestamp of its first version.
+    let mut segments: Vec<(VlobID, DateTime)> = vec![];
+    for version in versions {
+        if segments.last().map(|(parent, _)| *parent) != Some(version.parent) {
+            segments.push((version.parent, version.timestamp));
+        }
+    }
+
+    for (folder_id, start) in segments {
+        let Some(appearance) =
+            find_first_appearance_in_folder(ops, folder_id, entry_id, start).await?
+        else {
+            // The file has never been in this folder (e.g. it has been
+            // created as a hidden temporary file, then moved elsewhere), or
+            // not within the searched versions
+            continue;
+        };
+
+        let previous_entry_id = appearance
+            .before
+            .as_ref()
+            .and_then(|before| before.children.get(&appearance.name).copied());
+
+        return Ok(previous_entry_id.map(|previous_entry_id| Replacement {
+            folder: appearance.folder,
+            previous_entry_id,
+        }));
+    }
+
+    Ok(None)
+}
+
+/// Find the first version of folder `folder_id` containing `entry_id`.
+///
+/// `start` is when the entry got `folder_id` as parent: it is used to find
+/// a folder version close to the one we are looking for (the anchor), then
+/// `SEARCH_WINDOW` versions are searched forward (or backward if the folder has
+/// been synced before the entry).
+///
+/// Returns `None` if the entry doesn't appear in the searched versions.
+async fn find_first_appearance_in_folder(
+    ops: &WorkspaceOps,
+    folder_id: VlobID,
+    entry_id: VlobID,
+    start: DateTime,
+) -> Result<Option<Appearance>, WorkspaceListFileTimelineError> {
+    let anchor = fetch_folder_at(ops, folder_id, Some(start)).await?;
+
+    match anchor {
+        // The folder has been synced before the entry: search backward for the
+        // last version not containing the entry.
+        Some(anchor) if find_child_name(&anchor, entry_id).is_some() => {
+            search_backward(ops, folder_id, entry_id, anchor).await
+        }
+        // Regular case: search forward for the first version containing the entry.
+        anchor => search_forward(ops, folder_id, entry_id, anchor).await,
+    }
+}
+
+/// Search the `SEARCH_WINDOW` versions following `anchor`.
+///
+/// `anchor` is a version of the folder that doesn't contain the entry (or `None`
+/// if the folder didn't exist at the time).
+async fn search_forward(
+    ops: &WorkspaceOps,
+    folder_id: VlobID,
+    entry_id: VlobID,
+    anchor: Option<FolderManifest>,
+) -> Result<Option<Appearance>, WorkspaceListFileTimelineError> {
+    // The latest version is needed to not request versions that don't exist
+    let Some(latest) = fetch_folder_at(ops, folder_id, None).await? else {
+        // The folder doesn't exist on the server, so it cannot contain the entry
+        return Ok(None);
+    };
+
+    let lo = anchor.as_ref().map(|a| a.version).unwrap_or(0) + 1;
+    let hi = lo.saturating_add(SEARCH_WINDOW - 1).min(latest.version);
+    if lo > hi {
+        // The anchor is the latest version
+        return Ok(None);
+    }
+
+    let mut before = anchor;
+    for folder in fetch_folder_versions(ops, folder_id, lo, hi).await? {
+        if let Some(name) = find_child_name(&folder, entry_id).cloned() {
+            return Ok(Some(Appearance {
+                folder,
+                name,
+                before,
+            }));
+        }
+        before = Some(folder);
+    }
+
+    Ok(None)
+}
+
+/// Search the `SEARCH_WINDOW` versions preceding `anchor`.
+///
+/// `anchor` is a version of the folder that contains the entry.
+async fn search_backward(
+    ops: &WorkspaceOps,
+    folder_id: VlobID,
+    entry_id: VlobID,
+    anchor: FolderManifest,
+) -> Result<Option<Appearance>, WorkspaceListFileTimelineError> {
+    let mut first_name = find_child_name(&anchor, entry_id)
+        .cloned()
+        .ok_or_else(|| anyhow::anyhow!("Anchor doesn't contain entry {entry_id}"))?;
+    let mut first = anchor;
+
+    if first.version > 1 {
+        let hi = first.version - 1;
+        let lo = hi.saturating_sub(SEARCH_WINDOW - 1).max(1);
+
+        // From the most recent to the oldest
+        for folder in fetch_folder_versions(ops, folder_id, lo, hi)
+            .await?
+            .into_iter()
+            .rev()
+        {
+            match find_child_name(&folder, entry_id).cloned() {
+                Some(name) => {
+                    first_name = name;
+                    first = folder;
+                }
+                None => {
+                    return Ok(Some(Appearance {
+                        folder: first,
+                        name: first_name,
+                        before: Some(folder),
+                    }));
+                }
+            }
+        }
+    }
+
+    if first.version == 1 {
+        // The entry is in the folder since its version 1
+        Ok(Some(Appearance {
+            folder: first,
+            name: first_name,
+            before: None,
+        }))
+    } else {
+        // The entry is in all the searched versions
+        Ok(None)
+    }
+}
+
+fn find_child_name(folder: &FolderManifest, entry_id: VlobID) -> Option<&EntryName> {
+    folder
+        .children
+        .iter()
+        .find(|(_, child_id)| **child_id == entry_id)
+        .map(|(name, _)| name)
+}
+
+/// Fetch the version of a folder (or the workspace root) at a given time,
+/// or its latest version if `at` is `None`.
+///
+/// Returns `None` if the folder didn't exist at that time.
+async fn fetch_folder_at(
+    ops: &WorkspaceOps,
+    folder_id: VlobID,
+    at: Option<DateTime>,
+) -> Result<Option<FolderManifest>, WorkspaceListFileTimelineError> {
+    let outcome = if folder_id == ops.realm_id {
+        server_fetch_workspace_manifest(&ops.cmds, &ops.certificates_ops, ops.realm_id, at)
+            .await
+            .map(ChildManifest::Folder)
+    } else {
+        server_fetch_child_manifest(
+            &ops.cmds,
+            &ops.certificates_ops,
+            ops.realm_id,
+            folder_id,
+            at,
+        )
+        .await
+    };
+
+    match outcome {
+        Ok(ChildManifest::Folder(folder)) => Ok(Some(folder)),
+        Ok(ChildManifest::File(_)) => {
+            Err(anyhow::anyhow!("Parent {folder_id} is a file, not a folder").into())
+        }
+        Err(ServerFetchManifestError::VlobNotFound) => Ok(None),
+        Err(err) => Err(map_server_fetch_manifest_error(err)),
+    }
+}
+
+/// Fetch versions `lo..=hi` of a folder (or the workspace root).
+///
+/// The caller must keep the range within `VLOB_READ_BATCH_MAX_ITEMS`.
+async fn fetch_folder_versions(
+    ops: &WorkspaceOps,
+    folder_id: VlobID,
+    lo: VersionInt,
+    hi: VersionInt,
+) -> Result<Vec<FolderManifest>, WorkspaceListFileTimelineError> {
+    let versions: Vec<VersionInt> = (lo..=hi).collect();
+
+    let manifests = server_fetch_manifest_versions(
+        &ops.cmds,
+        &ops.certificates_ops,
+        ops.realm_id,
+        folder_id,
+        &versions,
+    )
+    .await
+    .map_err(map_server_fetch_versions_manifest_error)?;
+
+    manifests
+        .into_iter()
+        .map(|manifest| match manifest {
+            ChildManifest::Folder(folder) => Ok(folder),
+            ChildManifest::File(file) => Err(anyhow::anyhow!(
+                "Version {} of parent {folder_id} is a file, not a folder",
+                file.version
+            )
+            .into()),
+        })
+        .collect()
 }
 
 fn map_server_fetch_manifest_error(
