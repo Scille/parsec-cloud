@@ -262,7 +262,8 @@ class GetOrganizationOutTos(BaseModel):
 class GetOrganizationOut(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True, strict=True)
     is_bootstrapped: bool
-    is_expired: bool
+    is_expired: bool = Field(deprecated=True)
+    expired_on: DateTime | None
     user_profile_outsider_allowed: bool
     active_users_limit: int | None
     realm_minimum_archiving_period_before_deletion: NonNegativeInt
@@ -284,7 +285,11 @@ async def administration_get_organization(
     The organization status is described by:
 
     - `is_bootstrapped` whether the organization has been bootstrapped or not
-    - `is_expired` whether the organization has been expired or not. Users are not allowed to connect to an expired organization.
+    - `is_expired` (deprecated, use `expired_on` instead) whether the organization has been
+    expired or not. Users are not allowed to connect to an expired organization.
+    - `expired_on` when the organization is/will be expired (`null` if not). Note a
+    future-dated expiration is "scheduled": the organization auto-expires when the date
+    is due.
 
     The organization configuration is described by the same options used during organization creation.
     """
@@ -302,6 +307,7 @@ async def administration_get_organization(
     return GetOrganizationOut(
         is_bootstrapped=organization.is_bootstrapped,
         is_expired=organization.is_expired(now),
+        expired_on=organization.expired_on,
         user_profile_outsider_allowed=organization.user_profile_outsider_allowed,
         active_users_limit=organization.active_users_limit.to_maybe_int(),
         realm_minimum_archiving_period_before_deletion=organization.realm_minimum_archiving_period_before_deletion,
