@@ -1,0 +1,40 @@
+name: Update Slack PRs changelog canvas
+
+# Each time a PR targeting `master` or a `releases/*` branch is merged, update
+# the Slack canvas used to redact the WIP changelog.
+
+on:
+  pull_request:
+    types:
+      - closed
+    branches:
+      - master
+      - releases/*
+
+jobs:
+  update-slack-changelog-canvas:
+    name: Update Slack changelog canvas
+    # Only run when the PR is actually merged (and not just closed).
+    if: github.event.pull_request.merged == true
+    permissions:
+      contents: read
+    # The script does a read-modify-write on the whole canvas: serialize runs
+    # so that two PRs merged in quick succession don't overwrite each other.
+    concurrency:
+      group: update-slack-changelog-canvas
+      cancel-in-progress: false
+    runs-on: ubuntu-slim
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@08c6903cd8c0fde9104370d29022a8c1ba1099ab # v5.0.0
+        timeout-minutes: 5
+
+      - name: Update the Slack canvas
+        run: python .github/scripts/update_slack_prs_changelog_canvas.py
+        timeout-minutes: 5
+        env:
+          SLACK_CHANGELOG_CANVAS_ID: ${{ secrets.SLACK_CHANGELOG_CANVAS_ID }}
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_TARGET: ${{ github.event.pull_request.base.ref }}
