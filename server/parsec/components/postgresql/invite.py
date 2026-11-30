@@ -59,6 +59,10 @@ from parsec.components.postgresql import AsyncpgConnection, AsyncpgPool
 from parsec.components.postgresql.events import send_signal
 from parsec.components.postgresql.organization import PGOrganizationComponent
 from parsec.components.postgresql.user import PGUserComponent, UserInfo
+from parsec.components.postgresql.user_list_active_users import (
+    UserListActiveUsersBadOutcome,
+    user_list_active_users,
+)
 from parsec.components.postgresql.utils import (
     Q,
     q_device_internal_id,
@@ -610,6 +614,16 @@ LEFT JOIN human AS shamir_recovery_human ON shamir_recovery_user.human = shamir_
 WHERE
     invitation.organization = {q_organization_internal_id("$organization_id")}   -- noqa: LT05,LT14
 ORDER BY invitation.created_on
+"""
+)
+
+
+_q_active_users_limit = Q(
+    """
+SELECT active_users_limit
+FROM organization
+WHERE organization_id = $organization_id
+LIMIT 1
 """
 )
 
@@ -2359,6 +2373,29 @@ class PGInviteComponent(BaseInviteComponent):
 
         if not await self.is_greeter_allowed(conn, invitation_info, greeter, greeter_profile):
             return InviteClaimerStartGreetingAttemptBadOutcome.GREETER_NOT_ALLOWED
+
+        match await user_list_active_users(conn, organization_id):
+            case list() as users:
+                row = await conn.fetchrow(
+                    *_q_active_users_limit(organization_id=organization_id.str)
+                )
+                if row is None:
+                    # no active user limit, no problem
+                    pass
+                else:
+                    match row[0]:
+                        # no active user limit, no problem
+                        case None:
+                            pass
+                        case int() as limit:
+                            if len(users) + 1 >= limit:
+                                return InviteClaimerStartGreetingAttemptBadOutcome.WOULD_REACH_ACTIVE_USER_LIMIT
+                        case unknown:
+                            assert False, f"Unexpected value for `active_user_limit`: {unknown!r}"
+
+            # Should not happen, as it has been already checked
+            case UserListActiveUsersBadOutcome.ORGANIZATION_NOT_FOUND:
+                return InviteClaimerStartGreetingAttemptBadOutcome.ORGANIZATION_NOT_FOUND
 
         greeter_attempt_id = await self.new_attempt(
             GreeterOrClaimer.CLAIMER,

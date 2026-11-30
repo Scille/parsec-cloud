@@ -827,7 +827,8 @@ impl BaseClaimInitialCtx {
                 Rep::GreeterNotFound => Err(ClaimInProgressError::NotFound),
                 Rep::GreeterNotAllowed => Err(ClaimInProgressError::GreeterNotAllowed),
                 Rep::GreeterRevoked => Err(ClaimInProgressError::GreeterNotAllowed),
-                bad_rep @ Rep::UnknownStatus { .. } => {
+                bad_rep @ (Rep::UnknownStatus { .. } | Rep::WouldReachActiveUserLimit) => {
+                    // todo
                     Err(anyhow::anyhow!("Unexpected server response: {:?}", bad_rep).into())
                 }
             }?;

@@ -42,6 +42,21 @@ pub fn rep_greeter_revoked() {
     p_assert_eq!(data, expected);
 }
 
+pub fn rep_would_reach_active_user_limit() {
+    // Generated from Parsec 3.11.1-a.0+dev
+    // Content:
+    //   status: 'would_reach_active_user_limit'
+    let raw: &[u8] = hex!(
+        "81a6737461747573bd776f756c645f72656163685f6163746976655f757365725f6c69"
+        "6d6974"
+    )
+    .as_ref();
+    let expected = invited_cmds::invite_claimer_start_greeting_attempt::InviteClaimerStartGreetingAttemptRep::WouldReachActiveUserLimit;
+    println!("***expected: {:?}", expected.dump().unwrap());
+    let data = invited_cmds::invite_claimer_start_greeting_attempt::Rep::load(raw).unwrap();
+    p_assert_eq!(data, expected);
+}
+
 pub fn rep_ok() {
     // Generated from Parsec 3.0.0-b.12+dev
     // Content:

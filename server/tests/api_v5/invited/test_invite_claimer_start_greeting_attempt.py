@@ -1,6 +1,7 @@
 # Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
 
 from parsec._parsec import (
+    ActiveUsersLimit,
     DateTime,
     GreetingAttemptID,
     RevokedUserCertificate,
@@ -31,6 +32,24 @@ async def test_invited_invite_claimer_start_greeting_attempt_ok(
     assert isinstance(rep.greeting_attempt, GreetingAttemptID)
     second_greeting_attempt = rep.greeting_attempt
     assert second_greeting_attempt != first_greeting_attempt
+
+
+async def test_invited_invite_claimer_start_greeting_attempt_would_reach_active_user_limit(
+    coolorg: CoolorgRpcClients, backend: Backend
+) -> None:
+    await backend.organization.update(
+        now=DateTime.now(),
+        id=coolorg.organization_id,
+        active_users_limit=ActiveUsersLimit.from_maybe_int(3),  # Limit is reached
+    )
+    rep = await coolorg.invited_zack.invite_claimer_start_greeting_attempt(
+        greeter=coolorg.alice.user_id,
+    )
+
+    assert (
+        rep
+        == invited_cmds.latest.invite_claimer_start_greeting_attempt.RepWouldReachActiveUserLimit()
+    )
 
 
 async def test_invited_invite_claimer_start_greeting_attempt_greeter_not_found(

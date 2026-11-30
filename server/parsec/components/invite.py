@@ -286,6 +286,7 @@ class InviteClaimerStartGreetingAttemptBadOutcome(BadOutcomeEnum):
     GREETER_NOT_FOUND = auto()
     GREETER_REVOKED = auto()
     GREETER_NOT_ALLOWED = auto()
+    WOULD_REACH_ACTIVE_USER_LIMIT = auto()
 
 
 class InviteGreeterCancelGreetingAttemptBadOutcome(BadOutcomeEnum):
@@ -1073,6 +1074,8 @@ class BaseInviteComponent:
                 return (
                     invited_cmds.latest.invite_claimer_start_greeting_attempt.RepGreeterNotAllowed()
                 )
+            case InviteClaimerStartGreetingAttemptBadOutcome.WOULD_REACH_ACTIVE_USER_LIMIT:
+                return invited_cmds.latest.invite_claimer_start_greeting_attempt.RepWouldReachActiveUserLimit()
 
     async def claimer_start_greeting_attempt(
         self,

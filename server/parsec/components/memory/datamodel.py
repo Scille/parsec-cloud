@@ -281,6 +281,10 @@ class MemoryOrganization:
         active_users = sum(0 if u.is_revoked else 1 for u in self.users.values())
         return self.active_users_limit <= ActiveUsersLimit.limited_to(active_users)
 
+    def would_reach_active_user_limit(self) -> bool:
+        future_active_users = 1 + sum(0 if u.is_revoked else 1 for u in self.users.values())
+        return self.active_users_limit <= ActiveUsersLimit.limited_to(future_active_users)
+
     @property
     def is_sequestered(self) -> bool:
         return self.sequester_authority_certificate is not None

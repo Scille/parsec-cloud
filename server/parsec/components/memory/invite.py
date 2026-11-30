@@ -824,6 +824,9 @@ class MemoryInviteComponent(BaseInviteComponent):
         if not self.is_greeter_allowed(org, invitation, greeter_user):
             return InviteClaimerStartGreetingAttemptBadOutcome.GREETER_NOT_ALLOWED
 
+        if org.would_reach_active_user_limit():
+            return InviteClaimerStartGreetingAttemptBadOutcome.WOULD_REACH_ACTIVE_USER_LIMIT
+
         greeting_session = invitation.get_greeting_session(greeter)
         greeting_attempt = greeting_session.new_attempt_for_claimer(org, now)
         return greeting_attempt.greeting_attempt

@@ -43,3 +43,8 @@ class RepGreeterNotAllowed(Rep):
     def __init__(
         self,
     ) -> None: ...
+
+class RepWouldReachActiveUserLimit(Rep):
+    def __init__(
+        self,
+    ) -> None: ...
