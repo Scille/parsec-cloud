@@ -4,7 +4,7 @@ cross = "0.2.5"
 license = "AGPL-3.0-only"
 # Server license also include everything that is not release in a client (tests, examples, server, ...)
 server_license = "BUSL-1.1"
-nextest = "0.9.114"
+nextest = "0.9.152"
 node = "24.22.1"
 parsec = "3.11.1-a.0+dev"
 postgres = "16.10"
