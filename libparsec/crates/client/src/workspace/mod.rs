@@ -23,7 +23,7 @@ use store::WorkspaceStore;
 pub(crate) use store::{PathConfinementPoint, RetrievePathFromIDEntry, RetrievePathFromIDError};
 use transactions::RemoveEntryExpect;
 pub use transactions::{
-    CryptpadSessionKeys, EntryStat, FileStat, FileTimelineEntry, FolderReader,
+    CryptpadSessionKeys, EntryStat, FileStat, FileTimelineEntry, FileTimelineMove, FolderReader,
     FolderReaderStatEntryError, FolderReaderStatNextOutcome, InboundSyncOutcome, MoveEntryMode,
     OpenOptions, OutboundSyncOutcome, WorkspaceCreateFileError, WorkspaceCreateFolderError,
     WorkspaceDecryptEditicsError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,

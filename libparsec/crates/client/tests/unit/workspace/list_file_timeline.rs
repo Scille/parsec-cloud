@@ -11,7 +11,7 @@ use libparsec_tests_fixtures::prelude::*;
 use libparsec_types::prelude::*;
 
 use super::utils::workspace_ops_factory;
-use crate::workspace::{FileTimelineEntry, WorkspaceListFileTimelineError};
+use crate::workspace::{FileTimelineEntry, FileTimelineMove, WorkspaceListFileTimelineError};
 
 /*
  * Helpers
@@ -45,7 +45,7 @@ fn created(manifest: &FileManifest) -> FileTimelineEntry {
 fn modified(
     manifest: &FileManifest,
     previous_size: Option<SizeInt>,
-    previous_parent: Option<VlobID>,
+    moved: Option<FileTimelineMove>,
 ) -> FileTimelineEntry {
     FileTimelineEntry::Modified {
         timestamp: manifest.timestamp,
@@ -55,8 +55,23 @@ fn modified(
         updated: manifest.updated,
         size: manifest.size,
         previous_size,
-        previous_parent,
+        moved,
     }
+}
+
+/// Folder names are `None` for the workspace root.
+fn file_move(
+    previous_parent: VlobID,
+    previous_parent_name: Option<&str>,
+    parent: VlobID,
+    parent_name: Option<&str>,
+) -> Option<FileTimelineMove> {
+    Some(FileTimelineMove {
+        previous_parent,
+        previous_parent_name: previous_parent_name.map(|name| name.parse().unwrap()),
+        parent,
+        parent_name: parent_name.map(|name| name.parse().unwrap()),
+    })
 }
 
 /// `folder` is the parent folder manifest version that did the replacement,
@@ -260,7 +275,14 @@ async fn moved(env: &TestbedEnv) {
                 )
                 .map(|e| e.manifest.clone());
 
-            vec![created(&bar_v1), modified(&bar_v2, None, Some(wksp1_id))]
+            vec![
+                created(&bar_v1),
+                modified(
+                    &bar_v2,
+                    None,
+                    file_move(wksp1_id, None, wksp1_foo_id, Some("foo")),
+                ),
+            ]
         })
         .await;
 
@@ -306,7 +328,113 @@ async fn moved_and_modified_in_same_version(env: &TestbedEnv) {
 
             vec![
                 created(&bar_v1),
-                modified(&bar_v2, Some(bar_v1.size), Some(wksp1_id)),
+                modified(
+                    &bar_v2,
+                    Some(bar_v1.size),
+                    file_move(wksp1_id, None, wksp1_foo_id, Some("foo")),
+                ),
+            ]
+        })
+        .await;
+
+    let alice = env.local_device("alice@dev1");
+    let ops = workspace_ops_factory(&env.discriminant_dir, &alice, wksp1_id).await;
+
+    let timeline = ops.list_file_timeline(wksp1_bar_txt_id).await.unwrap();
+    p_assert_eq!(timeline, expected);
+}
+
+/// Both folders have a name (i.e. none of them is the workspace root).
+#[parsec_test(testbed = "minimal_client_ready", with_server)]
+async fn moved_between_child_folders(env: &TestbedEnv) {
+    let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
+    let wksp1_foo_id: VlobID = *env.template.get_stuff("wksp1_foo_id");
+    let wksp1_foo_spam_id: VlobID = *env.template.get_stuff("wksp1_foo_spam_id");
+    let wksp1_foo_egg_txt_id: VlobID = *env.template.get_stuff("wksp1_foo_egg_txt_id");
+
+    let expected = env
+        .customize(|builder| {
+            let egg_v1 = last_file_manifest(builder, wksp1_foo_egg_txt_id);
+
+            // Move `/foo/egg.txt` to `/foo/spam/egg.txt`
+            builder
+                .create_or_update_folder_manifest_vlob(
+                    "alice@dev1",
+                    wksp1_id,
+                    wksp1_foo_spam_id,
+                    None,
+                )
+                .customize_children([("egg.txt", Some(wksp1_foo_egg_txt_id))].into_iter());
+            builder
+                .create_or_update_folder_manifest_vlob("alice@dev1", wksp1_id, wksp1_foo_id, None)
+                .customize_children([("egg.txt", None)].into_iter());
+            let egg_v2 = builder
+                .create_or_update_file_manifest_vlob(
+                    "alice@dev1",
+                    wksp1_id,
+                    wksp1_foo_egg_txt_id,
+                    wksp1_foo_spam_id,
+                )
+                .map(|e| e.manifest.clone());
+
+            vec![
+                created(&egg_v1),
+                modified(
+                    &egg_v2,
+                    None,
+                    file_move(wksp1_foo_id, Some("foo"), wksp1_foo_spam_id, Some("spam")),
+                ),
+            ]
+        })
+        .await;
+
+    let alice = env.local_device("alice@dev1");
+    let ops = workspace_ops_factory(&env.discriminant_dir, &alice, wksp1_id).await;
+
+    let timeline = ops.list_file_timeline(wksp1_foo_egg_txt_id).await.unwrap();
+    p_assert_eq!(timeline, expected);
+}
+
+/// The destination folder reached the server after the file's version: its name
+/// cannot be determined at the time of the move, which is not an error.
+#[parsec_test(testbed = "minimal_client_ready", with_server)]
+async fn moved_to_folder_unknown_at_that_time(env: &TestbedEnv) {
+    let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
+    let wksp1_bar_txt_id: VlobID = *env.template.get_stuff("wksp1_bar_txt_id");
+
+    let expected = env
+        .customize(|builder| {
+            let bar_v1 = last_file_manifest(builder, wksp1_bar_txt_id);
+            let new_folder_id = builder.counters.next_entry_id();
+
+            // Move `/bar.txt` to `/new/bar.txt`, the file being synced first
+            let bar_v2 = builder
+                .create_or_update_file_manifest_vlob(
+                    "alice@dev1",
+                    wksp1_id,
+                    wksp1_bar_txt_id,
+                    new_folder_id,
+                )
+                .map(|e| e.manifest.clone());
+            builder
+                .create_or_update_folder_manifest_vlob(
+                    "alice@dev1",
+                    wksp1_id,
+                    new_folder_id,
+                    wksp1_id,
+                )
+                .customize_children([("bar.txt", Some(wksp1_bar_txt_id))].into_iter());
+            builder
+                .create_or_update_workspace_manifest_vlob("alice@dev1", wksp1_id)
+                .customize_children([("bar.txt", None), ("new", Some(new_folder_id))].into_iter());
+
+            vec![
+                created(&bar_v1),
+                modified(
+                    &bar_v2,
+                    None,
+                    file_move(wksp1_id, None, new_folder_id, None),
+                ),
             ]
         })
         .await;
@@ -563,7 +691,11 @@ async fn replaced_after_being_moved(env: &TestbedEnv) {
                 new_v1.id,
                 vec![
                     created(&bar_v1),
-                    modified(&bar_v2, None, Some(wksp1_id)),
+                    modified(
+                        &bar_v2,
+                        None,
+                        file_move(wksp1_id, None, wksp1_foo_id, Some("foo")),
+                    ),
                     replaced(&foo, &new_v1, &bar_v2),
                 ],
             )

@@ -3,11 +3,12 @@
 use std::sync::Arc;
 
 pub use libparsec_client::workspace::{
-    CryptpadSessionKeys, EntryStat, FileStat, MoveEntryMode, OpenOptions, WorkspaceCreateFileError,
-    WorkspaceCreateFolderError, WorkspaceDecryptEditicsError, WorkspaceDecryptPathAddrError,
-    WorkspaceEncryptEditicsError, WorkspaceFdCloseError, WorkspaceFdFlushError,
-    WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError, WorkspaceFdWriteError,
-    WorkspaceGeneratePathAddrError, WorkspaceIsFileContentLocalError, WorkspaceMoveEntryError,
+    CryptpadSessionKeys, EntryStat, FileStat, FileTimelineEntry, FileTimelineMove, MoveEntryMode,
+    OpenOptions, WorkspaceCreateFileError, WorkspaceCreateFolderError,
+    WorkspaceDecryptEditicsError, WorkspaceDecryptPathAddrError, WorkspaceEncryptEditicsError,
+    WorkspaceFdCloseError, WorkspaceFdFlushError, WorkspaceFdReadError, WorkspaceFdResizeError,
+    WorkspaceFdStatError, WorkspaceFdWriteError, WorkspaceGeneratePathAddrError,
+    WorkspaceIsFileContentLocalError, WorkspaceListFileTimelineError, WorkspaceMoveEntryError,
     WorkspaceOpenFileError, WorkspaceRegisterCryptpadSessionError, WorkspaceRemoveEntryError,
     WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
     WorkspaceStatFolderChildrenError, WorkspaceWatchEntryOneShotError,
@@ -503,6 +504,19 @@ pub async fn workspace_stat_entry_by_id_ignore_confinement_point(
     workspace
         .stat_entry_by_id_ignore_confinement_point(entry_id)
         .await
+}
+
+/*
+ * List the history of a file
+ */
+
+pub async fn workspace_list_file_timeline(
+    workspace: Handle,
+    entry_id: VlobID,
+) -> Result<Vec<FileTimelineEntry>, WorkspaceListFileTimelineError> {
+    let workspace = borrow_workspace(workspace)?;
+
+    workspace.list_file_timeline(entry_id).await
 }
 
 pub async fn workspace_watch_entry_oneshot(

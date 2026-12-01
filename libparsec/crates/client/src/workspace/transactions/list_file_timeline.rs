@@ -1,6 +1,6 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use libparsec_client_connection::ConnectionError;
 use libparsec_types::prelude::*;
@@ -9,7 +9,7 @@ use crate::{
     certif::{InvalidCertificateError, InvalidKeysBundleError, InvalidManifestError},
     server_fetch::{
         ServerFetchManifestError, ServerFetchVersionsManifestError, VLOB_READ_BATCH_MAX_ITEMS,
-        server_fetch_child_manifest, server_fetch_manifest_versions,
+        server_fetch_child_manifest, server_fetch_child_manifests, server_fetch_manifest_versions,
         server_fetch_workspace_manifest,
     },
     workspace::{WorkspaceOps, store::GetManifestError},
@@ -55,8 +55,8 @@ pub enum FileTimelineEntry {
     },
     /// A new version of the file manifest has been synced.
     ///
-    /// Both `previous_size` and `previous_parent` can be `None` (e.g. the file has
-    /// been saved with identical content), or both can be `Some` (content modified
+    /// Both `previous_size` and `moved` can be `None` (e.g. the file has been
+    /// saved with identical content), or both can be `Some` (content modified
     /// and moved before the sync occurred).
     Modified {
         timestamp: DateTime,
@@ -68,8 +68,22 @@ pub enum FileTimelineEntry {
         /// Set if the content of the file has changed
         previous_size: Option<SizeInt>,
         /// Set if the file has been moved to another folder
-        previous_parent: Option<VlobID>,
+        moved: Option<FileTimelineMove>,
     },
+}
+
+/// The folders involved in a move, see `FileTimelineEntry::Modified`.
+///
+/// Names are those of the folders at the time of the move. They are `None` if
+/// the folder is the workspace root (it has no name of its own), or if the name
+/// could not be determined (e.g. the folder was not known to the server yet):
+/// they are only there for display, so this doesn't make the whole timeline fail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FileTimelineMove {
+    pub previous_parent: VlobID,
+    pub previous_parent_name: Option<EntryName>,
+    pub parent: VlobID,
+    pub parent_name: Option<EntryName>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -265,6 +279,22 @@ pub(crate) async fn list_file_timeline(
         previous_entry_last = Some(previous);
     }
 
+    // 6) Resolve the names of the folders involved in moves
+
+    for entry in timeline.iter_mut() {
+        if let FileTimelineEntry::Modified {
+            timestamp,
+            moved: Some(moved),
+            ..
+        } = entry
+        {
+            let mut names =
+                fetch_folder_names(ops, &[moved.previous_parent, moved.parent], *timestamp).await?;
+            moved.previous_parent_name = names.remove(&moved.previous_parent);
+            moved.parent_name = names.remove(&moved.parent);
+        }
+    }
+
     Ok(timeline)
 }
 
@@ -425,7 +455,13 @@ fn modified_entry(previous: &FileManifest, current: &FileManifest) -> FileTimeli
         updated: current.updated,
         size: current.size,
         previous_size: content_changed.then_some(previous.size),
-        previous_parent: moved.then_some(previous.parent),
+        // Folder names are resolved afterward, as it requires server requests
+        moved: moved.then_some(FileTimelineMove {
+            previous_parent: previous.parent,
+            previous_parent_name: None,
+            parent: current.parent,
+            parent_name: None,
+        }),
     }
 }
 
@@ -633,6 +669,116 @@ async fn search_backward(
         // The entry is in all the searched versions
         Ok(None)
     }
+}
+
+/*
+ * Folder names
+ */
+
+/// Fetch the names of folders at a given time.
+///
+/// A folder's name is stored in its parent, so this needs two requests: one for
+/// the folders (to know their parents), then one for their parents (plus one for
+/// the workspace root if it is among them, as it is fetched differently).
+///
+/// Folders whose name cannot be determined (root, unknown to the server at that
+/// time, invalid manifest, etc.) are missing from the result. Only errors
+/// preventing any request (e.g. offline) are returned.
+async fn fetch_folder_names(
+    ops: &WorkspaceOps,
+    folder_ids: &[VlobID],
+    at: DateTime,
+) -> Result<HashMap<VlobID, EntryName>, WorkspaceListFileTimelineError> {
+    // The root has no name of its own (it is the workspace's name)
+    let folder_ids: Vec<VlobID> = folder_ids
+        .iter()
+        .copied()
+        .filter(|id| *id != ops.realm_id)
+        .collect();
+    if folder_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+
+    // 1) The folders, to know their parents
+
+    let folder_parents: Vec<(VlobID, VlobID)> = server_fetch_child_manifests(
+        &ops.cmds,
+        &ops.certificates_ops,
+        ops.realm_id,
+        &folder_ids,
+        Some(at),
+    )
+    .await
+    .map_err(map_server_fetch_manifest_error)?
+    .into_iter()
+    .filter_map(|(id, manifest)| match manifest {
+        ChildManifest::Folder(folder) => Some((id, folder.parent)),
+        ChildManifest::File(_) => None,
+    })
+    .collect();
+
+    // 2) Their parents, to find the folders' names in their children
+
+    let mut parents: HashMap<VlobID, FolderManifest> = HashMap::new();
+
+    let mut parent_ids: Vec<VlobID> = folder_parents
+        .iter()
+        .map(|(_, parent_id)| *parent_id)
+        .filter(|parent_id| *parent_id != ops.realm_id)
+        .collect();
+    parent_ids.sort();
+    parent_ids.dedup();
+    if !parent_ids.is_empty() {
+        let manifests = server_fetch_child_manifests(
+            &ops.cmds,
+            &ops.certificates_ops,
+            ops.realm_id,
+            &parent_ids,
+            Some(at),
+        )
+        .await
+        .map_err(map_server_fetch_manifest_error)?;
+        for (id, manifest) in manifests {
+            if let ChildManifest::Folder(folder) = manifest {
+                parents.insert(id, folder);
+            }
+        }
+    }
+
+    if folder_parents
+        .iter()
+        .any(|(_, parent_id)| *parent_id == ops.realm_id)
+    {
+        match server_fetch_workspace_manifest(
+            &ops.cmds,
+            &ops.certificates_ops,
+            ops.realm_id,
+            Some(at),
+        )
+        .await
+        {
+            Ok(root) => {
+                parents.insert(ops.realm_id, root);
+            }
+            Err(
+                err @ (ServerFetchManifestError::Offline(_)
+                | ServerFetchManifestError::Stopped
+                | ServerFetchManifestError::NoRealmAccess
+                | ServerFetchManifestError::RealmDeleted),
+            ) => return Err(map_server_fetch_manifest_error(err)),
+            Err(err) => {
+                log::warn!("Cannot fetch workspace manifest to resolve folder names: {err}");
+            }
+        }
+    }
+
+    Ok(folder_parents
+        .into_iter()
+        .filter_map(|(id, parent_id)| {
+            let name = find_child_name(parents.get(&parent_id)?, id)?;
+            Some((id, name.clone()))
+        })
+        .collect())
 }
 
 fn find_child_name(folder: &FolderManifest, entry_id: VlobID) -> Option<&EntryName> {
