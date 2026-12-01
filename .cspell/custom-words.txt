@@ -158,6 +158,7 @@ hcaptcha
 headerlink
 headerpage
 Hexagone
+hexdigit
 HKCR
 homoglyph
 HOTP

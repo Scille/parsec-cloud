@@ -22,9 +22,24 @@ const WIN32_RES_NAMES: [&str; 22] = [
 static RE: OnceCell<Regex> = OnceCell::new();
 
 pub(crate) fn winify_entry_name(name: &EntryName) -> String {
-    // Tilde is not a reserved character but it is used to escape reserved characters
-    let ord_reserved = b'~';
-    let mut name = name.as_ref().replace('~', &format!("~{ord_reserved:02x}"));
+    // Tilde is not a reserved character but it is used to escape reserved characters.
+    // Only escape it when it would otherwise be decoded by `unwinify_entry_name`
+    // (i.e. when followed by two hex digits).
+    const ORD_RESERVED: u8 = b'~';
+    let source = name.as_ref();
+    let mut name = String::with_capacity(name.as_ref().len());
+
+    for (i, c) in source.char_indices() {
+        let followed_by_hex_pair = matches!(
+            source.as_bytes().get(i + 1..i + 3),
+            Some([a, b]) if a.is_ascii_hexdigit() && b.is_ascii_hexdigit()
+        );
+        if c == '~' && followed_by_hex_pair {
+            name.push_str(&format!("~{ORD_RESERVED:02x}"));
+        } else {
+            name.push(c);
+        }
+    }
 
     let (prefix, suffix) = name.split_once('.').unwrap_or((&name, ""));
 
