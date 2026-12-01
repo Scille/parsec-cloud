@@ -304,6 +304,69 @@ class EditicsClientEventClose(StrictBaseModel):
     type: Literal["close"] = "close"
 
 
+class EditicsClientEventParsecRequestWorkspacePersist(StrictBaseModel):
+    """
+    The end-user has explicitly asked for the session's document state to be
+    persisted into the workspace file.
+
+    Editor-only: a viewer sending this is kicked out (the viewers' GUI has no
+    save button, so this can only come from a buggy/malicious client), same
+    treatment as the other editor-only events.
+
+    No payload: the server knows the requester (from its auth) and the session
+    state, and may assign the persist to any eligible editor (including, but
+    not necessarily, the requester).
+
+    The HTTP reply is 204 no content: the requester learns of the completion
+    through the `parsecWorkspacePersisted` broadcast (or locally, if it ends
+    up being the assignee).
+    """
+
+    type: Literal["parsecRequestWorkspacePersist"] = "parsecRequestWorkspacePersist"
+
+
+class EditicsClientEventParsecWorkspacePersistOutcome(StrictBaseModel):
+    """
+    The assignee reports how it handled a `parsecAssignWorkspacePersist` (it
+    is sent even on success: the server needs `coveredChangesIndex` to
+    broadcast `parsecWorkspacePersisted` and update its bookkeeping).
+
+    On its side, the persist takes care of creating/restoring the workspace
+    file if it is missing or has been removed (e.g. a broken parent chain
+    due to a deletion): this is not an outcome, but part of the persist
+    itself, and hence has no dedicated outcome value.
+    """
+
+    type: Literal["parsecWorkspacePersistOutcome"] = "parsecWorkspacePersistOutcome"
+    # Echoes the `persistTime` of the assignment being reported on, so the
+    # server can match the outcome to the assignment (the late outcome of a
+    # re-elected assignee is simply ignored).
+    persistTime: EditicsTimestampMs
+    # - `success`:        written & synced (`coveredChangesIndex` is present)
+    # - `desynchronized`: the assignee had not applied everything up to the
+    #                     assignment's `changesIndex` (SSE FIFO safety net)
+    # - `notReady`:       the assignee's document/editor is not loaded yet
+    # - `notAllowed`:     the assignee can no longer write the workspace
+    # - `syncFailed`:     the write or the outbound sync failed (offline...)
+    # - `confined`:       the workspace entry is confined (prevent sync pattern)
+    # - `internalError`:  anything else (e.g. a conversion failure)
+    outcome: Literal[
+        "success",
+        "desynchronized",
+        "notReady",
+        "notAllowed",
+        "syncFailed",
+        "confined",
+        "internalError",
+    ]
+    # Session change count covered by the persisted document, required when
+    # (and only when) `outcome == "success"` (the editics protocol prefers
+    # `None` sentinels over OnlyOffice's `-1`).
+    coveredChangesIndex: Annotated[NonNegativeInt, Strict()] | None
+    # Free-form details for logging only (never displayed to the end users).
+    details: str | None = None
+
+
 EditicsClientEvent = Annotated[
     EditicsClientEventAuth
     | EditicsClientEventAuthChangesAck
@@ -315,7 +378,9 @@ EditicsClientEvent = Annotated[
     | EditicsClientEventSaveChanges
     | EditicsClientEventUnSaveLock
     | EditicsClientEventUnLockDocument
-    | EditicsClientEventClose,
+    | EditicsClientEventClose
+    | EditicsClientEventParsecRequestWorkspacePersist
+    | EditicsClientEventParsecWorkspacePersistOutcome,
     Field(discriminator="type"),
 ]
 EditicsClientEventAdapter = TypeAdapter(EditicsClientEvent)
@@ -571,6 +636,69 @@ class EditicsServerEventParsecInitialContentUploaded(StrictBaseModel):
     type: Literal["parsecInitialContentUploaded"] = "parsecInitialContentUploaded"
 
 
+type EditicsServerEventParsecAssignWorkspacePersistReason = Literal[
+    "userRequest", "autoSave", "catchUp", "participantLeft"
+]
+
+
+class EditicsServerEventParsecAssignWorkspacePersist(StrictBaseModel):
+    """
+    The server assigns this participant the responsibility of persisting
+    the session's document state into the workspace file.
+
+    Only ever pushed on the assignee's SSE stream, never returned as an HTTP
+    reply (same invariant as the `auth` event): the SSE stream is FIFO, so the
+    assignee is guaranteed to have applied every event broadcast before this
+    one, and its export therefore covers at least the changes
+    [1..changesIndex] of the current history (the change indices are relative
+    to the current history, like `syncChangesIndex`).
+
+    The assignee must reply with a `parsecWorkspacePersistOutcome` (be it
+    success or failure) in a timely manner; the server re-elects another
+    editor if it doesn't (the late outcome of a re-elected assignee is then
+    matched through `persistTime` and ignored).
+    """
+
+    type: Literal["parsecAssignWorkspacePersist"] = "parsecAssignWorkspacePersist"
+    # Monotonic server timestamp identifying this assignment: it must be
+    # embedded as-is in the `FileManifestOrigin::Editics` of the manifest
+    # version produced by the persist, and echoed in the outcome.
+    persistTime: EditicsTimestampMs
+    # Session change count at assignment time (informational): lets the
+    # assignee sanity-check it is caught up and report `desynchronized`
+    # instead of exporting a stale document.
+    changesIndex: Annotated[NonNegativeInt, Strict()]
+    # Why the persist is being assigned (logging/UX).
+    reason: EditicsServerEventParsecAssignWorkspacePersistReason
+
+
+class EditicsServerEventParsecWorkspacePersisted(StrictBaseModel):
+    """
+    Broadcast to all the connected participants (the assignee included, so
+    every client handles the save state through a single code path): the
+    session's document state has been persisted into the workspace file.
+
+    A receiving client knows the changes [1..coveredChangesIndex] of the
+    current history are persisted: it may switch its save indicator to
+    "saved" if its editor covers at least `coveredChangesIndex`, otherwise it
+    stays "unsaved" (it has live changes not yet in the file).
+
+    Note the persisted document covers *at least* those changes: the
+    assignee's export also embeds its own editor state (including changes
+    not yet flushed to the session).
+    """
+
+    type: Literal["parsecWorkspacePersisted"] = "parsecWorkspacePersisted"
+    # Identifies the completed assignment (matches the `persistTime` of the
+    # `parsecAssignWorkspacePersist` it answers).
+    persistTime: EditicsTimestampMs
+    # Who performed the persist (informational: display/debug).
+    author: EditicsParticipantIdentity
+    # Session change count covered by the persisted document, as reported by
+    # the assignee in its outcome.
+    coveredChangesIndex: Annotated[NonNegativeInt, Strict()]
+
+
 EditicsServerEvent = Annotated[
     EditicsServerEventAuth
     | EditicsServerEventConnectState
@@ -588,7 +716,9 @@ EditicsServerEvent = Annotated[
     | EditicsServerEventDrop
     | EditicsServerEventWarning
     | EditicsServerEventError
-    | EditicsServerEventParsecInitialContentUploaded,
+    | EditicsServerEventParsecInitialContentUploaded
+    | EditicsServerEventParsecAssignWorkspacePersist
+    | EditicsServerEventParsecWorkspacePersisted,
     Field(discriminator="type"),
 ]
 EditicsServerEventAdapter = TypeAdapter(EditicsServerEvent)

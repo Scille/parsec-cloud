@@ -1320,7 +1320,17 @@ export const EDITICS_API_VERSION = '1.0';
  * @typedef {Object} EditicsClientEventClose
  * @property {'close'} type
  *
- * @typedef {EditicsClientEventAuth|EditicsClientEventAuthChangesAck|EditicsClientEventMessage|EditicsClientEventGetMessages|EditicsClientEventCursor|EditicsClientEventGetLock|EditicsClientEventIsSaveLock|EditicsClientEventSaveChanges|EditicsClientEventUnSaveLock|EditicsClientEventUnLockDocument|EditicsClientEventClose} EditicsClientEvent
+ * @typedef {Object} EditicsClientEventParsecRequestWorkspacePersist
+ * @property {'parsecRequestWorkspacePersist'} type
+ *
+ * @typedef {Object} EditicsClientEventParsecWorkspacePersistOutcome
+ * @property {'parsecWorkspacePersistOutcome'} type
+ * @property {EditicsTimestampMs} persistTime
+ * @property {'success'|'desynchronized'|'notReady'|'notAllowed'|'syncFailed'|'confined'|'internalError'} outcome
+ * @property {number|null} coveredChangesIndex
+ * @property {string|null} [details]
+ *
+ * @typedef {EditicsClientEventAuth|EditicsClientEventAuthChangesAck|EditicsClientEventMessage|EditicsClientEventGetMessages|EditicsClientEventCursor|EditicsClientEventGetLock|EditicsClientEventIsSaveLock|EditicsClientEventSaveChanges|EditicsClientEventUnSaveLock|EditicsClientEventUnLockDocument|EditicsClientEventClose|EditicsClientEventParsecRequestWorkspacePersist|EditicsClientEventParsecWorkspacePersistOutcome} EditicsClientEvent
  *
  * @typedef {Object} EditicsServerEventAuth
  * @property {'auth'} type
@@ -1414,7 +1424,21 @@ export const EDITICS_API_VERSION = '1.0';
  * @typedef {Object} EditicsServerEventParsecInitialContentUploaded
  * @property {'parsecInitialContentUploaded'} type
  *
- * @typedef {EditicsServerEventAuth|EditicsServerEventConnectState|EditicsServerEventAuthChanges|EditicsServerEventWaitAuth|EditicsServerEventMessage|EditicsServerEventCursor|EditicsServerEventGetLock|EditicsServerEventReleaseLock|EditicsServerEventSaveLock|EditicsServerEventSaveChanges|EditicsServerEventSavePartChanges|EditicsServerEventUnSaveLock|EditicsServerEventDisconnectReason|EditicsServerEventDrop|EditicsServerEventWarning|EditicsServerEventError|EditicsServerEventParsecInitialContentUploaded} EditicsServerEvent
+ * @typedef {'userRequest'|'autoSave'|'catchUp'|'participantLeft'} EditicsServerEventParsecAssignWorkspacePersistReason
+ *
+ * @typedef {Object} EditicsServerEventParsecAssignWorkspacePersist
+ * @property {'parsecAssignWorkspacePersist'} type
+ * @property {EditicsTimestampMs} persistTime
+ * @property {number} changesIndex
+ * @property {EditicsServerEventParsecAssignWorkspacePersistReason} reason
+ *
+ * @typedef {Object} EditicsServerEventParsecWorkspacePersisted
+ * @property {'parsecWorkspacePersisted'} type
+ * @property {EditicsTimestampMs} persistTime
+ * @property {EditicsParticipantIdentity} author
+ * @property {number} coveredChangesIndex
+ *
+ * @typedef {EditicsServerEventAuth|EditicsServerEventConnectState|EditicsServerEventAuthChanges|EditicsServerEventWaitAuth|EditicsServerEventMessage|EditicsServerEventCursor|EditicsServerEventGetLock|EditicsServerEventReleaseLock|EditicsServerEventSaveLock|EditicsServerEventSaveChanges|EditicsServerEventSavePartChanges|EditicsServerEventUnSaveLock|EditicsServerEventDisconnectReason|EditicsServerEventDrop|EditicsServerEventWarning|EditicsServerEventError|EditicsServerEventParsecInitialContentUploaded|EditicsServerEventParsecAssignWorkspacePersist|EditicsServerEventParsecWorkspacePersisted} EditicsServerEvent
  */
 
 /* eslint-enable max-len */

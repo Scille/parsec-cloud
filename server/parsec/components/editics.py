@@ -36,6 +36,8 @@ from parsec.editics_protocol import (
     EditicsClientEventGetMessages,
     EditicsClientEventIsSaveLock,
     EditicsClientEventMessage,
+    EditicsClientEventParsecRequestWorkspacePersist,
+    EditicsClientEventParsecWorkspacePersistOutcome,
     EditicsClientEventSaveChanges,
     EditicsClientEventUnLockDocument,
     EditicsClientEventUnSaveLock,
@@ -56,7 +58,10 @@ from parsec.editics_protocol import (
     EditicsServerEventError,
     EditicsServerEventGetLock,
     EditicsServerEventMessage,
+    EditicsServerEventParsecAssignWorkspacePersist,
+    EditicsServerEventParsecAssignWorkspacePersistReason,
     EditicsServerEventParsecInitialContentUploaded,
+    EditicsServerEventParsecWorkspacePersisted,
     EditicsServerEventReleaseLock,
     EditicsServerEventSaveChanges,
     EditicsServerEventSaveLock,
@@ -90,6 +95,36 @@ class ChatMessage:
     author_device_id: DeviceID
     author_index: EditicsParticipantIndex
     encrypted_message: tuple[int, bytes]
+
+
+# The workspace persist is (re)assigned at most this many times before the
+# current round is given up on: a new round is then started by the next
+# trigger (a user request, or a participant join/leave), which also caps how
+# much a buggy/malicious assignee can make the server churn through the
+# established editors.
+MAX_WORKSPACE_PERSIST_ASSIGNMENT_ATTEMPTS = 3
+
+
+@dataclass(slots=True)
+class PendingWorkspacePersist:
+    """
+    The workspace persist currently assigned to an editor, see the
+    `parsec*WorkspacePersist*` events.
+    """
+
+    # Monotonic server timestamp identifying the current assignment: this is
+    # what the assignee must embed in the `FileManifestOrigin::Editics` of
+    # the persisted manifest version, and echo in its outcome.
+    persist_time: EditicsTimestampMs
+    # Session change count at assignment time.
+    changes_index: int
+    # Why the persist round was started (re-elections keep the original
+    # reason): one of the `parsecAssignWorkspacePersist`'s `reason` values.
+    reason: EditicsServerEventParsecAssignWorkspacePersistReason
+    # How many assignments (including re-elections) this round already used.
+    attempts: int
+    # The participant session the assignment currently targets.
+    assignee: EditicsParticipantSessionID
 
 
 @dataclass(slots=True)
@@ -266,6 +301,26 @@ class EditicsDocumentSession:
     auth_lock_holder: EditicsParticipantSessionID | None = None
     save_lock_holder: EditicsParticipantSessionID | None = None
     region_locks: dict[EditicsRegionLockID, LockRecord] = field(default_factory=dict)
+
+    # The document session is the single source of truth for the document's
+    # content: the `parsec*WorkspacePersist*` events let the server decide
+    # *who* persists the document state into the workspace file, so the
+    # editors don't concurrently export redundant (and manifest-conflicting)
+    # versions of the document.
+
+    # Change count of the current history known to be persisted into the
+    # workspace file (0 at session creation: the session's initial content
+    # comes from the file itself, so the baseline is persisted by definition).
+    persisted_changes_index: int = 0
+    # Set when an undo truncated the history since the last persist: the
+    # persisted document may then contain changes the current session state
+    # doesn't have anymore, so a new persist is needed no matter the change
+    # counts (which went backward with the truncation).
+    history_truncated_since_persist: bool = False
+    # The persist currently assigned to an editor, if any: a single persist is
+    # ever in-flight, further triggers are subsumed until it settles (see
+    # `_start_workspace_persist`).
+    pending_workspace_persist: PendingWorkspacePersist | None = None
 
     def monotonic_now(self) -> EditicsTimestampMs:
         """
@@ -458,6 +513,260 @@ def _release_participant_locks(
     return released
 
 
+def _established_editors(session: EditicsDocumentSession) -> list[ParticipantSession]:
+    """
+    The participants that can be assigned a workspace persist: they have a
+    live connection, completed their handshake, and are editors (a viewer
+    cannot write the workspace file).
+    """
+    return [
+        participant
+        for participant in session.participants.values()
+        if (
+            participant.connected
+            and (authed := participant.authed) is not None
+            and not authed.view
+            and not authed.parked
+        )
+    ]
+
+
+def _session_needs_workspace_persist(session: EditicsDocumentSession) -> bool:
+    """
+    Whether the session has changes not persisted into the workspace file.
+
+    The change count comparison happens within the current history: an undo
+    truncating the history is tracked separately by
+    `history_truncated_since_persist` (the counts going backward would
+    otherwise make a stale persisted document look clean).
+    """
+    return (
+        session.history_truncated_since_persist
+        or len(session.changes) > session.persisted_changes_index
+    )
+
+
+def _elect_workspace_persist_assignee(
+    session: EditicsDocumentSession,
+    preferred: ParticipantSession | None,
+) -> ParticipantSession | None:
+    """
+    Pick the editor to assign a workspace persist to.
+
+    The `preferred` participant is used if it is an established editor
+    (typically the requester, so a user-initiated save resolves as fast as a
+    local one), then the author of the last change (the participant most
+    likely to hold the freshest document state), then any established editor.
+    """
+    candidates = _established_editors(session)
+    if not candidates:
+        return None
+    if preferred is not None:
+        for candidate in candidates:
+            if candidate.participant_session_id == preferred.participant_session_id:
+                return candidate
+    if session.changes:
+        last_change_author_index = session.changes[-1].author_index
+        for candidate in candidates:
+            if candidate.index == last_change_author_index:
+                return candidate
+    return candidates[0]
+
+
+def _assign_workspace_persist(
+    session: EditicsDocumentSession,
+    assignee: ParticipantSession,
+    reason: EditicsServerEventParsecAssignWorkspacePersistReason,
+    attempts: int,
+) -> None:
+    """
+    Assign (or re-assign) the workspace persist to `assignee`, and send it the
+    `parsecAssignWorkspacePersist` server event.
+
+    Note the assign event is only ever pushed on the assignee's SSE stream:
+    the stream is FIFO, so the assignee is guaranteed to have applied every
+    event broadcast before it (its export then covers at least the changes
+    [1..changesIndex]).
+    """
+    persist_time = session.monotonic_now()
+    changes_index = len(session.changes)
+    session.pending_workspace_persist = PendingWorkspacePersist(
+        persist_time=persist_time,
+        changes_index=changes_index,
+        reason=reason,
+        attempts=attempts,
+        assignee=assignee.participant_session_id,
+    )
+    assignee.send_event(
+        EditicsServerEventParsecAssignWorkspacePersist(
+            persistTime=persist_time,
+            changesIndex=changes_index,
+            reason=reason,
+        )
+    )
+
+
+def _start_workspace_persist(
+    session: EditicsDocumentSession,
+    reason: EditicsServerEventParsecAssignWorkspacePersistReason,
+    preferred: ParticipantSession | None = None,
+) -> None:
+    """
+    Start a new workspace persist round: elect an editor and assign it the
+    persist.
+
+    A persist is already in-flight: the trigger is subsumed (the upcoming
+    `parsecWorkspacePersisted` broadcast covers it).
+
+    The automated triggers (`catchUp`, `participantLeft`, and the future
+    `autoSave`) only care about unpersisted changes; a `userRequest` always
+    goes through: the requester's save indicator resolves on the completion
+    broadcast, and the export is idempotent.
+
+    No established editor can be elected (e.g. only viewers remain): nothing
+    to do, the session stays marked as needing a persist and the next trigger
+    (typically an editor joining) will start a round.
+    """
+    if session.pending_workspace_persist is not None:
+        return
+    if reason != "userRequest" and not _session_needs_workspace_persist(session):
+        return
+    assignee = _elect_workspace_persist_assignee(session, preferred)
+    if assignee is None:
+        return
+    _assign_workspace_persist(session, assignee, reason, attempts=1)
+
+
+def _retry_workspace_persist(
+    session: EditicsDocumentSession,
+    pending: PendingWorkspacePersist,
+) -> None:
+    """
+    Re-elect an editor and assign it the persist of an unfinished round (e.g.
+    the previous assignee left the session, or reported a failure another
+    editor may recover from).
+    """
+    if pending.attempts >= MAX_WORKSPACE_PERSIST_ASSIGNMENT_ATTEMPTS:
+        logger.warning(
+            "Giving up the workspace persist round after %d assignments",
+            attempts=pending.attempts,
+            reason=pending.reason,
+        )
+        return
+    assignee = _elect_workspace_persist_assignee(session, None)
+    if assignee is None:
+        # No editor left to assign: the session stays marked as needing a
+        # persist, the next trigger (a participant join) will start a round.
+        return
+    _assign_workspace_persist(session, assignee, pending.reason, attempts=pending.attempts + 1)
+
+
+def _maybe_start_catch_up_workspace_persist(
+    session: EditicsDocumentSession,
+    newcomer: ParticipantSession,
+) -> None:
+    """
+    A newly-established editor is the only chance to persist the changes
+    left behind by the previous editors (e.g. the last one crashed before
+    persisting): assign it the persist right away.
+
+    Only when it is the *only* established editor: an active session's
+    changes are persisted through the other triggers, so there is no point
+    being chatty on every join.
+    """
+    if session.pending_workspace_persist is not None:
+        return
+    established_editors_ids = [
+        participant.participant_session_id for participant in _established_editors(session)
+    ]
+    if established_editors_ids != [newcomer.participant_session_id]:
+        return
+    if not _session_needs_workspace_persist(session):
+        return
+    _assign_workspace_persist(session, newcomer, "catchUp", attempts=1)
+
+
+def _handle_workspace_persist_outcome(
+    session: EditicsDocumentSession,
+    participant: ParticipantSession,
+    event: EditicsClientEventParsecWorkspacePersistOutcome,
+) -> None:
+    """
+    Handle the assignee's report on its `parsecAssignWorkspacePersist`.
+
+    The outcome is untrusted reporting (a lying assignee can at worst leave
+    the workspace file stale: the session content itself is untouched): an
+    outcome not matching the current assignment (e.g. the late report of a
+    re-elected assignee, or one from a participant that was never assigned
+    anything) is ignored, and a `success` claiming an out-of-bounds
+    `coveredChangesIndex` is clamped.
+    """
+    pending = session.pending_workspace_persist
+    if (
+        pending is None
+        or pending.persist_time != event.persistTime
+        or pending.assignee != participant.participant_session_id
+    ):
+        logger.info(
+            "Ignoring a mismatched workspace persist outcome",
+            participant=participant.participant_session_id,
+            persist_time=event.persistTime,
+            outcome=event.outcome,
+        )
+        return
+
+    if event.outcome == "success":
+        covered_changes_index = event.coveredChangesIndex
+        if covered_changes_index is None:
+            # Malformed success: treat it as a failure the other editors are
+            # unlikely to reproduce, but still give the round another chance.
+            logger.warning(
+                "The workspace persist outcome is a success without a covered change index",
+                participant=participant.participant_session_id,
+            )
+            session.pending_workspace_persist = None
+            _retry_workspace_persist(session, pending)
+            return
+        covered_changes_index = min(covered_changes_index, len(session.changes))
+        session.persisted_changes_index = covered_changes_index
+        session.history_truncated_since_persist = False
+        session.pending_workspace_persist = None
+        broadcasted_event = EditicsServerEventParsecWorkspacePersisted(
+            persistTime=pending.persist_time,
+            author=(participant.device_id, participant.index),
+            coveredChangesIndex=covered_changes_index,
+        )
+        for other in session.participants.values():
+            other.send_event(broadcasted_event)
+        return
+
+    # A failure: the session stays marked as needing a persist (the
+    # bookkeeping is left untouched), only the assignment is voided.
+    session.pending_workspace_persist = None
+    match event.outcome:
+        # Failures another editor may recover from: retry the round on
+        # another editor (bounded, see `MAX_WORKSPACE_PERSIST_ASSIGNMENT_ATTEMPTS`).
+        case "desynchronized" | "notReady" | "notAllowed":
+            logger.info(
+                "The workspace persist assignment failed, re-electing another editor",
+                participant=participant.participant_session_id,
+                outcome=event.outcome,
+                details=event.details,
+            )
+            _retry_workspace_persist(session, pending)
+        # Failures expected to be reproduced by any other editor (the entry
+        # is confined, or the persist itself is broken...): no point retrying,
+        # the next trigger (a user request, a participant join/leave) will
+        # start a round when relevant.
+        case "syncFailed" | "confined" | "internalError":
+            logger.info(
+                "The workspace persist assignment failed",
+                participant=participant.participant_session_id,
+                outcome=event.outcome,
+                details=event.details,
+            )
+
+
 def _push_handshake_auth(
     session: EditicsDocumentSession, participant: ParticipantSession, with_changes_backlog: bool
 ) -> None:
@@ -516,6 +825,8 @@ def _release_auth_lock(session: EditicsDocumentSession) -> None:
         if (other_authed := other.authed) and other_authed.parked:
             other_authed.parked = False
             _push_handshake_auth(session, other, with_changes_backlog=True)
+            if not other_authed.view:
+                _maybe_start_catch_up_workspace_persist(session, other)
 
 
 def _handle_participant_departure(
@@ -539,6 +850,15 @@ def _handle_participant_departure(
     try to take the lock).
     """
     leaver_id = participant.participant_session_id
+
+    # The leaver may be the current workspace persist assignee: void the
+    # assignment (any outcome it may still send later is then mismatched
+    # through `persistTime`/`assignee` and ignored) and hand the persist to
+    # another editor.
+    pending_workspace_persist = session.pending_workspace_persist
+    if pending_workspace_persist is not None and pending_workspace_persist.assignee == leaver_id:
+        session.pending_workspace_persist = None
+        _retry_workspace_persist(session, pending_workspace_persist)
 
     # Snapshot of the remaining established editors (i.e. connected
     # participants that completed their handshake and are not waiting for
@@ -603,6 +923,15 @@ def _handle_participant_departure(
     for other in session.participants.values():
         if other.participant_session_id != leaver_id:
             other.send_event(broadcasted_event)
+
+    # An editor left while the session still has changes not persisted into
+    # the workspace file: ensure someone persists them (the leaver cannot
+    # anymore). A graceful leave typically follows a persist, so this mostly
+    # covers crashes and transport drops. Note `_start_workspace_persist`
+    # takes care of the no-op cases (nothing to persist, or a persist already
+    # in-flight, e.g. the re-election above).
+    if participant.authed is not None and not participant.authed.view:
+        _start_workspace_persist(session, "participantLeft")
 
 
 class EditicsUploadInitialContentBadOutcome(BadOutcomeEnum):
@@ -975,7 +1304,9 @@ class EditicsComponent:
                 | EditicsClientEventSaveChanges
                 | EditicsClientEventIsSaveLock
                 | EditicsClientEventUnSaveLock
-                | EditicsClientEventUnLockDocument,
+                | EditicsClientEventUnLockDocument
+                | EditicsClientEventParsecRequestWorkspacePersist
+                | EditicsClientEventParsecWorkspacePersistOutcome,
             )
         ):
             # ...and get their SSE connection kicked out for this!
@@ -1200,6 +1531,12 @@ class EditicsComponent:
                             session.auth_lock_holder = participant.participant_session_id
 
                         _push_handshake_auth(session, participant, with_changes_backlog=True)
+                        # A fresh editor joining as the only established one may
+                        # have to catch up the persist of changes left behind by
+                        # the previous editors (no-op in the common cases, see
+                        # `_maybe_start_catch_up_workspace_persist`).
+                        if not participant_view:
+                            _maybe_start_catch_up_workspace_persist(session, participant)
 
                 broadcasted_event = EditicsServerEventConnectState(
                     participantsTimestamp=session.monotonic_now(),
@@ -1273,6 +1610,9 @@ class EditicsComponent:
                 if event.deleteIndex is not None:
                     if event.deleteIndex < len(session.changes):
                         del session.changes[event.deleteIndex :]
+                        # Ditto the `saveChanges` handling: a truncated history
+                        # invalidates the persisted change counts.
+                        session.history_truncated_since_persist = True
                     elif event.deleteIndex > len(session.changes):
                         # Like the real OnlyOffice server's `checkEndAuthLock`:
                         # - A `deleteIndex` equal to the current change count is
@@ -1443,6 +1783,12 @@ class EditicsComponent:
                 if delete_index is not None:
                     if delete_index < len(session.changes):
                         del session.changes[delete_index:]
+                        # The history was truncated: the persisted document may
+                        # contain changes the current session state doesn't have
+                        # anymore, so a new persist is needed no matter the
+                        # change counts (which went backward with the
+                        # truncation, see `_session_needs_workspace_persist`).
+                        session.history_truncated_since_persist = True
                     elif delete_index > len(session.changes):
                         # Same defensive handling as `unLockDocument`: a
                         # `deleteIndex` equal to the current change count is a
@@ -1565,4 +1911,19 @@ class EditicsComponent:
                     ):
                         continue
                     other_participant.send_event(broadcasted_event)
+                return None
+
+            case EditicsClientEventParsecRequestWorkspacePersist():
+                # The end-user asked for the document to be persisted into the
+                # workspace: start a persist round, preferring the requester as
+                # the assignee (so the common case resolves as fast as a local
+                # save).
+                _start_workspace_persist(session, "userRequest", preferred=participant)
+                # No HTTP reply: the requester learns of the completion through
+                # the `parsecWorkspacePersisted` broadcast (or locally, if it
+                # ends up being the assignee).
+                return None
+
+            case EditicsClientEventParsecWorkspacePersistOutcome():
+                _handle_workspace_persist_outcome(session, participant, event)
                 return None
