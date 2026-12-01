@@ -337,7 +337,20 @@ import { StorageManager, StorageManagerKey } from '@/services/storageManager';
 import { FileAction, FolderGlobalAction, getDuplicatePolicy, isFolderGlobalAction } from '@/views/files';
 import { MenuAction, TabBarOptions, useCustomTabBar } from '@/views/menu';
 import { IonContent, IonIcon, IonPage, IonText, popoverController } from '@ionic/vue';
-import { arrowRedo, create, download, duplicate, eye, folderOpen, informationCircle, link, open, time, trashBin } from 'ionicons/icons';
+import {
+  arrowRedo,
+  create,
+  download,
+  duplicate,
+  eye,
+  folderOpen,
+  informationCircle,
+  link,
+  open,
+  pulse,
+  time,
+  trashBin,
+} from 'ionicons/icons';
 import { Ref, computed, inject, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 const customTabBar = useCustomTabBar();
@@ -618,6 +631,17 @@ const tabBarActions = computed(() => {
             label: 'FoldersPage.fileContextMenu.actionCopyLink',
             action: async () => await dispatchContextMenuAction(FileAction.CopyLink, selectedEntries),
             icon: link,
+          },
+        ]
+      : []),
+  );
+  actions.push(
+    ...(selectedEntries.length === 1
+      ? [
+          {
+            label: 'FoldersPage.fileContextMenu.actionShowTimeline',
+            action: async () => await dispatchContextMenuAction(FileAction.ShowTimeline, selectedEntries),
+            icon: pulse,
           },
         ]
       : []),

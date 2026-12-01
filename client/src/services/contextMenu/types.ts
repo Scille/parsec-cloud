@@ -29,6 +29,7 @@ export enum FileAction {
   CopyLink = 'file-copy-link',
   SeeInExplorer = 'file-see-in-explorer',
   ShowEnclosingFolder = 'file-show-enclosing-folder',
+  ShowTimeline = 'file-show-timeline',
 }
 
 export enum UserAction {

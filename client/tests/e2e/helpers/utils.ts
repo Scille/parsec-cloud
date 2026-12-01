@@ -701,6 +701,7 @@ export async function checkEntryContextMenu(
       'History',
       ...(options?.onDesktop ? [] : ['Download']),
       'Details',
+      'Activity',
       'Delete',
       'Copy link',
     ]);
@@ -731,6 +732,7 @@ export async function checkEntryContextMenu(
       ...(options?.onDesktop ? ['Open with default app'] : []),
       ...(options?.onDesktop ? ['Show in explorer'] : []),
       'Details',
+      'Activity',
       'Copy link',
     ]);
   } else if (mode === 'folder-readonly') {
