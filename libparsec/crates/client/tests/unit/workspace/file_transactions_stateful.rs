@@ -144,9 +144,7 @@ impl AsyncStateMachineTest for FileTransactionStateMachine {
     async fn init_test(
         _ref_state: &<Self::Reference as ReferenceStateMachine>::State,
     ) -> Self::SystemUnderTest {
-        let testbed = TestbedScope::start("minimal", Run::WithoutServer)
-            .await
-            .unwrap();
+        let testbed = TestbedScope::start("minimal", Run::WithoutServer).await;
 
         let url = ParsecOrganizationAddr::from_any(
             // cspell:disable-next-line

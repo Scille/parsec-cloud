@@ -62,7 +62,7 @@ jobs:
     # In such case, the container url should be updated from the, see:
     # https://github.com/Scille/parsec-cloud/pkgs/container/parsec-cloud%2Fparsec-testbed-server
     env:
-      TESTBED_SERVER: http://localhost:6777
+      TESTBED_SERVER: parsec3://localhost:6777?no_ssl=true
       # By default `libparsec_crypto` uses RustCrypto (more convenient for dev),
       # however in production sodiumoxide is used for native platforms
       CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUSTFLAGS: -C link-arg=-B/home/runner/.install-action/bin -C link-arg=-fuse-ld=mold --cfg=crypto_backend="libsodium"
