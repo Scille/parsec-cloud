@@ -359,6 +359,13 @@ export interface FileStat {
     size: SizeInt
 }
 
+export interface FileTimelineMove {
+    previousParent: VlobID
+    previousParentName: EntryName | null
+    parent: VlobID
+    parentName: EntryName | null
+}
+
 export interface HumanHandle {
     email: EmailAddress
     label: string
@@ -3635,6 +3642,49 @@ export type EntryStat =
   | EntryStatFile
   | EntryStatFolder
 
+// FileTimelineEntry
+export enum FileTimelineEntryTag {
+    Created = 'FileTimelineEntryCreated',
+    Modified = 'FileTimelineEntryModified',
+    Replaced = 'FileTimelineEntryReplaced',
+}
+
+export interface FileTimelineEntryCreated {
+    tag: FileTimelineEntryTag.Created
+    timestamp: DateTime
+    author: DeviceID
+    entryId: VlobID
+    version: VersionInt
+    updated: DateTime
+    size: SizeInt
+}
+export interface FileTimelineEntryModified {
+    tag: FileTimelineEntryTag.Modified
+    timestamp: DateTime
+    author: DeviceID
+    entryId: VlobID
+    version: VersionInt
+    updated: DateTime
+    size: SizeInt
+    previousSize: SizeInt | null
+    moved: FileTimelineMove | null
+}
+export interface FileTimelineEntryReplaced {
+    tag: FileTimelineEntryTag.Replaced
+    timestamp: DateTime
+    author: DeviceID
+    entryId: VlobID
+    version: VersionInt
+    updated: DateTime
+    size: SizeInt
+    previousEntryId: VlobID
+    previousSize: SizeInt
+}
+export type FileTimelineEntry =
+  | FileTimelineEntryCreated
+  | FileTimelineEntryModified
+  | FileTimelineEntryReplaced
+
 // GetServerConfigError
 export enum GetServerConfigErrorTag {
     Internal = 'GetServerConfigErrorInternal',
@@ -6492,6 +6542,72 @@ export type WorkspaceIsFileContentLocalError =
   | WorkspaceIsFileContentLocalErrorRealmDeleted
   | WorkspaceIsFileContentLocalErrorStopped
 
+// WorkspaceListFileTimelineError
+export enum WorkspaceListFileTimelineErrorTag {
+    EntryIsFolder = 'WorkspaceListFileTimelineErrorEntryIsFolder',
+    EntryNotFound = 'WorkspaceListFileTimelineErrorEntryNotFound',
+    Internal = 'WorkspaceListFileTimelineErrorInternal',
+    InvalidCertificate = 'WorkspaceListFileTimelineErrorInvalidCertificate',
+    InvalidKeysBundle = 'WorkspaceListFileTimelineErrorInvalidKeysBundle',
+    InvalidManifest = 'WorkspaceListFileTimelineErrorInvalidManifest',
+    NoRealmAccess = 'WorkspaceListFileTimelineErrorNoRealmAccess',
+    Offline = 'WorkspaceListFileTimelineErrorOffline',
+    RealmDeleted = 'WorkspaceListFileTimelineErrorRealmDeleted',
+    Stopped = 'WorkspaceListFileTimelineErrorStopped',
+}
+
+export interface WorkspaceListFileTimelineErrorEntryIsFolder {
+    tag: WorkspaceListFileTimelineErrorTag.EntryIsFolder
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorEntryNotFound {
+    tag: WorkspaceListFileTimelineErrorTag.EntryNotFound
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorInternal {
+    tag: WorkspaceListFileTimelineErrorTag.Internal
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorInvalidCertificate {
+    tag: WorkspaceListFileTimelineErrorTag.InvalidCertificate
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorInvalidKeysBundle {
+    tag: WorkspaceListFileTimelineErrorTag.InvalidKeysBundle
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorInvalidManifest {
+    tag: WorkspaceListFileTimelineErrorTag.InvalidManifest
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorNoRealmAccess {
+    tag: WorkspaceListFileTimelineErrorTag.NoRealmAccess
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorOffline {
+    tag: WorkspaceListFileTimelineErrorTag.Offline
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorRealmDeleted {
+    tag: WorkspaceListFileTimelineErrorTag.RealmDeleted
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorStopped {
+    tag: WorkspaceListFileTimelineErrorTag.Stopped
+    error: string
+}
+export type WorkspaceListFileTimelineError =
+  | WorkspaceListFileTimelineErrorEntryIsFolder
+  | WorkspaceListFileTimelineErrorEntryNotFound
+  | WorkspaceListFileTimelineErrorInternal
+  | WorkspaceListFileTimelineErrorInvalidCertificate
+  | WorkspaceListFileTimelineErrorInvalidKeysBundle
+  | WorkspaceListFileTimelineErrorInvalidManifest
+  | WorkspaceListFileTimelineErrorNoRealmAccess
+  | WorkspaceListFileTimelineErrorOffline
+  | WorkspaceListFileTimelineErrorRealmDeleted
+  | WorkspaceListFileTimelineErrorStopped
+
 // WorkspaceMountError
 export enum WorkspaceMountErrorTag {
     Disabled = 'WorkspaceMountErrorDisabled',
@@ -8019,6 +8135,10 @@ export interface LibParsecPlugin {
         workspace: Handle,
         path: FsPath
     ): Promise<Result<boolean, WorkspaceIsFileContentLocalError>>
+    workspaceListFileTimeline(
+        workspace: Handle,
+        entry_id: VlobID
+    ): Promise<Result<Array<FileTimelineEntry>, WorkspaceListFileTimelineError>>
     workspaceMount(
         workspace: Handle
     ): Promise<Result<[Handle, Path], WorkspaceMountError>>
