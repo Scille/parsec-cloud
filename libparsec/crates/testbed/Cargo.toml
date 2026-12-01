@@ -24,7 +24,6 @@ lazy_static = { workspace = true }
 # Used to deterministically generate shamir recovery shares (see `events.rs`)
 rand = { workspace = true, features = ["std", "std_rng"] }
 reqwest = { workspace = true, features = ["native-tls", "query"] }
-regex = { workspace = true, features = ["std", "perf", "unicode"] }
 log = { workspace = true }
 paste = { workspace = true }
 data-encoding = { workspace = true }
