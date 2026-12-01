@@ -399,6 +399,61 @@ async fn replaced_then_modified(env: &TestbedEnv) {
     p_assert_eq!(timeline, expected);
 }
 
+/// The replaced entry gets a new version after the replacement (e.g. modified by
+/// a device not aware of the replacement yet): this version is not part of the
+/// new entry's timeline.
+#[parsec_test(testbed = "minimal_client_ready", with_server)]
+async fn replaced_entry_modified_after_replacement(env: &TestbedEnv) {
+    let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
+    let wksp1_bar_txt_id: VlobID = *env.template.get_stuff("wksp1_bar_txt_id");
+
+    let (new_id, expected, bar_expected) = env
+        .customize(|builder| {
+            let bar_v1 = last_file_manifest(builder, wksp1_bar_txt_id);
+            let bar_v2 =
+                update_file_content(builder, "alice@dev1", wksp1_id, wksp1_bar_txt_id, b"bar v2");
+            let new_v1 = create_file(builder, "alice@dev1", wksp1_id, wksp1_id, b"imported");
+            let root = builder
+                .create_or_update_workspace_manifest_vlob("alice@dev1", wksp1_id)
+                .customize_children([("bar.txt", Some(new_v1.id))].into_iter())
+                .map(|e| e.manifest.clone());
+            let bar_v3 = update_file_content(
+                builder,
+                "alice@dev1",
+                wksp1_id,
+                wksp1_bar_txt_id,
+                b"bar modified after replacement",
+            );
+
+            (
+                new_v1.id,
+                vec![
+                    created(&bar_v1),
+                    modified(&bar_v2, Some(bar_v1.size), None),
+                    // `previous_size` is the size of the replaced entry at the time
+                    // of the replacement (i.e. `bar_v3` is ignored)
+                    replaced(&root, &new_v1, &bar_v2),
+                ],
+                // The replaced entry's own timeline still contains all its versions
+                vec![
+                    created(&bar_v1),
+                    modified(&bar_v2, Some(bar_v1.size), None),
+                    modified(&bar_v3, Some(bar_v2.size), None),
+                ],
+            )
+        })
+        .await;
+
+    let alice = env.local_device("alice@dev1");
+    let ops = workspace_ops_factory(&env.discriminant_dir, &alice, wksp1_id).await;
+
+    let timeline = ops.list_file_timeline(new_id).await.unwrap();
+    p_assert_eq!(timeline, expected);
+
+    let timeline = ops.list_file_timeline(wksp1_bar_txt_id).await.unwrap();
+    p_assert_eq!(timeline, bar_expected);
+}
+
 #[parsec_test(testbed = "minimal_client_ready", with_server)]
 async fn replaced_multiple_times(env: &TestbedEnv) {
     let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");

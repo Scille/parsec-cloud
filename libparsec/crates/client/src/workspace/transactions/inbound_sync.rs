@@ -924,6 +924,7 @@ async fn fetch_remote_manifest_with_self_heal<M: RemoteManifest>(
                 InvalidManifestError::RevokedAuthor { version, .. } => version,
                 InvalidManifestError::AuthorRealmRoleCannotWrite { version, .. } => version,
                 InvalidManifestError::AuthorNoAccessToRealm { version, .. } => version,
+                InvalidManifestError::NonExistentChild { version, .. } => version,
             };
 
             let last_valid_manifest: M =

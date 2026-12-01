@@ -98,6 +98,17 @@ pub enum InvalidManifestError {
         author: DeviceID,
         timestamp: DateTime,
     },
+    #[error(
+        "Manifest from vlob `{vlob}` version {version} (in realm `{realm}`, create by `{author}` on {timestamp}): references child `{child}` which doesn't exist on the server !"
+    )]
+    NonExistentChild {
+        realm: VlobID,
+        vlob: VlobID,
+        version: VersionInt,
+        author: DeviceID,
+        timestamp: DateTime,
+        child: VlobID,
+    },
 }
 
 #[derive(Debug, thiserror::Error)]

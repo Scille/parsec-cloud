@@ -1,5 +1,7 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
+use std::collections::HashSet;
+
 use libparsec_client_connection::ConnectionError;
 use libparsec_types::prelude::*;
 
@@ -175,23 +177,153 @@ pub(crate) async fn list_file_timeline(
 
     let versions = fetch_file_versions(ops, latest).await?;
 
-    // TODO: steps 4 & 5, find the entry replaced by this one (if any) and
-    // prepend its history (recursively), with a `Replaced` entry at the junction.
+    // 4) Follow the replacements back to the oldest entry
+    //
+    // Each link of the chain is an entry with the versions that are part of
+    // the file's history, and the replacement that made it take the place of
+    // the previous entry (`None` for the oldest entry).
 
-    // 4) Build the timeline
+    let mut chain = vec![];
+    let mut visited = HashSet::from([entry_id]);
+    let mut current = versions;
+    loop {
+        let mut replacement = find_replacement(ops, &current).await?;
 
-    let mut timeline = Vec::with_capacity(versions.len());
-    let mut versions = versions.iter();
-    if let Some(first) = versions.next() {
-        timeline.push(created_entry(first));
-        let mut previous = first;
-        for current in versions {
-            timeline.push(modified_entry(previous, current));
-            previous = current;
+        let previous_versions = match &replacement {
+            None => None,
+            Some(replacement) => {
+                // Should not occur with a valid history (an entry cannot replace
+                // itself), but the server is not trusted: avoid looping forever.
+                if !visited.insert(replacement.previous_entry_id) {
+                    return Err(anyhow::anyhow!(
+                        "Entry {} appears twice in the replacement chain",
+                        replacement.previous_entry_id
+                    )
+                    .into());
+                }
+                fetch_replaced_entry_versions(ops, replacement).await?
+            }
+        };
+
+        let previous_versions = match (&replacement, previous_versions) {
+            (Some(replacement), Some(mut previous_versions)) => {
+                let at = replacement.folder.timestamp;
+                // Versions of the entry made before the replacement belong to
+                // another file from the user's point of view (e.g. the GUI's
+                // temporary file).
+                current.drain(..version_index_at(&current, at));
+                // Versions of the replaced entry made after the replacement (i.e.
+                // by a device not aware of it yet) are no longer part of the
+                // file's history.
+                previous_versions.truncate(version_index_at(&previous_versions, at) + 1);
+                Some(previous_versions)
+            }
+            // The replaced entry is a folder: from the user's point of view, this
+            // is not the history of the same file.
+            (Some(_), None) => {
+                replacement = None;
+                None
+            }
+            (None, _) => None,
+        };
+
+        chain.push(ChainLink {
+            versions: current,
+            replacement,
+        });
+
+        match previous_versions {
+            Some(previous_versions) => current = previous_versions,
+            None => break,
         }
     }
 
+    // From the oldest entry to the requested one
+    chain.reverse();
+
+    // 5) Build the timeline
+
+    let mut timeline = vec![];
+    // Last version of the previous entry in the chain
+    let mut previous_entry_last: Option<&FileManifest> = None;
+
+    for link in &chain {
+        let Some((first, rest)) = link.versions.split_first() else {
+            continue;
+        };
+
+        timeline.push(match (&link.replacement, previous_entry_last) {
+            (Some(replacement), Some(previous)) => replaced_entry(replacement, first, previous),
+            _ => created_entry(first),
+        });
+        let mut previous = first;
+        for current in rest {
+            timeline.push(modified_entry(previous, current));
+            previous = current;
+        }
+
+        previous_entry_last = Some(previous);
+    }
+
     Ok(timeline)
+}
+
+/// An entry of the replacement chain, see `list_file_timeline`.
+struct ChainLink {
+    /// The versions of the entry that are part of the file's history (i.e.
+    /// between the replacements), ordered by version. Never empty.
+    versions: Vec<FileManifest>,
+    /// How the entry took the place of the previous one in the chain.
+    replacement: Option<Replacement>,
+}
+
+/// Index of the version in effect at `timestamp` (i.e. the last version synced
+/// at or before it), or `0` if all the versions have been synced after it.
+fn version_index_at(versions: &[FileManifest], timestamp: DateTime) -> usize {
+    versions
+        .partition_point(|version| version.timestamp <= timestamp)
+        .saturating_sub(1)
+}
+
+/// Fetch all the versions of the entry replaced in `replacement`.
+///
+/// Returns `None` if the replaced entry is a folder.
+async fn fetch_replaced_entry_versions(
+    ops: &WorkspaceOps,
+    replacement: &Replacement,
+) -> Result<Option<Vec<FileManifest>>, WorkspaceListFileTimelineError> {
+    let entry_id = replacement.previous_entry_id;
+
+    let latest = server_fetch_child_manifest(
+        &ops.cmds,
+        &ops.certificates_ops,
+        ops.realm_id,
+        entry_id,
+        None,
+    )
+    .await
+    .map_err(|err| match err {
+        // The folder version references an entry unknown to the server
+        ServerFetchManifestError::VlobNotFound => {
+            let folder = &replacement.previous_folder;
+            WorkspaceListFileTimelineError::InvalidManifest(Box::new(
+                InvalidManifestError::NonExistentChild {
+                    realm: ops.realm_id,
+                    vlob: folder.id,
+                    version: folder.version,
+                    author: folder.author,
+                    timestamp: folder.timestamp,
+                    child: entry_id,
+                },
+            ))
+        }
+        err => map_server_fetch_manifest_error(err),
+    })?;
+
+    match latest {
+        ChildManifest::File(latest) => fetch_file_versions(ops, latest).await.map(Some),
+        ChildManifest::Folder(_) => Ok(None),
+    }
 }
 
 /// Fetch all the versions of a file (i.e. `1..=latest.version`), ordered by version.
@@ -248,6 +380,25 @@ async fn fetch_file_versions(
     Ok(versions)
 }
 
+/// `new` is the version of the new entry at the time of the replacement, and
+/// `previous` the last version of the replaced entry.
+fn replaced_entry(
+    replacement: &Replacement,
+    new: &FileManifest,
+    previous: &FileManifest,
+) -> FileTimelineEntry {
+    FileTimelineEntry::Replaced {
+        timestamp: replacement.folder.timestamp,
+        author: replacement.folder.author,
+        entry_id: new.id,
+        version: new.version,
+        updated: replacement.folder.updated,
+        size: new.size,
+        previous_entry_id: previous.id,
+        previous_size: previous.size,
+    }
+}
+
 fn created_entry(manifest: &FileManifest) -> FileTimelineEntry {
     FileTimelineEntry::Created {
         timestamp: manifest.timestamp,
@@ -298,7 +449,9 @@ struct Replacement {
     /// The parent folder version that did the replacement (i.e. the first version
     /// of the folder containing the entry).
     folder: FolderManifest,
-    /// The entry that was under the same name in the previous folder version.
+    /// The folder version right before `folder`.
+    previous_folder: FolderManifest,
+    /// The entry under the same name in `previous_folder`.
     previous_entry_id: VlobID,
 }
 
@@ -345,15 +498,20 @@ async fn find_replacement(
             continue;
         };
 
-        let previous_entry_id = appearance
-            .before
-            .as_ref()
-            .and_then(|before| before.children.get(&appearance.name).copied());
+        let Some(before) = appearance.before else {
+            // The entry is in the folder since its creation
+            return Ok(None);
+        };
 
-        return Ok(previous_entry_id.map(|previous_entry_id| Replacement {
-            folder: appearance.folder,
-            previous_entry_id,
-        }));
+        return Ok(before
+            .children
+            .get(&appearance.name)
+            .copied()
+            .map(|previous_entry_id| Replacement {
+                folder: appearance.folder,
+                previous_folder: before,
+                previous_entry_id,
+            }));
     }
 
     Ok(None)
