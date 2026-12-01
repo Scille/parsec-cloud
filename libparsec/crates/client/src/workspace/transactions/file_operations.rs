@@ -265,6 +265,12 @@ pub fn prepare_write(
     manifest.need_sync = true;
     manifest.updated = timestamp;
     manifest.size = new_size;
+    // The content is modified by a regular write, so it doesn't originate
+    // from a collaborative session anymore: reset the origin, otherwise the
+    // stale origin of the previous version would be carried over and could
+    // cause a conflict to be wrongly resolved in favor of an older
+    // collaborative session save (see `merge_local_file_manifest`).
+    manifest.origin = FileManifestOrigin::Default;
 
     (write_operations, removed_ids)
 }
@@ -344,6 +350,9 @@ fn prepare_truncate(
     manifest.need_sync = true;
     manifest.size = size;
     manifest.updated = timestamp;
+    // Just like for a regular write, the content doesn't originate from a
+    // collaborative session anymore (see `prepare_write`).
+    manifest.origin = FileManifestOrigin::Default;
 
     removed_ids
 }
@@ -362,6 +371,9 @@ pub fn prepare_resize(
         manifest.need_sync = true;
         manifest.size = size;
         manifest.updated = timestamp;
+        // Just like for a regular write, the content doesn't originate from a
+        // collaborative session anymore (see `prepare_write`).
+        manifest.origin = FileManifestOrigin::Default;
         HashSet::new()
     } else {
         // Truncate

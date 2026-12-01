@@ -122,6 +122,82 @@ fn serde_file_manifest_origin_cryptpad(alice: &Device) {
 }
 
 #[rstest]
+fn serde_file_manifest_origin_editics_roundtrip() {
+    // `FileManifestOrigin` is serialized as an internally tagged map
+    // (i.e. `{ "type": "EDITICS", "timestamp": ... }`).
+    let now: DateTime = "2021-12-04T12:50:43.208821Z".parse().unwrap();
+    let origin = FileManifestOrigin::Editics { timestamp: now };
+    // `to_vec_named` is the serialization mode used by the manifest data
+    // (i.e. `format_v0_dump`, structs and internally tagged maps as maps).
+    let data = rmp_serde::to_vec_named(&origin).unwrap();
+    let origin2 = rmp_serde::from_slice::<FileManifestOrigin>(&data).unwrap();
+    p_assert_eq!(origin2, origin);
+}
+
+#[rstest]
+fn serde_file_manifest_origin_unknown_variant_falls_back_to_default() {
+    // A future version of the code may introduce new origin variants: they must
+    // be deserialized as `Default` instead of making the whole manifest invalid
+    // (given the origin is only informational, it is not worth rejecting a
+    // manifest over it).
+    #[derive(serde::Serialize)]
+    struct FutureOrigin {
+        #[serde(rename = "type")]
+        ty: &'static str,
+        extra_field_1: u64,
+        extra_field_2: &'static str,
+    }
+    let data = rmp_serde::to_vec_named(&FutureOrigin {
+        ty: "EDITICS_FUTURE_V2",
+        extra_field_1: 42,
+        extra_field_2: "le Future, c'est maintenant",
+    })
+    .unwrap();
+    let origin = rmp_serde::from_slice::<FileManifestOrigin>(&data).unwrap();
+    p_assert_eq!(origin, FileManifestOrigin::Default);
+}
+
+#[rstest]
+fn serde_file_manifest_with_editics_origin(alice: &Device) {
+    // Just like the Cryptpad origin test above, except there is no serialized
+    // fixture from a released version given the variant is new here (so the
+    // roundtrip is done with freshly serialized data).
+    let now: DateTime = "2021-12-04T12:50:43.208821Z".parse().unwrap();
+    let key = SecretKey::from(hex!(
+        "b1b52e16c1b46ab133c8bf576e82d26c887f1e9deae1af80043a258c36fcabf3"
+    ));
+
+    let expected = FileManifest {
+        author: alice.device_id,
+        timestamp: now,
+        id: VlobID::from_hex("87c6b5fd3b454c94bab51d6af1c6930b").unwrap(),
+        parent: VlobID::from_hex("07748fbf67a646428427865fd730bf3e").unwrap(),
+        version: 42,
+        created: now,
+        updated: now,
+        size: 0,
+        blocksize: Blocksize::try_from(512).unwrap(),
+        blocks: vec![],
+        origin: FileManifestOrigin::Editics { timestamp: now },
+    };
+
+    let data = expected.dump_sign_and_encrypt(&alice.signing_key, &key);
+    let manifest = ChildManifest::decrypt_verify_and_load(
+        &data,
+        &key,
+        &alice.verify_key(),
+        alice.device_id,
+        now,
+        None,
+        None,
+    )
+    .unwrap()
+    .into_file_manifest()
+    .unwrap();
+    p_assert_eq!(manifest, expected);
+}
+
+#[rstest]
 fn serde_file_manifest_ok_and_invalid_checks(alice: &Device) {
     // Legacy format from Parsec < 3.10, `origin` field is missing
     // Generated from Parsec 3.0.0-b.12+dev

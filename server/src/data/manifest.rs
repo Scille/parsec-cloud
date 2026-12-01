@@ -138,6 +138,14 @@ impl FileManifestOrigin {
         })
     }
 
+    #[classmethod]
+    #[pyo3(signature = (timestamp))]
+    pub(crate) fn editics(_cls: &Bound<'_, PyType>, timestamp: DateTime) -> Self {
+        Self(libparsec_types::FileManifestOrigin::Editics {
+            timestamp: timestamp.0,
+        })
+    }
+
     #[classattr]
     #[pyo3(name = "DEFAULT")]
     pub(crate) fn default() -> &'static Py<PyAny> {
@@ -167,9 +175,8 @@ impl FileManifestOrigin {
     #[getter]
     fn timestamp(&self) -> Option<DateTime> {
         match self.0 {
-            libparsec_types::FileManifestOrigin::Cryptpad { timestamp, .. } => {
-                Some(timestamp.into())
-            }
+            libparsec_types::FileManifestOrigin::Cryptpad { timestamp, .. }
+            | libparsec_types::FileManifestOrigin::Editics { timestamp } => Some(timestamp.into()),
             _ => None,
         }
     }

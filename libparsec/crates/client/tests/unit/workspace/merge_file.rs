@@ -304,6 +304,8 @@ async fn local_and_remote_changes(
         "existing_cryptpad_session_local_most_recent_remote_newer_than_base",
         "existing_cryptpad_session_remote_older_than_base",
         "existing_cryptpad_session_remote_most_recent",
+        "existing_editics_session_local_most_recent",
+        "existing_editics_session_remote_most_recent",
         "new_cryptpad_session_in_both_no_local_changes",
         "new_cryptpad_session_in_both_with_local_changes",
         "new_cryptpad_session_in_remote_and_local_changes_without_cryptpad_session",
@@ -646,6 +648,51 @@ async fn local_and_remote_changes(
             };
             remote.origin = FileManifestOrigin::Cryptpad {
                 channel_id: "channel1".to_string(),
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            // Just ignore local changes as they are outdated
+            merged.need_sync = false;
+            merged.blocksize = remote.blocksize;
+            merged.updated = remote.updated;
+            merged.origin = remote.origin.clone();
+            merged.base.origin = remote.origin.clone();
+            merged.base.blocksize = remote.blocksize;
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+        "existing_editics_session_local_most_recent" => {
+            remote.blocksize = Blocksize::try_from(1024 * 1024).unwrap();
+            local.blocksize = Blocksize::try_from(2048 * 1024).unwrap();
+
+            local.base.origin = FileManifestOrigin::Editics {
+                timestamp: "2000-01-01T00:00:00Z".parse().unwrap(),
+            };
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            merged.blocksize = local.blocksize;
+            merged.origin = local.origin.clone();
+            merged.base.origin = remote.origin.clone();
+            merged.base.blocksize = remote.blocksize;
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+        "existing_editics_session_remote_most_recent" => {
+            remote.blocksize = Blocksize::try_from(1024 * 1024).unwrap();
+            local.blocksize = Blocksize::try_from(2048 * 1024).unwrap();
+
+            local.base.origin = FileManifestOrigin::Editics {
+                timestamp: "2000-01-01T00:00:00Z".parse().unwrap(),
+            };
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+            remote.origin = FileManifestOrigin::Editics {
                 timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
             };
 

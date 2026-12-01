@@ -361,3 +361,40 @@ fn full_scenario() {
 // TODO: split this test in smaller, easier to maintain, parts
 // TODO: add more tests about truncate/resize: aligned or not on blocksize,
 //       single vs multiple chunks removed/added, first chunk or block removed etc.
+
+#[parsec_test]
+fn content_modification_resets_stale_origin() {
+    // A file saved from a collaborative session carries an origin (see
+    // `FileManifestOrigin`): any regular (i.e. non collaborative session)
+    // modification of its content must reset it, otherwise the stale origin
+    // would be carried over to the new manifest version and could cause a
+    // conflict to be wrongly resolved in favor of an older collaborative
+    // session save (see `merge_local_file_manifest`).
+    let t1 = DateTime::from_str("2000-01-01 01:00:00 UTC").unwrap();
+    let origin = FileManifestOrigin::Editics {
+        timestamp: DateTime::from_str("2000-01-01 02:00:00 UTC").unwrap(),
+    };
+    let mut manifest = LocalFileManifest::new(DeviceID::default(), VlobID::default(), t1);
+    manifest.origin = origin.clone();
+    manifest.base.origin = origin.clone();
+
+    // A regular write resets the origin
+    let t2 = DateTime::from_str("2000-01-01 03:00:00 UTC").unwrap();
+    prepare_write(&mut manifest, 5, 0, t2);
+    assert_eq!(manifest.origin, FileManifestOrigin::Default);
+
+    // Extending the file resets the origin
+    manifest.origin = origin.clone();
+    prepare_resize(&mut manifest, 20, t2);
+    assert_eq!(manifest.origin, FileManifestOrigin::Default);
+
+    // Truncating the file resets the origin
+    manifest.origin = origin.clone();
+    prepare_resize(&mut manifest, 4, t2);
+    assert_eq!(manifest.origin, FileManifestOrigin::Default);
+
+    // A zero-sized write is a no-op, the origin is left as-is
+    manifest.origin = origin.clone();
+    prepare_write(&mut manifest, 0, 0, t2);
+    assert_eq!(manifest.origin, origin);
+}

@@ -309,13 +309,10 @@ impl Deref for Blocksize {
  * FileManifestOrigin
  */
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[serde(tag = "type")]
 pub enum FileManifestOrigin {
-    /// The file manifest has been created with regular Parsec APIs (default value
-    /// if the field is not present).
-    Default,
     /// This file manifest has been created from a Cryptpad collaborative session, this means
     /// a single source of truth has existed and a conflict on this file can be resolved by
     /// simply keeping the latest one.
@@ -323,6 +320,126 @@ pub enum FileManifestOrigin {
         channel_id: String,
         timestamp: DateTime,
     },
+    /// This file manifest has been saved from an Editics collaborative document
+    /// session, this means a single source of truth has existed and a conflict
+    /// on this file can be resolved by simply keeping the latest one.
+    ///
+    /// Contrarily to Cryptpad, there is no session id to compare here: a given
+    /// document (i.e. the manifest's entry id, which is the document id in the
+    /// editics protocol) belongs to a single editics document session at any
+    /// point in time, hence two `Editics` origins on the same manifest always
+    /// refer to the same logical document session.
+    ///
+    /// Note the timestamp is expected to be provided by the editics server
+    /// hosting the document session (so it is consistent among the participants
+    /// and monotonic within the session).
+    Editics { timestamp: DateTime },
+    /// The file manifest has been created with regular Parsec APIs (default value
+    /// if the field is not present).
+    ///
+    /// This variant is also used as the fallback when deserializing an origin
+    /// this version of the code doesn't know about (e.g. a future client has
+    /// saved the file from a collaborative session type we don't know about):
+    /// the alternative would be to consider the whole manifest as invalid,
+    /// which would be much more disruptive given the origin is only used as an
+    /// optimization when resolving sync conflicts (see the custom `Deserialize`
+    /// implementation below).
+    Default,
+}
+
+// `Deserialize` is hand-written instead of derived: what `#[serde(tag = "type")]`
+// would derive fails on an unknown variant, which we want to tolerate as `Default`
+// instead (see the `Default` variant documentation above).
+//
+// Note `#[serde(other)]` cannot be used for this: it is only honored for unknown
+// variants carrying no additional field, while a future variant will most likely
+// carry some (just like `Editics` does).
+impl<'de> Deserialize<'de> for FileManifestOrigin {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        struct FileManifestOriginVisitor;
+
+        impl<'de> serde::de::Visitor<'de> for FileManifestOriginVisitor {
+            type Value = FileManifestOrigin;
+
+            fn expecting(&self, formatter: &mut std::fmt::Formatter) -> std::fmt::Result {
+                formatter.write_str("a file manifest origin, i.e. an internally tagged map")
+            }
+
+            fn visit_map<A>(self, mut map: A) -> Result<Self::Value, A::Error>
+            where
+                A: serde::de::MapAccess<'de>,
+            {
+                use serde::de::value::MapAccessDeserializer;
+
+                // The tag is always written first given our internally tagged
+                // serialization, so consider anything else as invalid data
+                // (just like the derived deserializer would).
+                let tag = match map.next_key::<&str>()? {
+                    Some("type") => map.next_value::<&str>()?,
+                    Some(key) => {
+                        return Err(<A::Error as serde::de::Error>::unknown_field(
+                            key,
+                            &["type"],
+                        ));
+                    }
+                    None => {
+                        return Err(<A::Error as serde::de::Error>::missing_field("type"));
+                    }
+                };
+
+                // The remaining entries are the fields of the variant: they are
+                // deserialized as a struct so the extra fields are ignored
+                // (just like the derived deserializer would).
+                #[derive(Deserialize)]
+                struct CryptpadWire {
+                    channel_id: String,
+                    timestamp: DateTime,
+                }
+                #[derive(Deserialize)]
+                struct EditicsWire {
+                    timestamp: DateTime,
+                }
+
+                match tag {
+                    "CRYPTPAD" => {
+                        let wire = CryptpadWire::deserialize(MapAccessDeserializer::new(map))?;
+                        Ok(FileManifestOrigin::Cryptpad {
+                            channel_id: wire.channel_id,
+                            timestamp: wire.timestamp,
+                        })
+                    }
+                    "EDITICS" => {
+                        let wire = EditicsWire::deserialize(MapAccessDeserializer::new(map))?;
+                        Ok(FileManifestOrigin::Editics {
+                            timestamp: wire.timestamp,
+                        })
+                    }
+                    // `DEFAULT` is never serialized (the origin field is simply
+                    // omitted from the manifest data), but tolerate it anyway.
+                    //
+                    // Unknown variant (e.g. saved by a more recent client): fall
+                    // back on `Default` instead of failing.
+                    //
+                    // In both cases the remaining entries are consumed: the
+                    // deserialization is done on a format (msgpack) that is not
+                    // self-describing, so leaving unread values behind would
+                    // corrupt the deserialization of the enclosing manifest.
+                    _ => {
+                        while map
+                            .next_entry::<serde::de::IgnoredAny, serde::de::IgnoredAny>()?
+                            .is_some()
+                        {}
+                        Ok(FileManifestOrigin::Default)
+                    }
+                }
+            }
+        }
+
+        deserializer.deserialize_map(FileManifestOriginVisitor)
+    }
 }
 
 /*
@@ -498,7 +615,8 @@ impl From<FileManifest> for FileManifestData {
             blocks: obj.blocks,
             origin: match obj.origin {
                 FileManifestOrigin::Default => Maybe::Absent,
-                origin @ FileManifestOrigin::Cryptpad { .. } => origin.into(),
+                origin @ (FileManifestOrigin::Cryptpad { .. }
+                | FileManifestOrigin::Editics { .. }) => origin.into(),
             },
         }
     }

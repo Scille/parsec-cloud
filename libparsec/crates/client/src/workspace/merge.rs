@@ -171,6 +171,40 @@ pub(super) fn merge_local_file_manifest(
         }
     }
 
+    // 4bis) Special case if both local and remote have been saved from an
+    // Editics collaborative document session.
+    //
+    // Just like for Cryptpad, a single source of truth has existed (the document
+    // session hosted by the editics server), so the conflict is resolved by
+    // simply keeping the latest of the two.
+    //
+    // Note contrarily to Cryptpad there is no session id to compare here: a
+    // given document belongs to a single editics document session at any point
+    // in time (the editics server enforces it), and the manifest's entry id *is*
+    // the document id, hence two `Editics` origins on the same manifest always
+    // refer to the same logical document session.
+    //
+    // Also note the timestamps are expected to be provided by the editics
+    // server hosting the document session (hence consistent among the
+    // participants and monotonic within the session).
+    if let (
+        FileManifestOrigin::Editics {
+            timestamp: local_origin_timestamp,
+        },
+        FileManifestOrigin::Editics {
+            timestamp: remote_origin_timestamp,
+        },
+    ) = (&local.origin, &remote.origin)
+    {
+        if local_origin_timestamp >= remote_origin_timestamp {
+            let mut new_local = local.to_owned();
+            new_local.base = remote;
+            return MergeLocalFileManifestOutcome::Merged(new_local);
+        } else {
+            return MergeLocalFileManifestOutcome::Merged(LocalFileManifest::from_remote(remote));
+        }
+    }
+
     // 5) Merge data and ensure the sync is still needed
 
     // Destruct local and remote manifests to ensure this code with fail to compile

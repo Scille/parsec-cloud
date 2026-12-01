@@ -672,6 +672,150 @@ async fn cryptpad_session_conflict(
 }
 
 #[parsec_test(testbed = "minimal_client_ready")]
+async fn editics_session_conflict(
+    #[values("local_is_more_recent", "remote_is_more_recent")] kind: &str,
+    env: &TestbedEnv,
+) {
+    let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
+    let wksp1_bar_txt_id: VlobID = *env.template.get_stuff("wksp1_bar_txt_id");
+
+    let older: DateTime = "2021-01-01T00:00:00Z".parse().unwrap();
+    let newer: DateTime = "2021-01-10T00:00:00Z".parse().unwrap();
+    let remote_block_data = b"remote content";
+    let local_chunk_data = b"local content";
+
+    // Contrarily to Cryptpad, the Editics origin has no session id to compare:
+    // a document (i.e. the manifest's entry id) belongs to a single editics
+    // document session at any point in time, so the latest origin always wins.
+    let (local_origin, remote_origin, expected_need_sync, expected_size) = match kind {
+        // Local (more recent) changes are kept and still need to be synced.
+        "local_is_more_recent" => (
+            FileManifestOrigin::Editics { timestamp: newer },
+            FileManifestOrigin::Editics { timestamp: older },
+            true,
+            local_chunk_data.len() as SizeInt,
+        ),
+        // Remote (more recent) changes win, local changes are discarded.
+        "remote_is_more_recent" => (
+            FileManifestOrigin::Editics { timestamp: older },
+            FileManifestOrigin::Editics { timestamp: newer },
+            false,
+            remote_block_data.len() as SizeInt,
+        ),
+        unknown => panic!("Unknown kind: {unknown}"),
+    };
+
+    // 1) Customize testbed: both remote and local hold conflicting content
+    // that has been produced through an Editics collaborative document session.
+
+    env.customize(|builder| {
+        builder.new_device("alice"); // alice@dev2
+        builder.certificates_storage_fetch_certificates("alice@dev1");
+
+        let remote_block_id = builder
+            .create_block("alice@dev2", wksp1_id, remote_block_data.as_ref())
+            .map(|e| e.block_id);
+        builder
+            .create_or_update_file_manifest_vlob("alice@dev2", wksp1_id, wksp1_bar_txt_id, None)
+            .customize(|e| {
+                let manifest = Arc::make_mut(&mut e.manifest);
+                manifest.size = remote_block_data.len() as SizeInt;
+                manifest.blocks = vec![BlockAccess {
+                    id: remote_block_id,
+                    offset: 0,
+                    size: manifest.size.try_into().unwrap(),
+                    digest: HashDigest::from_data(remote_block_data),
+                }];
+                manifest.origin = remote_origin.clone();
+            });
+
+        let local_chunk_id = builder
+            .workspace_data_storage_chunk_create("alice@dev1", wksp1_id, local_chunk_data.as_ref())
+            .map(|e| e.chunk_id);
+        builder
+            .workspace_data_storage_local_file_manifest_create_or_update(
+                "alice@dev1",
+                wksp1_id,
+                wksp1_bar_txt_id,
+                wksp1_id,
+            )
+            .customize(|e| {
+                let manifest = Arc::make_mut(&mut e.local_manifest);
+                manifest.need_sync = true;
+                let mut chunk =
+                    ChunkView::new(0, (local_chunk_data.len() as SizeInt).try_into().unwrap());
+                chunk.id = local_chunk_id;
+                manifest.size = local_chunk_data.len() as SizeInt;
+                manifest.blocks = vec![vec![chunk]];
+                manifest.origin = local_origin.clone();
+            });
+    })
+    .await;
+
+    // 2) Start workspace ops
+
+    let alice = env.local_device("alice@dev1");
+    let wksp1_ops = workspace_ops_factory(&env.discriminant_dir, &alice, wksp1_id).await;
+
+    // 3) Actual sync operation
+
+    test_register_sequence_of_send_hooks!(
+        &env.discriminant_dir,
+        test_send_hook_vlob_read_batch!(env, wksp1_id, wksp1_bar_txt_id),
+        test_send_hook_realm_get_keys_bundle!(env, alice.user_id, wksp1_id),
+    );
+
+    let mut spy = wksp1_ops.event_bus.spy.start_expecting();
+    wksp1_ops.inbound_sync(wksp1_bar_txt_id).await.unwrap();
+    spy.assert_next(|e| {
+        p_assert_matches!(e, EventWorkspaceOpsInboundSyncDone { realm_id, entry_id, parent_id }
+            if *realm_id == wksp1_id
+            && *entry_id == wksp1_bar_txt_id
+            && *parent_id == wksp1_id
+        )
+    });
+
+    // 4) Check the outcome: the conflict is resolved without forking a
+    // conflicting copy, the latest save of the document session wins.
+
+    let bar_txt_manifest = match wksp1_ops
+        .store
+        .get_manifest(wksp1_bar_txt_id)
+        .await
+        .unwrap()
+    {
+        ArcLocalChildManifest::File(m) => m,
+        m => panic!("Invalid manifest type for `/bar.txt`, expecting file and got: {m:?}"),
+    };
+
+    p_assert_eq!(
+        bar_txt_manifest.base.size,
+        remote_block_data.len() as SizeInt
+    );
+    p_assert_eq!(bar_txt_manifest.base.origin, remote_origin,);
+    p_assert_eq!(bar_txt_manifest.need_sync, expected_need_sync);
+    p_assert_eq!(bar_txt_manifest.size, expected_size);
+    p_assert_eq!(
+        bar_txt_manifest.origin,
+        if expected_need_sync {
+            local_origin
+        } else {
+            remote_origin
+        }
+    );
+
+    let parent_manifest = wksp1_ops.store.get_root_manifest();
+    let foo_name = "foo".parse().unwrap();
+    let bar_txt_name = "bar.txt".parse().unwrap();
+    p_assert_eq!(
+        parent_manifest.children.keys().collect::<HashSet<_>>(),
+        HashSet::from_iter([&foo_name, &bar_txt_name])
+    );
+
+    wksp1_ops.stop().await.unwrap();
+}
+
+#[parsec_test(testbed = "minimal_client_ready")]
 async fn entry_busy(
     #[values(
         "locked_from_the_start",

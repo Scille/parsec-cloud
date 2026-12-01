@@ -2,6 +2,8 @@
 
 // TODO: test write buffer under constrained_io
 
+use std::sync::Arc;
+
 use libparsec_tests_fixtures::prelude::*;
 use libparsec_types::prelude::*;
 
@@ -357,6 +359,104 @@ async fn write_data(
         .await
         .unwrap();
     p_assert_eq!(content, expected_content);
+
+    ops.stop().await.unwrap();
+}
+
+#[parsec_test(testbed = "minimal_client_ready")]
+async fn plain_modification_resets_stale_origin(
+    #[values("plain_write", "resize", "truncate_on_open", "read_only_open")] kind: &str,
+    env: &TestbedEnv,
+) {
+    let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
+    let wksp1_bar_txt_id: VlobID = *env.template.get_stuff("wksp1_bar_txt_id");
+
+    let origin = FileManifestOrigin::Editics {
+        timestamp: "2021-01-01T00:00:00Z".parse().unwrap(),
+    };
+
+    // 1) Customize testbed: `/bar.txt` has been saved from an Editics
+    // collaborative document session, so its local manifest (and its base)
+    // carry the corresponding origin.
+
+    env.customize(|builder| {
+        builder
+            .workspace_data_storage_local_file_manifest_create_or_update(
+                "alice@dev1",
+                wksp1_id,
+                wksp1_bar_txt_id,
+                wksp1_id,
+            )
+            .customize(|e| {
+                let manifest = Arc::make_mut(&mut e.local_manifest);
+                manifest.origin = origin.clone();
+                manifest.base.origin = origin.clone();
+            });
+    })
+    .await;
+
+    // 2) Modify the file through a regular (i.e. non collaborative session) operation
+
+    let alice = env.local_device("alice@dev1");
+    let ops = workspace_ops_factory(&env.discriminant_dir, &alice, wksp1_id.to_owned()).await;
+
+    let write_options = OpenOptions {
+        read: false,
+        write: true,
+        truncate: false,
+        create: false,
+        create_new: false,
+    };
+    match kind {
+        "plain_write" => {
+            let fd = ops
+                .open_file_by_id(wksp1_bar_txt_id, write_options)
+                .await
+                .unwrap();
+            ops.fd_write(fd, 0, b"new content").await.unwrap();
+            ops.fd_close(fd).await.unwrap();
+        }
+        "resize" => {
+            let fd = ops
+                .open_file_by_id(wksp1_bar_txt_id, write_options)
+                .await
+                .unwrap();
+            ops.fd_resize(fd, 2, false).await.unwrap();
+            ops.fd_close(fd).await.unwrap();
+        }
+        "truncate_on_open" => {
+            let options = OpenOptions {
+                truncate: true,
+                ..write_options
+            };
+            let fd = ops
+                .open_file_by_id(wksp1_bar_txt_id, options)
+                .await
+                .unwrap();
+            ops.fd_close(fd).await.unwrap();
+        }
+        // Control: a read-only open doesn't modify the content, the origin is kept
+        "read_only_open" => {
+            let fd = open_for_read(&ops, wksp1_bar_txt_id).await;
+            ops.fd_close(fd).await.unwrap();
+        }
+        unknown => panic!("Unknown kind: {unknown}"),
+    }
+
+    // 3) Check the origin of the stored manifest
+
+    let manifest = match ops.store.get_manifest(wksp1_bar_txt_id).await.unwrap() {
+        ArcLocalChildManifest::File(m) => m,
+        m => panic!("Expected file, got: {m:?}"),
+    };
+    match kind {
+        "read_only_open" => p_assert_eq!(manifest.origin, origin),
+        // Any content modification resets the stale origin, otherwise it would
+        // be carried over to the new manifest version and could cause a sync
+        // conflict to be wrongly resolved in favor of an older collaborative
+        // session save (see `merge_local_file_manifest`).
+        _ => p_assert_eq!(manifest.origin, FileManifestOrigin::Default),
+    }
 
     ops.stop().await.unwrap();
 }
