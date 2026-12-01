@@ -247,6 +247,14 @@ class EditicsClientEventGetLock(StrictBaseModel):
 
 class EditicsClientEventIsSaveLock(StrictBaseModel):
     type: Literal["isSaveLock"] = "isSaveLock"
+    # Notes:
+    # - `syncChangesIndex == 0` means the client has just joined
+    #   the session and hasn't loaded any changes, and hence is never
+    #   considered desynchronized.
+    # - `syncChangesIndex` may stay the same in case of undo + new changes,
+    #   however undo is only used in single-editor mode (in co-editors a
+    #   change undoing the previous change is used instead). So there
+    #   is no risk of having the server miss desynchronization this way.
     syncChangesIndex: int
 
 
