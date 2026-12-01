@@ -111,6 +111,7 @@
           />
           <ion-button
             fill="clear"
+            slot="icon-only"
             @click="confirmNewFolder()"
             class="new-folder-confirm"
           >
@@ -441,14 +442,20 @@ async function cancel(): Promise<boolean> {
 
   .disabled {
     pointer-events: none;
-    color: ms.color('text-disabled-default');
+    --color: #{ms.color('text-disabled-default')};
+    --background: transparent;
     opacity: ms.opacity('10');
   }
 
   &-buttons {
     display: flex;
     align-items: center;
-    margin-right: 0.5rem;
+    gap: ms.spacing('gap-sm');
+    margin-right: ms.spacing('gap-lg');
+
+    ion-button {
+      margin: 0;
+    }
 
     @include ms.responsive-breakpoint('sm') {
       position: absolute;
@@ -466,7 +473,7 @@ async function cancel(): Promise<boolean> {
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  background: ms.color('surface-base-default-secondary');
+  background: ms.color('surface-base-page');
   box-shadow: ms.shadow('input');
   border: ms.border('thin') solid ms.color('border-neutral-default-subtle');
   height: -webkit-fill-available;
@@ -531,6 +538,10 @@ async function cancel(): Promise<boolean> {
     --padding-start: #{ms.spacing('padding-none')};
     padding: ms.spacing('padding-xs') ms.spacing('padding-2xl');
     border-radius: ms.radius('lg');
+  }
+
+  &[disabled] {
+    --background: none;
   }
 
   &:hover {
