@@ -174,6 +174,21 @@
 
         <ion-item
           button
+          v-if="!multipleFiles && isFile"
+          @click="onClick(FileAction.ShowTimeline)"
+          class="ion-no-padding list-group-item"
+        >
+          <ion-icon
+            class="list-group-item__icon"
+            :icon="pulse"
+          />
+          <ion-text class="list-group-item__label">
+            {{ $msTranslate('FoldersPage.fileContextMenu.actionShowTimeline') }}
+          </ion-text>
+        </ion-item>
+
+        <ion-item
+          button
           v-if="!isReadOnly"
           @click="onClick(FileAction.Delete)"
           class="ion-no-padding list-group-item"
@@ -220,7 +235,7 @@ import FolderParentIcon from '@/assets/images/folder-parent.svg?raw';
 import { isDesktop } from '@/parsec';
 import { FileAction } from '@/views/files/types';
 import { IonContent, IonIcon, IonItem, IonItemGroup, IonList, IonText, popoverController } from '@ionic/vue';
-import { arrowRedo, create, download, duplicate, eye, informationCircle, link, open, time, trash } from 'ionicons/icons';
+import { arrowRedo, create, download, duplicate, eye, informationCircle, link, open, pulse, time, trash } from 'ionicons/icons';
 import { EyeOpenIcon, MsImage, RenameIcon } from 'megashark-lib';
 
 defineProps<{

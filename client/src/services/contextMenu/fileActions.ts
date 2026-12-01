@@ -23,9 +23,11 @@ import { EventDistributor, EventDistributorKey, Events } from '@/services/eventD
 import { DuplicatePolicy, FileOperationManager, FileOperationManagerKey } from '@/services/fileOperation';
 import { Information, InformationLevel, InformationManager, InformationManagerKey, PresentationMode } from '@/services/informationManager';
 import usePathOpener, { OpenPathOptions } from '@/services/pathOpener';
+import { useSidePopoverMenu } from '@/services/sidePopoverMenu';
 import { StorageManager, StorageManagerKey } from '@/services/storageManager';
 import { useWorkspaceAttributes } from '@/services/workspaceAttributes';
 import { downloadFiles, FileDetailsModal, getDuplicatePolicy, openDownloadConfirmationModal } from '@/views/files';
+import FileTimeline from '@/views/files/FileTimeline.vue';
 import { modalController } from '@ionic/vue';
 import { Answer, askQuestion, getTextFromUser, MsModalResult, Translatable, useWindowSize } from 'megashark-lib';
 import { inject, Ref } from 'vue';
@@ -39,6 +41,7 @@ export function useFileActions() {
   const eventDistributor: Ref<EventDistributor> = inject(EventDistributorKey)!;
   const storageManager: StorageManager = inject(StorageManagerKey)!;
   const workspaceActions = useWorkspaceActions();
+  const sidePopoverMenu = useSidePopoverMenu();
 
   async function deleteEntries(entries: EntryStat[], workspaceInfo: WorkspaceInfo): Promise<void> {
     if (entries.length === 0) {
@@ -430,6 +433,16 @@ export function useFileActions() {
     });
   }
 
+  async function showTimeline(entry: EntryStat, workspace: WorkspaceInfo): Promise<void> {
+    await sidePopoverMenu.open({
+      component: FileTimeline,
+      props: {
+        workspace: workspace,
+        entry: entry,
+      },
+    });
+  }
+
   return {
     deleteEntries,
     copyEntries,
@@ -442,5 +455,6 @@ export function useFileActions() {
     showEnclosingFolder,
     showHistory,
     openEntry,
+    showTimeline,
   };
 }

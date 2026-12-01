@@ -338,6 +338,7 @@ export type {
   WorkspaceInfoError,
   WorkspaceInfoItem,
   WorkspaceIsFileContentLocalError,
+  WorkspaceListFileTimelineError,
   WorkspaceMountError,
   WorkspaceMoveEntryError,
   WorkspaceOpenFileError,
@@ -660,6 +661,43 @@ interface UserTimelineEntryRevoked {
 
 type UserTimelineEntry = UserTimelineEntryJoined | UserTimelineEntryRevoked;
 
+enum FileTimelineEventTag {
+  Created = 'FileTimelineEventCreated',
+  Updated = 'FileTimelineEventUpdated',
+  Moved = 'FileTimelineEventMoved',
+}
+
+interface FileTimelineEventCreated {
+  tag: FileTimelineEventTag.Created;
+  occurredAt: DateTime;
+  author?: HumanHandle;
+  entryId: VlobID;
+  version: number;
+  size: number;
+}
+
+interface FileTimelineEventUpdated {
+  tag: FileTimelineEventTag.Updated;
+  occurredAt: DateTime;
+  author?: HumanHandle;
+  entryId: VlobID;
+  version: number;
+  size: number;
+  previousSize: number;
+}
+
+interface FileTimelineEventMoved {
+  tag: FileTimelineEventTag.Moved;
+  occurredAt: DateTime;
+  author?: HumanHandle;
+  entryId: VlobID;
+  version: number;
+  previousParentName?: EntryName;
+  parentName?: EntryName;
+}
+
+type FileTimelineEvent = FileTimelineEventCreated | FileTimelineEventUpdated | FileTimelineEventMoved;
+
 export {
   AccessToken,
   AccountHandle,
@@ -679,6 +717,11 @@ export {
   EntryStatFile,
   EntryStatFolder,
   ExchangeHandle,
+  FileTimelineEvent,
+  FileTimelineEventCreated,
+  FileTimelineEventMoved,
+  FileTimelineEventTag,
+  FileTimelineEventUpdated,
   FsPath,
   GetAbsolutePathError,
   GetAbsolutePathErrorTag,

@@ -3,6 +3,10 @@
 export * from '@/components/files/explorer';
 export * from '@/components/files/handler/viewer';
 export * from '@/components/files/utils';
+import FileTimelineCreated from '@/components/files/FileTimelineCreated.vue';
+import FileTimelineEvent from '@/components/files/FileTimelineEvent.vue';
+import FileTimelineMoved from '@/components/files/FileTimelineMoved.vue';
+import FileTimelineUpdated from '@/components/files/FileTimelineUpdated.vue';
 import FileOperationBase from '@/components/files/operations/FileOperationBase.vue';
 import FileOperationImport from '@/components/files/operations/FileOperationImport.vue';
 
@@ -16,4 +20,4 @@ export type {
   WorkspaceHistoryFileModel,
   WorkspaceHistoryFolderModel,
 } from '@/components/files/types';
-export { FileOperationBase, FileOperationImport };
+export { FileOperationBase, FileOperationImport, FileTimelineCreated, FileTimelineEvent, FileTimelineMoved, FileTimelineUpdated };

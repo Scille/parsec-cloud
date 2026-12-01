@@ -59,8 +59,10 @@ export function getEditicsIframeOrigin(editicsServerUrl: string | null): string 
     // Using a custom scheme for Electron as it does count as a different origin
     // and provides a good isolation automatically.
     return 'parsec-editics://-';
-  } else if (window.isDev()) {
-    // Web dev mode
+  } else if (import.meta.env.DEV) {
+    // Web dev mode (i.e. app served by the Vite dev server)
+    // Note `window.isDev()` is not used here: it is only set when a testbed server
+    // is configured, while the Vite dev server serves the editics pages regardless.
     if (window.location.host.startsWith('127.0.0.1')) {
       // `editics.127.0.0.1` is not a valid host, must force the use of localhost instead!
       return `${window.location.protocol}//editics.${window.location.host.replace('127.0.0.1', 'localhost')}`;

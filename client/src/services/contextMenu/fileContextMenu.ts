@@ -170,6 +170,9 @@ export function useFileContextMenu() {
       case FileAction.ShowEnclosingFolder:
         await fileActions.showEnclosingFolder(entries[0], workspaceInfo);
         break;
+      case FileAction.ShowTimeline:
+        await fileActions.showTimeline(entries[0], workspaceInfo);
+        break;
       default:
         window.nativeAPI.log('warn', `Unknown file action ${action}`);
         break;

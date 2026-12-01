@@ -1,13 +1,18 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
+import { getClientProfile } from '@/parsec/login';
 import { Path } from '@/parsec/path';
 import {
+  ClientGetUserDeviceError,
+  EntryID,
   EntryName,
   EntryStat,
   EntryStatFile,
   EntryStatFolder,
   FileDescriptor,
   FileID,
+  FileTimelineEvent,
+  FileTimelineEventTag,
   FileType,
   FsPath,
   OpenOptions,
@@ -16,6 +21,7 @@ import {
   ParsedParsecAddrTag,
   ParsedParsecAddrWorkspacePath,
   Result,
+  UserInfo,
   WorkspaceCreateFileError,
   WorkspaceCreateFolderError,
   WorkspaceFdCloseError,
@@ -23,6 +29,8 @@ import {
   WorkspaceFdResizeError,
   WorkspaceFdWriteError,
   WorkspaceHandle,
+  WorkspaceInfo,
+  WorkspaceListFileTimelineError,
   WorkspaceMoveEntryError,
   WorkspaceOpenFileError,
   WorkspaceRemoveEntryError,
@@ -30,7 +38,7 @@ import {
   WorkspaceStatFolderChildrenError,
 } from '@/parsec/types';
 import { getUserInfoFromDeviceID } from '@/parsec/user';
-import { MoveEntryModeTag, WorkspaceFdReadErrorTag, libparsec } from '@/plugins/libparsec';
+import { FileTimelineEntryTag, MoveEntryModeTag, UserProfile, WorkspaceFdReadErrorTag, libparsec } from '@/plugins/libparsec';
 import { DateTime } from 'luxon';
 
 export const DEFAULT_READ_SIZE = 1_024_000;
@@ -382,4 +390,67 @@ export async function isFileContentAvailable(workspaceHandle: WorkspaceHandle, p
 
 export async function getTemporaryPath(parent: FsPath): Promise<FsPath> {
   return Path.quickJoin(parent, `._${crypto.randomUUID()}`);
+}
+
+export async function getFileTimeline(
+  workspace: WorkspaceInfo,
+  entry: EntryID,
+): Promise<Result<Array<FileTimelineEvent>, WorkspaceListFileTimelineError>> {
+  const result = await libparsec.workspaceListFileTimeline(workspace.handle, entry);
+  if (!result.ok) {
+    return result;
+  }
+  const profile = await getClientProfile();
+  const events: Array<FileTimelineEvent> = [];
+  for (const entry of result.value) {
+    const authorResult =
+      profile !== UserProfile.Outsider
+        ? await getUserInfoFromDeviceID(entry.author)
+        : ({ ok: false } as Result<UserInfo, ClientGetUserDeviceError>);
+    const occurredAt = DateTime.fromSeconds(entry.occurredAt as any as number);
+    if (entry.tag === FileTimelineEntryTag.Created) {
+      events.push({
+        tag: FileTimelineEventTag.Created,
+        occurredAt: occurredAt,
+        author: authorResult.ok ? authorResult.value.humanHandle : undefined,
+        entryId: entry.entryId,
+        version: entry.version,
+        size: Number(entry.size),
+      });
+    } else if (entry.tag === FileTimelineEntryTag.Replaced) {
+      events.push({
+        tag: FileTimelineEventTag.Updated,
+        occurredAt: occurredAt,
+        author: authorResult.ok ? authorResult.value.humanHandle : undefined,
+        entryId: entry.entryId,
+        version: entry.version,
+        size: Number(entry.size),
+        previousSize: Number(entry.previousSize),
+      });
+    } else if (entry.tag === FileTimelineEntryTag.Modified) {
+      if (entry.moved) {
+        events.push({
+          tag: FileTimelineEventTag.Moved,
+          occurredAt: occurredAt,
+          author: authorResult.ok ? authorResult.value.humanHandle : undefined,
+          entryId: entry.entryId,
+          version: entry.version,
+          previousParentName: entry.moved.previousParent === workspace.id ? workspace.name : (entry.moved.previousParentName ?? undefined),
+          parentName: entry.moved.parent === workspace.id ? workspace.name : (entry.moved.parentName ?? undefined),
+        });
+      }
+      if (entry.previousSize !== null) {
+        events.push({
+          tag: FileTimelineEventTag.Updated,
+          occurredAt: occurredAt,
+          author: authorResult.ok ? authorResult.value.humanHandle : undefined,
+          entryId: entry.entryId,
+          version: entry.version,
+          size: Number(entry.size),
+          previousSize: Number(entry.previousSize),
+        });
+      }
+    }
+  }
+  return { ok: true, value: events };
 }

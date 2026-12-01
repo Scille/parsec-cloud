@@ -895,6 +895,19 @@
             }
         }
     },
+    "FileActivity": {
+        "created": "Créé par <strong>{author}</strong>",
+        "updated": "Mis à jour par <strong>{author}</strong>",
+        "authorUnknown": "Inconnu",
+        "moved": "Déplacé par <strong>{author}</strong>",
+        "folderUnknown": "Dossier inconnu",
+        "movedFrom": "de :",
+        "movedTo": "à :",
+        "title": "Activité",
+        "experimental": "Cette fonctionnalité est expérimentale : l'activité affichée peut être incomplète.",
+        "loadError": "Impossible de charger l'activité",
+        "noActivity": "Aucune activité"
+    },
     "FoldersPage": {
         "createFolder": "Nouveau dossier",
         "copyHere": "Copier ici",
@@ -968,7 +981,8 @@
             "actionSelect": "Sélection",
             "actionSelectAll": "Tout sélectionner",
             "actionShare": "Partager",
-            "actionShowEnclosingFolder": "Voir dans le dossier"
+            "actionShowEnclosingFolder": "Voir dans le dossier",
+            "actionShowTimeline": "Activité"
         },
         "importModal": {
             "or": "ou"
