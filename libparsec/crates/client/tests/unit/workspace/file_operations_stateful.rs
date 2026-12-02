@@ -97,13 +97,23 @@ impl FileOperationStateMachine {
 
     fn resize(&mut self, length: u64) {
         let timestamp = self.time_provider.now();
-        self.storage.resize(&mut self.manifest, length, timestamp);
+        self.storage.resize(
+            &mut self.manifest,
+            length,
+            timestamp,
+            FileManifestOrigin::Default,
+        );
     }
 
     fn write(&mut self, content: &[u8], offset: u64) {
         let timestamp = self.time_provider.now();
-        self.storage
-            .write(&mut self.manifest, content, offset, timestamp);
+        self.storage.write(
+            &mut self.manifest,
+            content,
+            offset,
+            timestamp,
+            FileManifestOrigin::Default,
+        );
     }
 
     fn reshape(&mut self) {
