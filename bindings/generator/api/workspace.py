@@ -378,6 +378,82 @@ async def workspace_stat_entry_by_id(
     raise NotImplementedError
 
 
+class FileTimelineMove(Structure):
+    previous_parent: VlobID
+    previous_parent_name: EntryName | None
+    parent: VlobID
+    parent_name: EntryName | None
+
+
+class FileTimelineEntry(Variant):
+    class Created:
+        timestamp: DateTime
+        author: DeviceID
+        entry_id: VlobID
+        version: VersionInt
+        occurred_at: DateTime
+        size: SizeInt
+
+    class Replaced:
+        timestamp: DateTime
+        author: DeviceID
+        entry_id: VlobID
+        version: VersionInt
+        occurred_at: DateTime
+        size: SizeInt
+        previous_entry_id: VlobID
+        previous_size: SizeInt
+
+    class Modified:
+        timestamp: DateTime
+        author: DeviceID
+        entry_id: VlobID
+        version: VersionInt
+        occurred_at: DateTime
+        size: SizeInt
+        previous_size: SizeInt | None
+        moved: FileTimelineMove | None
+
+
+class WorkspaceListFileTimelineError(ErrorVariant):
+    class Offline:
+        pass
+
+    class Stopped:
+        pass
+
+    class EntryNotFound:
+        pass
+
+    class EntryIsFolder:
+        pass
+
+    class NoRealmAccess:
+        pass
+
+    class RealmDeleted:
+        pass
+
+    class InvalidKeysBundle:
+        pass
+
+    class InvalidCertificate:
+        pass
+
+    class InvalidManifest:
+        pass
+
+    class Internal:
+        pass
+
+
+async def workspace_list_file_timeline(
+    workspace: Handle,
+    entry_id: VlobID,
+) -> Result[list[FileTimelineEntry], WorkspaceListFileTimelineError]:
+    raise NotImplementedError
+
+
 class WorkspaceStatFolderChildrenError(ErrorVariant):
     class Offline:
         pass

@@ -23,16 +23,16 @@ use store::WorkspaceStore;
 pub(crate) use store::{PathConfinementPoint, RetrievePathFromIDEntry, RetrievePathFromIDError};
 use transactions::RemoveEntryExpect;
 pub use transactions::{
-    CryptpadSessionKeys, EntryStat, FileStat, FolderReader, FolderReaderStatEntryError,
-    FolderReaderStatNextOutcome, InboundSyncOutcome, MoveEntryMode, OpenOptions,
-    OutboundSyncOutcome, WorkspaceCreateFileError, WorkspaceCreateFolderError,
+    CryptpadSessionKeys, EntryStat, FileStat, FileTimelineEntry, FileTimelineMove, FolderReader,
+    FolderReaderStatEntryError, FolderReaderStatNextOutcome, InboundSyncOutcome, MoveEntryMode,
+    OpenOptions, OutboundSyncOutcome, WorkspaceCreateFileError, WorkspaceCreateFolderError,
     WorkspaceDecryptEditicsError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,
     WorkspaceFdFlushError, WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError,
     WorkspaceFdWriteError, WorkspaceGetNeedInboundSyncEntriesError,
     WorkspaceGetNeedOutboundSyncEntriesError, WorkspaceIsFileContentLocalError,
-    WorkspaceMoveEntryError, WorkspaceOpenFileError, WorkspaceOpenFolderReaderError,
-    WorkspaceRegisterCryptpadSessionError, WorkspaceRemoveEntryError,
-    WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
+    WorkspaceListFileTimelineError, WorkspaceMoveEntryError, WorkspaceOpenFileError,
+    WorkspaceOpenFolderReaderError, WorkspaceRegisterCryptpadSessionError,
+    WorkspaceRemoveEntryError, WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
     WorkspaceStatFolderChildrenError, WorkspaceSyncError, WorkspaceWatchEntryOneShotError,
 };
 
@@ -384,6 +384,17 @@ impl WorkspaceOps {
             Some(store::PathConfinementPoint::NotConfined),
         )
         .await
+    }
+
+    /// List the synced history of a file (creation, modifications, replacements),
+    /// ordered by timestamp (oldest first).
+    ///
+    /// Returns an empty list if the file has never been synced.
+    pub async fn list_file_timeline(
+        &self,
+        entry_id: VlobID,
+    ) -> Result<Vec<FileTimelineEntry>, WorkspaceListFileTimelineError> {
+        transactions::list_file_timeline(self, entry_id).await
     }
 
     pub async fn watch_entry_oneshot(
