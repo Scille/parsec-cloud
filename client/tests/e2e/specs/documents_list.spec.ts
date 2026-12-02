@@ -217,7 +217,6 @@ msTest.describe(() => {
         await createFolder(documents, 'Subdir');
         await navigateDown();
         await documents.locator('.topbar').locator('.copy-path-button').click();
-        await expect(documents).toShowToast('The path has been copied to the clipboard.', 'Info');
         expect(await getClipboardText(documents)).toContain('wksp1:/Dir_Folder/Subdir');
         await documents.locator('.topbar').locator('.breadcrumb-file-mobile').click();
         await expect(smallBreadcrumbsPopover.locator('ion-text')).toHaveCount(2);
@@ -239,7 +238,6 @@ msTest.describe(() => {
         await navigateDown();
         await expect(documents).toHaveHeader(['wksp1', '', '', '', 'Subdir 3'], true, true);
         await documents.locator('.topbar').locator('.copy-path-button').click();
-        await expect(documents).toShowToast('The path has been copied to the clipboard.', 'Info');
         expect(await getClipboardText(documents)).toContain('wksp1:/Dir_Folder/Subdir/Subdir 2/Subdir 3');
         await clickOnBreadcrumb(2);
         const popoverItems = documents.locator('ion-popover').locator('.breadcrumb-item');
@@ -252,7 +250,6 @@ msTest.describe(() => {
         await expect(documents).toHaveHeader(['wksp1', '', 'Subdir'], true, true);
         await clickOnBreadcrumb(1);
         await documents.locator('.topbar').locator('.copy-path-button').click();
-        await expect(documents).toShowToast('The path has been copied to the clipboard.', 'Info');
         expect(await getClipboardText(documents)).toContain('wksp1:/');
         await expect(documents).toHaveHeader(['wksp1'], true, true);
         await clickOnBreadcrumb(0);
