@@ -2,6 +2,8 @@
 
 // TODO: test write buffer under constrained_io
 
+use std::sync::Arc;
+
 use libparsec_tests_fixtures::prelude::*;
 use libparsec_types::prelude::*;
 
@@ -285,6 +287,27 @@ async fn write_data(
 ) {
     let wksp1_id: VlobID = *env.template.get_stuff("wksp1_id");
     let wksp1_bar_txt_id: VlobID = *env.template.get_stuff("wksp1_bar_txt_id");
+
+    // Give a custom origin to the file manifest, it should be overwritten by our write
+    let origin = FileManifestOrigin::Editics {
+        timestamp: "2021-01-01T00:00:00Z".parse().unwrap(),
+    };
+    env.customize(|builder| {
+        builder
+            .workspace_data_storage_local_file_manifest_create_or_update(
+                "alice@dev1",
+                wksp1_id,
+                wksp1_bar_txt_id,
+                wksp1_id,
+            )
+            .customize(|e| {
+                let manifest = Arc::make_mut(&mut e.local_manifest);
+                manifest.origin = origin.clone();
+                manifest.base.origin = origin.clone();
+            });
+    })
+    .await;
+
     let alice = env.local_device("alice@dev1");
     let ops = workspace_ops_factory(&env.discriminant_dir, &alice, wksp1_id.to_owned()).await;
 
@@ -357,6 +380,12 @@ async fn write_data(
         .await
         .unwrap();
     p_assert_eq!(content, expected_content);
+
+    // Check manifest origin has been overwritten
+    p_assert_matches!(
+        ops.store.get_manifest(wksp1_bar_txt_id).await.unwrap(),
+        ArcLocalChildManifest::File(m) if m.origin == FileManifestOrigin::Default
+    );
 
     ops.stop().await.unwrap();
 }
