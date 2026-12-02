@@ -309,13 +309,17 @@ impl Deref for Blocksize {
  * FileManifestOrigin
  */
 
+/// Knowing the file manifest origin allows for automatic conflict resolution
+/// under certain circumstances (typically in collaborative editics the last
+/// change always wins since the editics server ensures the changes have occurred
+/// inside a single document edition session).
+///
+/// Note this is best effort: unknown origin types (e.g. coming from a newer client)
+/// fallback to default.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[serde(tag = "type")]
 pub enum FileManifestOrigin {
-    /// The file manifest has been created with regular Parsec APIs (default value
-    /// if the field is not present).
-    Default,
     /// This file manifest has been created from a Cryptpad collaborative session, this means
     /// a single source of truth has existed and a conflict on this file can be resolved by
     /// simply keeping the latest one.
@@ -323,6 +327,10 @@ pub enum FileManifestOrigin {
         channel_id: String,
         timestamp: DateTime,
     },
+    /// The file manifest has been created with regular Parsec APIs (default if
+    /// the field is not present or has an unknown value).
+    #[serde(other)]
+    Default,
 }
 
 /*
