@@ -26,7 +26,7 @@ jobs:
     runs-on: ubuntu-slim
     steps:
       - name: Checkout the repository
-        uses: actions/checkout@08c6903cd8c0fde9104370d29022a8c1ba1099ab # v5.0.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
 
       - name: Update the Slack canvas
