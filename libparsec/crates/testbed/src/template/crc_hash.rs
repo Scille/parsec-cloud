@@ -498,6 +498,10 @@ impl CrcHash for FileManifestOrigin {
                 channel_id.crc_hash(hasher);
                 timestamp.crc_hash(hasher);
             }
+            FileManifestOrigin::Editics { timestamp } => {
+                hasher.update(b"Editics");
+                timestamp.crc_hash(hasher);
+            }
         }
     }
 }

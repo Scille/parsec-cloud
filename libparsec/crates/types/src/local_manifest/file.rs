@@ -80,7 +80,8 @@ impl From<LocalFileManifest> for LocalFileManifestData {
             blocks: obj.blocks,
             origin: match obj.origin {
                 FileManifestOrigin::Default => Maybe::Absent,
-                origin @ FileManifestOrigin::Cryptpad { .. } => origin.into(),
+                origin @ (FileManifestOrigin::Cryptpad { .. }
+                | FileManifestOrigin::Editics { .. }) => origin.into(),
             },
         }
     }
