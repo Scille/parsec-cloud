@@ -308,7 +308,16 @@ async fn local_and_remote_changes(
         "new_cryptpad_session_in_both_with_local_changes",
         "new_cryptpad_session_in_remote_and_local_changes_without_cryptpad_session",
         "new_cryptpad_session_in_local_and_remote_changes_without_cryptpad_session",
-        "new_cryptpad_session_and_changes_in_both"
+        "new_cryptpad_session_and_changes_in_both",
+        "existing_editics_session_local_most_recent_remote_newer_than_base",
+        "existing_editics_session_remote_older_than_base",
+        "existing_editics_session_remote_most_recent",
+        "new_editics_session_in_remote_and_local_changes_without_editics_session",
+        "new_editics_session_in_local_and_remote_changes_without_editics_session",
+        "new_editics_session_in_both_remote_latest",
+        "new_editics_session_in_both_local_latest",
+        "editics_content_and_parent_modified_in_both_local_content_most_recent",
+        "remote_editics_content_most_recent_and_local_parent_modified"
     )]
     kind: &str,
     env: &TestbedEnv,
@@ -745,6 +754,238 @@ async fn local_and_remote_changes(
 
             MergeLocalFileManifestOutcome::Conflict(remote.clone())
         }
+        "existing_editics_session_local_most_recent_remote_newer_than_base" => {
+            remote.size = 5;
+            remote.blocks[0].size = NonZeroU64::new(5).unwrap();
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            local.size = 2;
+            local.blocks[0][0].stop = NonZeroU64::new(2).unwrap();
+            local.base.origin = FileManifestOrigin::Editics {
+                timestamp: "2000-01-01T00:00:00Z".parse().unwrap(),
+            };
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            merged.origin = local.origin.clone();
+            merged.size = local.size;
+            merged.blocks.clone_from(&local.blocks);
+            merged.base.origin = remote.origin.clone();
+            merged.base.size = remote.size;
+            merged.base.blocks.clone_from(&remote.blocks);
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+        "existing_editics_session_remote_older_than_base" => {
+            remote.size = 5;
+            remote.blocks[0].size = NonZeroU64::new(5).unwrap();
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2000-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            local.size = 2;
+            local.blocks[0][0].stop = NonZeroU64::new(2).unwrap();
+            local.base.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            merged.origin = local.origin.clone();
+            merged.size = local.size;
+            merged.blocks.clone_from(&local.blocks);
+            // Even outdated according to the Editics session, the remote is still the latest version
+            // and hence is used to update `merged.base`
+            merged.base.origin = remote.origin.clone();
+            merged.base.size = remote.size;
+            merged.base.blocks.clone_from(&remote.blocks);
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+        "existing_editics_session_remote_most_recent" => {
+            remote.size = 5;
+            remote.blocks[0].size = NonZeroU64::new(5).unwrap();
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            local.size = 2;
+            local.blocks[0][0].stop = NonZeroU64::new(2).unwrap();
+            local.base.origin = FileManifestOrigin::Editics {
+                timestamp: "2000-01-01T00:00:00Z".parse().unwrap(),
+            };
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            // Just ignore local changes as they are outdated
+            merged.need_sync = false;
+            merged.updated = remote.updated;
+            merged.origin = remote.origin.clone();
+            merged.size = remote.size;
+            merged.blocks[0][0] = ChunkView::from_block_access(remote.blocks[0].clone());
+            merged.base.origin = remote.origin.clone();
+            merged.base.size = remote.size;
+            merged.base.blocks.clone_from(&remote.blocks);
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+        "new_editics_session_in_remote_and_local_changes_without_editics_session" => {
+            remote.size = 5;
+            remote.blocks[0].size = NonZeroU64::new(5).unwrap();
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            local.size = 2;
+            local.blocks[0][0].stop = NonZeroU64::new(2).unwrap();
+
+            MergeLocalFileManifestOutcome::Conflict(remote.clone())
+        }
+        "new_editics_session_in_local_and_remote_changes_without_editics_session" => {
+            remote.size = 5;
+            remote.blocks[0].size = NonZeroU64::new(5).unwrap();
+
+            local.size = 2;
+            local.blocks[0][0].stop = NonZeroU64::new(2).unwrap();
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            // Editics origin has priority for the content, hence the remote
+            // content is overwritten by the local one
+            merged.origin = local.origin.clone();
+            merged.size = local.size;
+            merged.blocks.clone_from(&local.blocks);
+            merged.base.size = remote.size;
+            merged.base.blocks.clone_from(&remote.blocks);
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+        "new_editics_session_in_both_remote_latest" => {
+            remote.size = 5;
+            remote.blocks[0].size = NonZeroU64::new(5).unwrap();
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            local.size = 2;
+            local.blocks[0][0].stop = NonZeroU64::new(2).unwrap();
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            // Just keep remote since it is the latest
+            merged.need_sync = false;
+            merged.origin = remote.origin.clone();
+            merged.updated = remote.updated;
+            merged.size = remote.size;
+            merged.blocks[0][0] = ChunkView::from_block_access(remote.blocks[0].clone());
+            merged.base.origin = remote.origin.clone();
+            merged.base.size = remote.size;
+            merged.base.blocks.clone_from(&remote.blocks);
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+        "new_editics_session_in_both_local_latest" => {
+            remote.size = 5;
+            remote.blocks[0].size = NonZeroU64::new(5).unwrap();
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            local.size = 2;
+            local.blocks[0][0].stop = NonZeroU64::new(2).unwrap();
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            // Just keep local since it is the latest
+            merged.origin = local.origin.clone();
+            merged.updated = local.updated;
+            merged.size = local.size;
+            merged.blocks.clone_from(&local.blocks);
+            // Even outdated according to the Editics session, the remote is still the latest version
+            // and hence is used to update `merged.base`
+            merged.base.origin = remote.origin.clone();
+            merged.base.size = remote.size;
+            merged.base.blocks.clone_from(&remote.blocks);
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+
+        "editics_content_and_parent_modified_in_both_local_content_most_recent" => {
+            // Both the content and the parent have been modified in local and remote,
+            // and the local content comes from a more recent Editics collaborative
+            // session than the remote one: the content conflict is solved by keeping
+            // the local content (Editics has priority), while the parent conflict is
+            // solved as usual (i.e. siding with remote).
+            let new_local_parent_id = VlobID::from_hex("a1d7229d7e44418a8a4e4fd821003fd3").unwrap();
+            let new_remote_parent_id =
+                VlobID::from_hex("44a80da765bd41ed984fdee9e7b0fd0b").unwrap();
+            local.parent = new_local_parent_id;
+            remote.parent = new_remote_parent_id;
+
+            let new_chunk_id = ChunkID::from_hex("6d06c7044f7d4275b5269aa1b6ae137e").unwrap();
+            local.blocks[0][0].id = new_chunk_id;
+            local.blocks[0][0].access = None;
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            let new_block_id = BlockID::from_hex("c4bd6179df134cd49ec50c70d09a1bc7").unwrap();
+            remote.blocks[0].id = new_block_id;
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            // The local content is kept (more recent Editics origin), but the parent
+            // conflict is resolved by siding with remote.
+            merged.parent = new_remote_parent_id;
+            merged.base.parent = new_remote_parent_id;
+            merged.blocks.clone_from(&local.blocks);
+            merged.origin = local.origin.clone();
+            merged.base.origin = remote.origin.clone();
+            merged.base.blocks[0].id = new_block_id;
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+        "remote_editics_content_most_recent_and_local_parent_modified" => {
+            // The remote content comes from a more recent Editics collaborative session
+            // than the local one, and the file has also been moved locally: the remote
+            // content is kept, but the local move is preserved given the content origin
+            // doesn't give priority to the remote parent change (there is none anyway).
+            let new_local_parent_id = VlobID::from_hex("a1d7229d7e44418a8a4e4fd821003fd3").unwrap();
+            local.parent = new_local_parent_id;
+
+            let new_chunk_id = ChunkID::from_hex("6d06c7044f7d4275b5269aa1b6ae137e").unwrap();
+            local.blocks[0][0].id = new_chunk_id;
+            local.blocks[0][0].access = None;
+            local.origin = FileManifestOrigin::Editics {
+                timestamp: "2010-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            let new_block_id = BlockID::from_hex("c4bd6179df134cd49ec50c70d09a1bc7").unwrap();
+            remote.blocks[0].id = new_block_id;
+            remote.origin = FileManifestOrigin::Editics {
+                timestamp: "2020-01-01T00:00:00Z".parse().unwrap(),
+            };
+
+            // The remote content is kept (more recent Editics origin), and the local
+            // move is preserved.
+            merged.parent = new_local_parent_id;
+            merged.blocks[0][0] = ChunkView::from_block_access(remote.blocks[0].clone());
+            merged.origin = remote.origin.clone();
+            merged.base.origin = remote.origin.clone();
+            merged.base.blocks[0].id = new_block_id;
+
+            MergeLocalFileManifestOutcome::Merged(merged)
+        }
+
         unknown => panic!("Unknown kind: {unknown}"),
     };
 

@@ -208,50 +208,119 @@ pub(super) fn merge_local_file_manifest(
         size: local_size,
         blocksize: local_blocksize,
         blocks: local_blocks,
-        origin: local_origin,
+        origin: local_content_origin,
     } = local;
 
     let mut local_need_sync = false;
 
     // 5.1) First focus on the file content (i.e. the actual data of the file) given
-    // we cannot merge them in case of conflict.
-
-    let local_content_changed = has_file_content_changed_in_local(
-        *local_base_size,
-        *local_base_blocksize,
-        local_base_blocks,
-        *local_size,
-        *local_blocksize,
-        local_blocks,
-    );
+    // we cannot merge it in case of conflict.
+    //
     // Once this first step is done, we have only partially done the merge (see
     // next step) and hence why the result is named `merge_in_progress` !
-    let mut merge_in_progress = if local_content_changed {
-        local_need_sync = true;
-        // There is local changes in the content, hence we will have a conflict if there is also remote changes !
+
+    enum FileContentMergeOutcome {
+        KeepLocal,
+        KeepRemote,
+        Conflict,
+    }
+
+    let local_content_changed = has_file_content_changed_in_local(
+        local.base.size,
+        local.base.blocksize,
+        &local.base.blocks,
+        local.size,
+        local.blocksize,
+        &local.blocks,
+    );
+
+    let content_merge_outcome = if !local_content_changed {
+        // No local changes, so we just apply whatever the remote has done.
+        FileContentMergeOutcome::KeepRemote
+    } else {
+        // There is local changes in the content, hence we will have a conflict
+        // if there is also remote changes !
         let remote_content_changed = remote.size != *local_base_size
             || remote.blocksize != *local_base_blocksize
             || remote.blocks != *local_base_blocks;
-        if remote_content_changed {
+
+        if !remote_content_changed {
+            // No conflicting remote changes, we can keep the local changes.
+            FileContentMergeOutcome::KeepLocal
+        } else {
+            // Both local and remote have changed the content: this is a conflict,
+            // except when the local content comes from an Editics collaborative
+            // document session (i.e. we are currently in the middle of a Editics
+            // persist document operation: export the document from the Editics
+            // editor, then overwrite & outbound sync the corresponding file
+            // manifest) that is more recent than the remote content origin.
+            //
+            // This is because an Editics collaborative session works as a single
+            // source of truth and hence has priority over regular Parsec writes:
+            // otherwise the Editics persist document operation would end up in
+            // conflict, and so would all the subsequent ones (creating an ever
+            // growing list of conflict files in the process...).
+            match (&local_content_origin, &remote.origin) {
+                // Both local and remote contents are from an Editics collaborative
+                // document session, so we simply keep the latest one since:
+                // - Editics server guarantees that any given document belongs to a
+                //   single session at any point in time, hence concurrency has
+                //   already been taken care of from there.
+                // - The timestamp is monotonic and provided by the Editics server,
+                //   hence it can simply be trusted without worrying about clocks
+                //   desynchronization.
+                (
+                    FileManifestOrigin::Editics {
+                        timestamp: local_origin_timestamp,
+                    },
+                    FileManifestOrigin::Editics {
+                        timestamp: remote_origin_timestamp,
+                    },
+                ) if local_origin_timestamp >= remote_origin_timestamp => {
+                    FileContentMergeOutcome::KeepLocal
+                }
+                // Remote content is from a more recent Editics collaborative
+                // document session than the local one.
+                (FileManifestOrigin::Editics { .. }, FileManifestOrigin::Editics { .. }) => {
+                    FileContentMergeOutcome::KeepRemote
+                }
+                // Remote changes are not from an Editics collaborative document
+                // session: collaborative Editics always has priority.
+                (FileManifestOrigin::Editics { .. }, _) => FileContentMergeOutcome::KeepLocal,
+                // Local changes are not from an Editics collaborative document
+                // session: regular conflict.
+                (_, _) => FileContentMergeOutcome::Conflict,
+            }
+        }
+    };
+
+    let mut merge_in_progress = match content_merge_outcome {
+        FileContentMergeOutcome::Conflict => {
             return MergeLocalFileManifestOutcome::Conflict(remote);
         }
+        FileContentMergeOutcome::KeepRemote => LocalFileManifest::from_remote(remote),
+        FileContentMergeOutcome::KeepLocal => {
+            local_need_sync = true;
 
-        // No conflict, we can keep the local changes
-        let mut merge_in_progress = LocalFileManifest::from_remote(remote);
-        merge_in_progress.size = *local_size;
-        merge_in_progress.blocksize = *local_blocksize;
-        merge_in_progress.origin = local_origin.clone();
-        local_blocks.clone_into(&mut merge_in_progress.blocks);
+            // Keep the local changes on top of the new remote base.
+            let mut merge_in_progress = LocalFileManifest::from_remote(remote);
+            merge_in_progress.size = *local_size;
+            merge_in_progress.blocksize = *local_blocksize;
+            merge_in_progress.origin = local_content_origin.clone();
+            local_blocks.clone_into(&mut merge_in_progress.blocks);
 
-        merge_in_progress
-    } else {
-        // No local changes, so we just apply whatever the remote has done.
-        LocalFileManifest::from_remote(remote)
+            merge_in_progress
+        }
     };
     let remote = &merge_in_progress.base;
 
     // 5.2) Now we can deal with the extra fields (i.e. not the file actual content) that
     // can be merged without conflict (currently this is only the `parent` field).
+    //
+    // Note the content origin is not considered here: it is only meaningful for the
+    // file content (e.g. an Editics collaborative session is a single source of truth
+    // for the content it saves, but not for metadata modifications such as moving
+    // the file).
 
     merge_in_progress.parent = merge_parent(*local_base_parent, *local_parent, remote.parent);
     if merge_in_progress.parent != remote.parent {
@@ -387,7 +456,7 @@ pub(super) fn merge_local_folder_manifest(
         return MergeLocalFolderManifestOutcome::Merged(Arc::new(new_manifest));
     }
 
-    // 5) Merge data and ensure the sync is still needed
+    // 4) Merge data and ensure the sync is still needed
 
     // Solve the folder conflict
     let merged_children = merge_children(
@@ -560,7 +629,7 @@ fn merge_children(
     children
 }
 
-fn get_conflict_filename(
+pub(super) fn get_conflict_filename(
     filename: &EntryName,
     suffix: &str,
     is_reserved: impl Fn(&EntryName) -> bool,
