@@ -53,5 +53,5 @@ jobs:
       - name: Parse version
         id: version
         shell: bash
-        run: python misc/releaser.py version | tee -a $GITHUB_OUTPUT
+        run: python misc/releaser.py version --nightly | tee -a $GITHUB_OUTPUT
         timeout-minutes: 1

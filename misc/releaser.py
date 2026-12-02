@@ -937,6 +937,7 @@ def version_main(args: argparse.Namespace) -> None:
                 f"no_local={version.without_local()}",
                 f"docker={version.docker_tag()}",
                 f"type={version.type()}",
+                f"nightly={str(args.nightly).lower()}",
             ]
         )
     )
@@ -1136,6 +1137,7 @@ def cli(description: str) -> argparse.Namespace:
 
     for part in ("prerelease", "local", "dev"):
         version.add_argument(f"--{part}", help=f"Overwrite the {part} part present in the version")
+    version.add_argument("--nightly", action="store_true", help="Mark the version as nightly")
 
     acknowledge = new_parser(
         "acknowledge",
