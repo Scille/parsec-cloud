@@ -337,12 +337,19 @@ Additional Requirements
 In addition to the :ref:`base requirements <doc_hosting_deployment_prerequisites>`, you will need:
 
 - Python v3.14 with ``pip`` and ``venv`` modules
+- The `python requirements file`_ (``python-linux-requirements.txt``).
+
+  .. version-changed:: 3.12.0
+
+     ``python-linux-requirements.txt`` now includes ``parsec-cloud``, prior to that version you need to either patch the requirements file to include it or add ``parsec-cloud==<VERSION>`` to ``pip install``
+
 - Parsec Server (Python package), available at https://pypi.org/project/parsec-cloud/
 
   - It can be installed with ``pip`` (see Installation step below).
   - To perform an offline install, you will need to download the package and all its dependencies.
     You can do this with `pip download`_.
 
+.. _python requirements file: https://github.com/Scille/parsec-cloud/releases/download/v3.11.1-a.0+dev/python-linux-requirements.txt
 .. _pip download: https://pip.pypa.io/en/stable/cli/pip_download/
 
 Set up
@@ -369,7 +376,9 @@ Installation
 
    .. code-block:: bash
 
-     python -m pip install 'parsec-cloud==3.11.1-a.0+dev'
+     python -m pip install \
+       --require-virtualenv \
+       --requirement python-linux-requirements.txt
 
 #. Apply database migrations:
 

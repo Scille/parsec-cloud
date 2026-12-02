@@ -51,7 +51,13 @@ and refers to this section for the base steps described here.
 
      .. code-block:: bash
 
-        python -m pip install 'parsec-cloud==<NEW_VERSION>'
+        python -m pip install \
+          --require-virtualenv \
+          --requirement python-linux-requirements.txt
+
+     .. note::
+
+        The requirements file can be found here: `python-linux-requirements.txt <https://github.com/Scille/parsec-cloud/releases/download/v3.11.1-a.0+dev/python-linux-requirements.txt>`_
 
 #. Apply the database migrations:
 
