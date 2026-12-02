@@ -2759,6 +2759,122 @@ fn struct_file_stat_rs_to_js<'a>(
     Ok(js_obj)
 }
 
+// FileTimelineMove
+
+#[allow(dead_code)]
+fn struct_file_timeline_move_js_to_rs<'a>(
+    cx: &mut impl Context<'a>,
+    obj: Handle<'a, JsObject>,
+) -> NeonResult<libparsec::FileTimelineMove> {
+    let previous_parent = {
+        let js_val: Handle<JsString> = obj.get(cx, "previousParent")?;
+        {
+            let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+            };
+            match custom_from_rs_string(js_val.value(cx)) {
+                Ok(val) => val,
+                Err(err) => return cx.throw_type_error(err),
+            }
+        }
+    };
+    let previous_parent_name = {
+        let js_val: Handle<JsValue> = obj.get(cx, "previousParentName")?;
+        {
+            if js_val.is_a::<JsNull, _>(cx) {
+                None
+            } else {
+                let js_val = js_val.downcast_or_throw::<JsString, _>(cx)?;
+                Some({
+                    let custom_from_rs_string = |s: String| -> Result<_, _> {
+                        s.parse::<libparsec::EntryName>().map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                })
+            }
+        }
+    };
+    let parent = {
+        let js_val: Handle<JsString> = obj.get(cx, "parent")?;
+        {
+            let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+            };
+            match custom_from_rs_string(js_val.value(cx)) {
+                Ok(val) => val,
+                Err(err) => return cx.throw_type_error(err),
+            }
+        }
+    };
+    let parent_name = {
+        let js_val: Handle<JsValue> = obj.get(cx, "parentName")?;
+        {
+            if js_val.is_a::<JsNull, _>(cx) {
+                None
+            } else {
+                let js_val = js_val.downcast_or_throw::<JsString, _>(cx)?;
+                Some({
+                    let custom_from_rs_string = |s: String| -> Result<_, _> {
+                        s.parse::<libparsec::EntryName>().map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                })
+            }
+        }
+    };
+    Ok(libparsec::FileTimelineMove {
+        previous_parent,
+        previous_parent_name,
+        parent,
+        parent_name,
+    })
+}
+
+#[allow(dead_code)]
+fn struct_file_timeline_move_rs_to_js<'a>(
+    cx: &mut impl Context<'a>,
+    rs_obj: libparsec::FileTimelineMove,
+) -> NeonResult<Handle<'a, JsObject>> {
+    let js_obj = cx.empty_object();
+    let js_previous_parent = JsString::try_new(cx, {
+        let custom_to_rs_string =
+            |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+        match custom_to_rs_string(rs_obj.previous_parent) {
+            Ok(ok) => ok,
+            Err(err) => return cx.throw_type_error(err.to_string()),
+        }
+    })
+    .or_throw(cx)?;
+    js_obj.set(cx, "previousParent", js_previous_parent)?;
+    let js_previous_parent_name = match rs_obj.previous_parent_name {
+        Some(elem) => JsString::try_new(cx, elem).or_throw(cx)?.as_value(cx),
+        None => JsNull::new(cx).as_value(cx),
+    };
+    js_obj.set(cx, "previousParentName", js_previous_parent_name)?;
+    let js_parent = JsString::try_new(cx, {
+        let custom_to_rs_string =
+            |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+        match custom_to_rs_string(rs_obj.parent) {
+            Ok(ok) => ok,
+            Err(err) => return cx.throw_type_error(err.to_string()),
+        }
+    })
+    .or_throw(cx)?;
+    js_obj.set(cx, "parent", js_parent)?;
+    let js_parent_name = match rs_obj.parent_name {
+        Some(elem) => JsString::try_new(cx, elem).or_throw(cx)?.as_value(cx),
+        None => JsNull::new(cx).as_value(cx),
+    };
+    js_obj.set(cx, "parentName", js_parent_name)?;
+    Ok(js_obj)
+}
+
 // HumanHandle
 
 #[allow(dead_code)]
@@ -12253,6 +12369,522 @@ fn variant_entry_stat_rs_to_js<'a>(
     Ok(js_obj)
 }
 
+// FileTimelineEntry
+
+#[allow(dead_code)]
+fn variant_file_timeline_entry_js_to_rs<'a>(
+    cx: &mut impl Context<'a>,
+    obj: Handle<'a, JsObject>,
+) -> NeonResult<libparsec::FileTimelineEntry> {
+    let tag = obj.get::<JsString, _, _>(cx, "tag")?.value(cx);
+    match tag.as_str() {
+        "FileTimelineEntryCreated" => {
+            let timestamp = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "timestamp")?;
+                {
+                    let v = js_val.value(cx);
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    match custom_from_rs_f64(v) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let author = {
+                let js_val: Handle<JsString> = obj.get(cx, "author")?;
+                {
+                    let custom_from_rs_string = |s: String| -> Result<libparsec::DeviceID, _> {
+                        libparsec::DeviceID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let entry_id = {
+                let js_val: Handle<JsString> = obj.get(cx, "entryId")?;
+                {
+                    let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                        libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let version = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "version")?;
+                {
+                    let v = js_val.value(cx);
+                    if v < (u32::MIN as f64) || (u32::MAX as f64) < v {
+                        cx.throw_type_error("Not an u32 number")?
+                    }
+                    let v = v as u32;
+                    v
+                }
+            };
+            let occurred_at = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "occurredAt")?;
+                {
+                    let v = js_val.value(cx);
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    match custom_from_rs_f64(v) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let size = {
+                let js_val: Handle<JsBigInt> = obj.get(cx, "size")?;
+                {
+                    let v = js_val
+                        .to_u64(cx)
+                        .or_else(|_| cx.throw_type_error("Not an u64 number"))?;
+                    v
+                }
+            };
+            Ok(libparsec::FileTimelineEntry::Created {
+                timestamp,
+                author,
+                entry_id,
+                version,
+                occurred_at,
+                size,
+            })
+        }
+        "FileTimelineEntryModified" => {
+            let timestamp = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "timestamp")?;
+                {
+                    let v = js_val.value(cx);
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    match custom_from_rs_f64(v) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let author = {
+                let js_val: Handle<JsString> = obj.get(cx, "author")?;
+                {
+                    let custom_from_rs_string = |s: String| -> Result<libparsec::DeviceID, _> {
+                        libparsec::DeviceID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let entry_id = {
+                let js_val: Handle<JsString> = obj.get(cx, "entryId")?;
+                {
+                    let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                        libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let version = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "version")?;
+                {
+                    let v = js_val.value(cx);
+                    if v < (u32::MIN as f64) || (u32::MAX as f64) < v {
+                        cx.throw_type_error("Not an u32 number")?
+                    }
+                    let v = v as u32;
+                    v
+                }
+            };
+            let occurred_at = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "occurredAt")?;
+                {
+                    let v = js_val.value(cx);
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    match custom_from_rs_f64(v) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let size = {
+                let js_val: Handle<JsBigInt> = obj.get(cx, "size")?;
+                {
+                    let v = js_val
+                        .to_u64(cx)
+                        .or_else(|_| cx.throw_type_error("Not an u64 number"))?;
+                    v
+                }
+            };
+            let previous_size = {
+                let js_val: Handle<JsValue> = obj.get(cx, "previousSize")?;
+                {
+                    if js_val.is_a::<JsNull, _>(cx) {
+                        None
+                    } else {
+                        let js_val = js_val.downcast_or_throw::<JsBigInt, _>(cx)?;
+                        Some({
+                            let v = js_val
+                                .to_u64(cx)
+                                .or_else(|_| cx.throw_type_error("Not an u64 number"))?;
+                            v
+                        })
+                    }
+                }
+            };
+            let moved = {
+                let js_val: Handle<JsValue> = obj.get(cx, "moved")?;
+                {
+                    if js_val.is_a::<JsNull, _>(cx) {
+                        None
+                    } else {
+                        let js_val = js_val.downcast_or_throw::<JsObject, _>(cx)?;
+                        Some(struct_file_timeline_move_js_to_rs(cx, js_val)?)
+                    }
+                }
+            };
+            Ok(libparsec::FileTimelineEntry::Modified {
+                timestamp,
+                author,
+                entry_id,
+                version,
+                occurred_at,
+                size,
+                previous_size,
+                moved,
+            })
+        }
+        "FileTimelineEntryReplaced" => {
+            let timestamp = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "timestamp")?;
+                {
+                    let v = js_val.value(cx);
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    match custom_from_rs_f64(v) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let author = {
+                let js_val: Handle<JsString> = obj.get(cx, "author")?;
+                {
+                    let custom_from_rs_string = |s: String| -> Result<libparsec::DeviceID, _> {
+                        libparsec::DeviceID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let entry_id = {
+                let js_val: Handle<JsString> = obj.get(cx, "entryId")?;
+                {
+                    let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                        libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let version = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "version")?;
+                {
+                    let v = js_val.value(cx);
+                    if v < (u32::MIN as f64) || (u32::MAX as f64) < v {
+                        cx.throw_type_error("Not an u32 number")?
+                    }
+                    let v = v as u32;
+                    v
+                }
+            };
+            let occurred_at = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "occurredAt")?;
+                {
+                    let v = js_val.value(cx);
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    match custom_from_rs_f64(v) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let size = {
+                let js_val: Handle<JsBigInt> = obj.get(cx, "size")?;
+                {
+                    let v = js_val
+                        .to_u64(cx)
+                        .or_else(|_| cx.throw_type_error("Not an u64 number"))?;
+                    v
+                }
+            };
+            let previous_entry_id = {
+                let js_val: Handle<JsString> = obj.get(cx, "previousEntryId")?;
+                {
+                    let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                        libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                    };
+                    match custom_from_rs_string(js_val.value(cx)) {
+                        Ok(val) => val,
+                        Err(err) => return cx.throw_type_error(err),
+                    }
+                }
+            };
+            let previous_size = {
+                let js_val: Handle<JsBigInt> = obj.get(cx, "previousSize")?;
+                {
+                    let v = js_val
+                        .to_u64(cx)
+                        .or_else(|_| cx.throw_type_error("Not an u64 number"))?;
+                    v
+                }
+            };
+            Ok(libparsec::FileTimelineEntry::Replaced {
+                timestamp,
+                author,
+                entry_id,
+                version,
+                occurred_at,
+                size,
+                previous_entry_id,
+                previous_size,
+            })
+        }
+        _ => cx.throw_type_error("Object is not a FileTimelineEntry"),
+    }
+}
+
+#[allow(dead_code)]
+fn variant_file_timeline_entry_rs_to_js<'a>(
+    cx: &mut impl Context<'a>,
+    rs_obj: libparsec::FileTimelineEntry,
+) -> NeonResult<Handle<'a, JsObject>> {
+    let js_obj = cx.empty_object();
+    match rs_obj {
+        libparsec::FileTimelineEntry::Created {
+            timestamp,
+            author,
+            entry_id,
+            version,
+            occurred_at,
+            size,
+            ..
+        } => {
+            let js_tag = JsString::try_new(cx, "FileTimelineEntryCreated").or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+            let js_timestamp = JsNumber::new(cx, {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                match custom_to_rs_f64(timestamp) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err),
+                }
+            });
+            js_obj.set(cx, "timestamp", js_timestamp)?;
+            let js_author = JsString::try_new(cx, {
+                let custom_to_rs_string =
+                    |x: libparsec::DeviceID| -> Result<String, &'static str> { Ok(x.hex()) };
+                match custom_to_rs_string(author) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err.to_string()),
+                }
+            })
+            .or_throw(cx)?;
+            js_obj.set(cx, "author", js_author)?;
+            let js_entry_id = JsString::try_new(cx, {
+                let custom_to_rs_string =
+                    |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+                match custom_to_rs_string(entry_id) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err.to_string()),
+                }
+            })
+            .or_throw(cx)?;
+            js_obj.set(cx, "entryId", js_entry_id)?;
+            let js_version = JsNumber::new(cx, version as f64);
+            js_obj.set(cx, "version", js_version)?;
+            let js_occurred_at = JsNumber::new(cx, {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                match custom_to_rs_f64(occurred_at) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err),
+                }
+            });
+            js_obj.set(cx, "occurredAt", js_occurred_at)?;
+            let js_size = JsBigInt::from_u64(cx, size);
+            js_obj.set(cx, "size", js_size)?;
+        }
+        libparsec::FileTimelineEntry::Modified {
+            timestamp,
+            author,
+            entry_id,
+            version,
+            occurred_at,
+            size,
+            previous_size,
+            moved,
+            ..
+        } => {
+            let js_tag = JsString::try_new(cx, "FileTimelineEntryModified").or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+            let js_timestamp = JsNumber::new(cx, {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                match custom_to_rs_f64(timestamp) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err),
+                }
+            });
+            js_obj.set(cx, "timestamp", js_timestamp)?;
+            let js_author = JsString::try_new(cx, {
+                let custom_to_rs_string =
+                    |x: libparsec::DeviceID| -> Result<String, &'static str> { Ok(x.hex()) };
+                match custom_to_rs_string(author) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err.to_string()),
+                }
+            })
+            .or_throw(cx)?;
+            js_obj.set(cx, "author", js_author)?;
+            let js_entry_id = JsString::try_new(cx, {
+                let custom_to_rs_string =
+                    |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+                match custom_to_rs_string(entry_id) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err.to_string()),
+                }
+            })
+            .or_throw(cx)?;
+            js_obj.set(cx, "entryId", js_entry_id)?;
+            let js_version = JsNumber::new(cx, version as f64);
+            js_obj.set(cx, "version", js_version)?;
+            let js_occurred_at = JsNumber::new(cx, {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                match custom_to_rs_f64(occurred_at) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err),
+                }
+            });
+            js_obj.set(cx, "occurredAt", js_occurred_at)?;
+            let js_size = JsBigInt::from_u64(cx, size);
+            js_obj.set(cx, "size", js_size)?;
+            let js_previous_size = match previous_size {
+                Some(elem) => JsBigInt::from_u64(cx, elem).as_value(cx),
+                None => JsNull::new(cx).as_value(cx),
+            };
+            js_obj.set(cx, "previousSize", js_previous_size)?;
+            let js_moved = match moved {
+                Some(elem) => struct_file_timeline_move_rs_to_js(cx, elem)?.as_value(cx),
+                None => JsNull::new(cx).as_value(cx),
+            };
+            js_obj.set(cx, "moved", js_moved)?;
+        }
+        libparsec::FileTimelineEntry::Replaced {
+            timestamp,
+            author,
+            entry_id,
+            version,
+            occurred_at,
+            size,
+            previous_entry_id,
+            previous_size,
+            ..
+        } => {
+            let js_tag = JsString::try_new(cx, "FileTimelineEntryReplaced").or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+            let js_timestamp = JsNumber::new(cx, {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                match custom_to_rs_f64(timestamp) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err),
+                }
+            });
+            js_obj.set(cx, "timestamp", js_timestamp)?;
+            let js_author = JsString::try_new(cx, {
+                let custom_to_rs_string =
+                    |x: libparsec::DeviceID| -> Result<String, &'static str> { Ok(x.hex()) };
+                match custom_to_rs_string(author) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err.to_string()),
+                }
+            })
+            .or_throw(cx)?;
+            js_obj.set(cx, "author", js_author)?;
+            let js_entry_id = JsString::try_new(cx, {
+                let custom_to_rs_string =
+                    |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+                match custom_to_rs_string(entry_id) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err.to_string()),
+                }
+            })
+            .or_throw(cx)?;
+            js_obj.set(cx, "entryId", js_entry_id)?;
+            let js_version = JsNumber::new(cx, version as f64);
+            js_obj.set(cx, "version", js_version)?;
+            let js_occurred_at = JsNumber::new(cx, {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                match custom_to_rs_f64(occurred_at) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err),
+                }
+            });
+            js_obj.set(cx, "occurredAt", js_occurred_at)?;
+            let js_size = JsBigInt::from_u64(cx, size);
+            js_obj.set(cx, "size", js_size)?;
+            let js_previous_entry_id = JsString::try_new(cx, {
+                let custom_to_rs_string =
+                    |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+                match custom_to_rs_string(previous_entry_id) {
+                    Ok(ok) => ok,
+                    Err(err) => return cx.throw_type_error(err.to_string()),
+                }
+            })
+            .or_throw(cx)?;
+            js_obj.set(cx, "previousEntryId", js_previous_entry_id)?;
+            let js_previous_size = JsBigInt::from_u64(cx, previous_size);
+            js_obj.set(cx, "previousSize", js_previous_size)?;
+        }
+    }
+    Ok(js_obj)
+}
+
 // GetServerConfigError
 
 #[allow(dead_code)]
@@ -19895,6 +20527,71 @@ fn variant_workspace_is_file_content_local_error_rs_to_js<'a>(
         libparsec::WorkspaceIsFileContentLocalError::Stopped { .. } => {
             let js_tag =
                 JsString::try_new(cx, "WorkspaceIsFileContentLocalErrorStopped").or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+    }
+    Ok(js_obj)
+}
+
+// WorkspaceListFileTimelineError
+
+#[allow(dead_code)]
+fn variant_workspace_list_file_timeline_error_rs_to_js<'a>(
+    cx: &mut impl Context<'a>,
+    rs_obj: libparsec::WorkspaceListFileTimelineError,
+) -> NeonResult<Handle<'a, JsObject>> {
+    let js_obj = cx.empty_object();
+    let js_display = JsString::try_new(cx, &rs_obj.to_string()).or_throw(cx)?;
+    js_obj.set(cx, "error", js_display)?;
+    match rs_obj {
+        libparsec::WorkspaceListFileTimelineError::EntryIsFolder { .. } => {
+            let js_tag = JsString::try_new(cx, "WorkspaceListFileTimelineErrorEntryIsFolder")
+                .or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::EntryNotFound { .. } => {
+            let js_tag = JsString::try_new(cx, "WorkspaceListFileTimelineErrorEntryNotFound")
+                .or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::Internal { .. } => {
+            let js_tag =
+                JsString::try_new(cx, "WorkspaceListFileTimelineErrorInternal").or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::InvalidCertificate { .. } => {
+            let js_tag = JsString::try_new(cx, "WorkspaceListFileTimelineErrorInvalidCertificate")
+                .or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::InvalidKeysBundle { .. } => {
+            let js_tag = JsString::try_new(cx, "WorkspaceListFileTimelineErrorInvalidKeysBundle")
+                .or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::InvalidManifest { .. } => {
+            let js_tag = JsString::try_new(cx, "WorkspaceListFileTimelineErrorInvalidManifest")
+                .or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::NoRealmAccess { .. } => {
+            let js_tag = JsString::try_new(cx, "WorkspaceListFileTimelineErrorNoRealmAccess")
+                .or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::Offline { .. } => {
+            let js_tag =
+                JsString::try_new(cx, "WorkspaceListFileTimelineErrorOffline").or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::RealmDeleted { .. } => {
+            let js_tag =
+                JsString::try_new(cx, "WorkspaceListFileTimelineErrorRealmDeleted").or_throw(cx)?;
+            js_obj.set(cx, "tag", js_tag)?;
+        }
+        libparsec::WorkspaceListFileTimelineError::Stopped { .. } => {
+            let js_tag =
+                JsString::try_new(cx, "WorkspaceListFileTimelineErrorStopped").or_throw(cx)?;
             js_obj.set(cx, "tag", js_tag)?;
         }
     }
@@ -33520,6 +34217,77 @@ fn workspace_is_file_content_local(mut cx: FunctionContext) -> JsResult<JsPromis
     Ok(promise)
 }
 
+// workspace_list_file_timeline
+fn workspace_list_file_timeline(mut cx: FunctionContext) -> JsResult<JsPromise> {
+    crate::init_sentry();
+    let workspace = {
+        let js_val = cx.argument::<JsNumber>(0)?;
+        {
+            let v = js_val.value(&mut cx);
+            if v < (u32::MIN as f64) || (u32::MAX as f64) < v {
+                cx.throw_type_error("Not an u32 number")?
+            }
+            let v = v as u32;
+            v
+        }
+    };
+    let entry_id = {
+        let js_val = cx.argument::<JsString>(1)?;
+        {
+            let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+            };
+            match custom_from_rs_string(js_val.value(&mut cx)) {
+                Ok(val) => val,
+                Err(err) => return cx.throw_type_error(err),
+            }
+        }
+    };
+    let channel = cx.channel();
+    let (deferred, promise) = cx.promise();
+
+    // TODO: Promises are not cancellable in JavaScript by default, should we add a custom cancel method ?
+    let _handle = crate::TOKIO_RUNTIME
+        .lock()
+        .expect("Mutex is poisoned")
+        .spawn(async move {
+            let ret = libparsec::workspace_list_file_timeline(workspace, entry_id).await;
+
+            deferred.settle_with(&channel, move |mut cx| {
+                let js_ret = match ret {
+                    Ok(ok) => {
+                        let js_obj = JsObject::new(&mut cx);
+                        let js_tag = JsBoolean::new(&mut cx, true);
+                        js_obj.set(&mut cx, "ok", js_tag)?;
+                        let js_value = {
+                            // JsArray::new allocates with `undefined` value, that's why we `set` value
+                            let js_array = JsArray::new(&mut cx, ok.len());
+                            for (i, elem) in ok.into_iter().enumerate() {
+                                let js_elem = variant_file_timeline_entry_rs_to_js(&mut cx, elem)?;
+                                js_array.set(&mut cx, i as u32, js_elem)?;
+                            }
+                            js_array
+                        };
+                        js_obj.set(&mut cx, "value", js_value)?;
+                        js_obj
+                    }
+                    Err(err) => {
+                        let js_obj = cx.empty_object();
+                        let js_tag = JsBoolean::new(&mut cx, false);
+                        js_obj.set(&mut cx, "ok", js_tag)?;
+                        let js_err =
+                            variant_workspace_list_file_timeline_error_rs_to_js(&mut cx, err)?;
+                        js_obj.set(&mut cx, "error", js_err)?;
+                        js_obj
+                    }
+                };
+                Ok(js_ret)
+            });
+        });
+
+    Ok(promise)
+}
+
 // workspace_mount
 fn workspace_mount(mut cx: FunctionContext) -> JsResult<JsPromise> {
     crate::init_sentry();
@@ -35409,6 +36177,7 @@ pub fn register_meths(cx: &mut ModuleContext) -> NeonResult<()> {
         "workspaceIsFileContentLocal",
         workspace_is_file_content_local,
     )?;
+    cx.export_function("workspaceListFileTimeline", workspace_list_file_timeline)?;
     cx.export_function("workspaceMount", workspace_mount)?;
     cx.export_function("workspaceMoveEntry", workspace_move_entry)?;
     cx.export_function("workspaceOpenFile", workspace_open_file)?;
