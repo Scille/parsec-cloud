@@ -30,6 +30,28 @@ fn invalid_deserialize_data(#[case] data: &[u8], #[case] error: DataError) {
 }
 
 #[rstest]
+fn serde_file_manifest_origin_unknown_variant_falls_back_to_default() {
+    // A future version of the code may introduce new origin variants: they must
+    // be deserialized as `Default` instead of making the whole manifest invalid
+    // (given the origin is only informational, it is not worth rejecting a
+    // manifest over it).
+
+    #[derive(serde::Serialize)]
+    struct FutureOrigin {
+        #[serde(rename = "type")]
+        ty: &'static str,
+        extra_field: u64,
+    }
+    let data = rmp_serde::to_vec_named(&FutureOrigin {
+        ty: "UNKNOWN",
+        extra_field: 42,
+    })
+    .unwrap();
+    let origin = rmp_serde::from_slice::<FileManifestOrigin>(&data).unwrap();
+    p_assert_eq!(origin, FileManifestOrigin::Default);
+}
+
+#[rstest]
 fn serde_file_manifest_origin_cryptpad(alice: &Device) {
     // Generated from Parsec 3.9.3-a.0+dev
     // Content:
