@@ -83,8 +83,13 @@ pub async fn fd_write(
     }
 
     let manifest: &mut LocalFileManifest = Arc::make_mut(manifest);
-    let (write_operations, removed_chunks) =
-        super::prepare_write(manifest, data.len() as u64, offset, ops.device.now());
+    let (write_operations, removed_chunks) = super::prepare_write(
+        manifest,
+        data.len() as u64,
+        offset,
+        ops.device.now(),
+        FileManifestOrigin::Default,
+    );
 
     for to_remove_id in removed_chunks {
         let found = opened_file

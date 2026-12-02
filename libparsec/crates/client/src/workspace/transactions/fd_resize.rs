@@ -64,7 +64,12 @@ pub async fn fd_resize(
     // Actual resize is needed
 
     let manifest: &mut LocalFileManifest = Arc::make_mut(&mut opened_file.manifest);
-    let removed_chunks = super::file_operations::prepare_resize(manifest, length, ops.device.now());
+    let removed_chunks = super::file_operations::prepare_resize(
+        manifest,
+        length,
+        ops.device.now(),
+        FileManifestOrigin::Default,
+    );
 
     for removed_chunk in removed_chunks {
         let found = opened_file

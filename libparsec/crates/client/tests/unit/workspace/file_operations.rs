@@ -81,10 +81,11 @@ impl Storage {
         content: &[u8],
         offset: u64,
         timestamp: DateTime,
+        origin: FileManifestOrigin,
     ) {
         // Write
         let (write_operations, removed_ids) =
-            prepare_write(manifest, content.len() as u64, offset, timestamp);
+            prepare_write(manifest, content.len() as u64, offset, timestamp, origin);
         for wo in write_operations {
             self.write_for_chunk_view(&wo.chunk_view, content, wo.offset);
         }
@@ -93,13 +94,19 @@ impl Storage {
         }
     }
 
-    pub fn resize(&mut self, manifest: &mut LocalFileManifest, size: u64, timestamp: DateTime) {
+    pub fn resize(
+        &mut self,
+        manifest: &mut LocalFileManifest,
+        size: u64,
+        timestamp: DateTime,
+        origin: FileManifestOrigin,
+    ) {
         // No-op
         if size == manifest.size {
             return;
         }
         // Resize
-        let removed_ids = prepare_resize(manifest, size, timestamp);
+        let removed_ids = prepare_resize(manifest, size, timestamp, origin);
         for removed_id in removed_ids {
             self.clear_chunk_data(removed_id);
         }
@@ -134,10 +141,17 @@ fn full_scenario() {
 
     // Write some data and read it back
     let t2 = DateTime::from_str("2000-01-01 02:00:00 UTC").unwrap();
-    storage.write(&mut manifest, b"Hello ", 0, t2);
+    storage.write(
+        &mut manifest,
+        b"Hello ",
+        0,
+        t2,
+        FileManifestOrigin::Editics { timestamp: t1 },
+    );
     assert_eq!(storage.read(&manifest, 6, 0), b"Hello ");
 
     // Check manifest
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Editics { timestamp } if timestamp == t1);
     assert_eq!(manifest.size, 6);
     assert_eq!(manifest.updated, t2);
     assert_eq!(manifest.blocks.len(), 1);
@@ -154,10 +168,17 @@ fn full_scenario() {
 
     // Append more data to the file and read everything back
     let t3 = DateTime::from_str("2000-01-01 03:00:00 UTC").unwrap();
-    storage.write(&mut manifest, b"world !", 6, t3);
+    storage.write(
+        &mut manifest,
+        b"world !",
+        6,
+        t3,
+        FileManifestOrigin::Default,
+    );
     assert_eq!(storage.read(&manifest, 13, 0), b"Hello world !");
 
     // Check manifest
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Default);
     assert_eq!(manifest.size, 13);
     assert_eq!(manifest.updated, t3);
     assert_eq!(manifest.blocks.len(), 1);
@@ -175,13 +196,20 @@ fn full_scenario() {
 
     // Append even more data to reach the second block and read everything back
     let t4 = DateTime::from_str("2000-01-01 04:00:00 UTC").unwrap();
-    storage.write(&mut manifest, b"\n More content", 13, t4);
+    storage.write(
+        &mut manifest,
+        b"\n More content",
+        13,
+        t4,
+        FileManifestOrigin::Editics { timestamp: t4 },
+    );
     assert_eq!(
         storage.read(&manifest, 27, 0),
         b"Hello world !\n More content"
     );
 
     // Check manifest
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Editics { timestamp } if timestamp == t4);
     assert_eq!(manifest.size, 27);
     assert_eq!(manifest.updated, t4);
     assert_eq!(manifest.blocks.len(), 2);
@@ -213,13 +241,14 @@ fn full_scenario() {
 
     // Fix the typo and read everything back
     let t5 = DateTime::from_str("2000-01-01 05:00:00 UTC").unwrap();
-    storage.write(&mut manifest, b"c", 20, t5);
+    storage.write(&mut manifest, b"c", 20, t5, FileManifestOrigin::Default);
     assert_eq!(
         storage.read(&manifest, 27, 0),
         b"Hello world !\n More content"
     );
 
     // Check manifest
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Default);
     assert_eq!(manifest.size, 27);
     assert_eq!(manifest.updated, t5);
     assert_eq!(manifest.blocks.len(), 2);
@@ -240,12 +269,18 @@ fn full_scenario() {
 
     // Extend file and read everything back
     let t6 = DateTime::from_str("2000-01-01 06:00:00 UTC").unwrap();
-    storage.resize(&mut manifest, 40, t6);
+    storage.resize(
+        &mut manifest,
+        40,
+        t6,
+        FileManifestOrigin::Editics { timestamp: t6 },
+    );
     let mut expected = b"Hello world !\n More content".to_vec();
     expected.extend([0; 13]);
     assert_eq!(storage.read(&manifest, 40, 0), expected);
 
     // Check manifest
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Editics { timestamp } if timestamp == t6);
     assert_eq!(manifest.size, 40);
     assert_eq!(manifest.updated, t6);
     assert_eq!(manifest.blocks.len(), 2);
@@ -261,13 +296,14 @@ fn full_scenario() {
 
     // Extend file and read everything back
     let t7 = DateTime::from_str("2000-01-01 07:00:00 UTC").unwrap();
-    storage.resize(&mut manifest, 25, t7);
+    storage.resize(&mut manifest, 25, t7, FileManifestOrigin::Default);
     assert_eq!(
         storage.read(&manifest, 25, 0),
         b"Hello world !\n More conte"
     );
 
     // Check manifest
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Default);
     assert_eq!(manifest.size, 25);
     assert_eq!(manifest.updated, t7);
     assert_eq!(manifest.blocks.len(), 2);
@@ -299,6 +335,7 @@ fn full_scenario() {
     assert!(manifest.is_reshaped());
 
     // Check manifest
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Default);
     assert_eq!(manifest.size, 25);
     assert_eq!(manifest.updated, t7);
     assert_eq!(manifest.blocks.len(), 2);
@@ -325,7 +362,8 @@ fn full_scenario() {
 
     // Resize noop
     let t8 = DateTime::from_str("2000-01-01 08:00:00 UTC").unwrap();
-    storage.resize(&mut manifest, 25, t8);
+    storage.resize(&mut manifest, 25, t8, FileManifestOrigin::Default);
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Default);
     assert_eq!(
         storage.read(&manifest, 25, 0),
         b"Hello world !\n More conte"
@@ -338,7 +376,13 @@ fn full_scenario() {
 
     // Truncate with a size aligned on blocksize
     let t9 = DateTime::from_str("2000-01-01 09:00:00 UTC").unwrap();
-    storage.resize(&mut manifest, 16, t9);
+    storage.resize(
+        &mut manifest,
+        16,
+        t9,
+        FileManifestOrigin::Editics { timestamp: t9 },
+    );
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Editics { timestamp } if timestamp == t9);
     assert_eq!(storage.read(&manifest, 16, 0), b"Hello world !\n M");
     assert_eq!(manifest.size, 16);
     assert_eq!(manifest.updated, t9);
@@ -347,7 +391,8 @@ fn full_scenario() {
 
     // Extend size with a size aligned on blocksize
     let t10 = DateTime::from_str("2000-01-01 10:00:00 UTC").unwrap();
-    storage.resize(&mut manifest, 32, t10);
+    storage.resize(&mut manifest, 32, t10, FileManifestOrigin::Default);
+    p_assert_matches!(manifest.origin, FileManifestOrigin::Default);
     assert_eq!(
         storage.read(&manifest, 32, 0),
         b"Hello world !\n M\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"

@@ -11,6 +11,7 @@ mod editics;
 mod fd_close;
 mod fd_flush;
 mod fd_read;
+mod fd_resize;
 mod fd_write;
 mod file_operations;
 mod folder_transactions;
