@@ -472,6 +472,10 @@ onUnmounted(async () => {
   // Ensure header is visible when leaving handler
   showHeader();
 
+  if (pathOpener.currentlyOpening.value) {
+    pathOpener.pathOpened();
+  }
+
   // Restore sidebar menu visibility if it was visible when we hide it
   if (sidebarMenuVisibleOnMounted.value) {
     showSidebarMenu(false); // Don't persist - just restore the temporary state

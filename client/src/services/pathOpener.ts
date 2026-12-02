@@ -22,7 +22,7 @@ import { recentDocumentManager } from '@/services/recentDocuments';
 import { FileHandlerMode } from '@/views/files/handler';
 import { DateTime } from 'luxon';
 import { Base64, openSpinnerModal } from 'megashark-lib';
-import { inject, Ref, ref } from 'vue';
+import { inject, onUnmounted, Ref, ref } from 'vue';
 
 const currentlyOpening = ref(false);
 let timeoutId: any = undefined;
@@ -51,6 +51,12 @@ interface PathOpener {
 
 export default function useFileOpener(): PathOpener {
   const informationManager: Ref<InformationManager> = inject(InformationManagerKey)!;
+
+  onUnmounted(() => {
+    if (currentlyOpening.value) {
+      pathOpened();
+    }
+  });
 
   async function _openWithSystem(workspaceHandle: WorkspaceHandle, entry: EntryStat | WorkspaceHistoryEntryStat): Promise<void> {
     if (entry.isFile()) {
