@@ -171,6 +171,47 @@ pub(super) fn merge_local_file_manifest(
         }
     }
 
+    // 4bis) Special case when collaborative Editics is involved.
+    if let FileManifestOrigin::Editics {
+        timestamp: local_origin_timestamp,
+    } = &local.origin
+    {
+        // Local is need sync and from an Editics collaborative document session,
+        // this means we are currently in the middle of a Editics persist document
+        // operation (i.e. export the document from the Editics editor, then
+        // overwrite & outbound sync the corresponding file manifest).
+        if let FileManifestOrigin::Editics {
+            timestamp: remote_origin_timestamp,
+        } = &remote.origin
+        {
+            // Both local and remote are from an Editics collaborative document
+            // session, we can simply keep the latest one since:
+            // - Editics server guarantees that any given document belongs to a single
+            //   session at any point in time, hence concurrency has already been taken
+            //   care of from there.
+            // - The timestamp is monotonic and provided by the Editics server, hence it
+            //   can simply be trusted without worrying about clocks desynchronization.
+            if local_origin_timestamp >= remote_origin_timestamp {
+                let mut new_local = local.to_owned();
+                new_local.base = remote;
+                return MergeLocalFileManifestOutcome::Merged(new_local);
+            } else {
+                return MergeLocalFileManifestOutcome::Merged(LocalFileManifest::from_remote(
+                    remote,
+                ));
+            }
+        } else {
+            // Remote changes are not from an Editics collaborative document session.
+            // We don't want to end up in a conflict here: otherwise all subsequent
+            // Editics persist document operations will also end up in conflict
+            // (creating an ever growing list of conflict files in the process...).
+            // So instead we just consider collaborative Editics always has priority.
+            let mut new_local = local.to_owned();
+            new_local.base = remote;
+            return MergeLocalFileManifestOutcome::Merged(new_local);
+        }
+    }
+
     // 5) Merge data and ensure the sync is still needed
 
     // Destruct local and remote manifests to ensure this code with fail to compile
@@ -560,7 +601,7 @@ fn merge_children(
     children
 }
 
-fn get_conflict_filename(
+pub(super) fn get_conflict_filename(
     filename: &EntryName,
     suffix: &str,
     is_reserved: impl Fn(&EntryName) -> bool,
