@@ -327,6 +327,13 @@ pub enum FileManifestOrigin {
         channel_id: String,
         timestamp: DateTime,
     },
+    /// This file manifest has been saved from an Editics collaborative document
+    /// session, this means a single source of truth has existed and a conflict
+    /// on this file can be resolved by simply keeping the latest one.
+    Editics {
+        /// Monotonic timestamp from the editics server.
+        timestamp: DateTime,
+    },
     /// The file manifest has been created with regular Parsec APIs (default if
     /// the field is not present or has an unknown value).
     #[serde(other)]
@@ -506,7 +513,8 @@ impl From<FileManifest> for FileManifestData {
             blocks: obj.blocks,
             origin: match obj.origin {
                 FileManifestOrigin::Default => Maybe::Absent,
-                origin @ FileManifestOrigin::Cryptpad { .. } => origin.into(),
+                origin @ (FileManifestOrigin::Cryptpad { .. }
+                | FileManifestOrigin::Editics { .. }) => origin.into(),
             },
         }
     }
