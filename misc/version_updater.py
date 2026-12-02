@@ -99,6 +99,10 @@ PARSEC_REPO_SRC_BASE_URL = ReplaceRegex(
     "github.com/Scille/parsec-cloud/tree/v{version}/",
 )
 CARGO_BUSL_LICENSE = ReplaceRegex(r"license.* = .*", 'license = "BUSL-1.1"')
+PYTHON_LINUX_REQUIREMENTS = ReplaceRegex(
+    r"download/v.+/python-linux-requirements.txt",
+    "download/v{version}/python-linux-requirements.txt",
+)
 
 
 @enum.unique
@@ -440,13 +444,10 @@ FILES_WITH_VERSION_INFO: dict[Matcher, dict[Tool, RawRegexes]] = {
         ],
         Tool.Parsec: [
             ReplaceRegex(
-                r"parsec-cloud==.+'",
-                "parsec-cloud=={version}'",
-            ),
-            ReplaceRegex(
                 r"--branch v.+ ",
                 "--branch v{version} ",
             ),
+            PYTHON_LINUX_REQUIREMENTS,
         ],
     },
     Matcher.simple(ROOT_DIR / "docs/hosting/deployment/webapp/index.rst"): {
@@ -469,6 +470,9 @@ FILES_WITH_VERSION_INFO: dict[Matcher, dict[Tool, RawRegexes]] = {
                 hide_patch_version("image: postgres:{version}-alpine"),
             )
         ],
+    },
+    Matcher.simple(ROOT_DIR / "docs/hosting/upgrades/base-steps.rst"): {
+        Tool.Parsec: [PYTHON_LINUX_REQUIREMENTS]
     },
     Matcher.simple(ROOT_DIR / "docs/hosting/custom-branding.rst"): {
         Tool.Parsec: [PARSEC_REPO_SRC_BASE_URL]
