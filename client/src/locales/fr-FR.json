@@ -560,9 +560,7 @@
         },
         "breadcrumbs": {
             "archived": "Archivés",
-            "trashed": "Corbeille",
-            "pathCopySuccess": "Le chemin a été copié dans le presse-papier.",
-            "pathCopyFailure": "Impossible de copier le chemin dans le presse-papier."
+            "trashed": "Corbeille"
         },
         "offline": {
             "title": "Vous êtes hors ligne",

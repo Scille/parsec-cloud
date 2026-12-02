@@ -75,15 +75,13 @@ export interface RouterPathNode {
 </script>
 
 <script setup lang="ts">
-import { copyToClipboard } from '@/common/clipboard';
 import HeaderBreadcrumbPopover from '@/components/header/HeaderBreadcrumbPopover.vue';
 import { WorkspaceName } from '@/parsec';
 import { Query, Routes } from '@/router';
-import { InformationManager, InformationManagerKey } from '@/services/informationManager';
 import { IonBreadcrumb, IonBreadcrumbs, IonIcon, IonText, popoverController } from '@ionic/vue';
 import { checkmark, chevronDown, closeCircle, copy } from 'ionicons/icons';
-import { MsFeedbackButton, Translatable, useWindowSize } from 'megashark-lib';
-import { computed, inject, onMounted, onUnmounted, Ref, ref, useTemplateRef, watch } from 'vue';
+import { Clipboard, MsFeedbackButton, Translatable, useWindowSize } from 'megashark-lib';
+import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 const props = withDefaults(
   defineProps<{
@@ -109,7 +107,6 @@ const props = withDefaults(
 const { windowWidth, isLargeDisplay, isSmallDisplay } = useWindowSize();
 const breadcrumbRef = useTemplateRef<HTMLIonBreadcrumbElement>('breadcrumb');
 const breadcrumbWidthProperty = ref('');
-const informationManager: Ref<InformationManager> = inject(InformationManagerKey)!;
 
 const watchWindowWidthCancel = watch(windowWidth, () => {
   setBreadcrumbWidth();
@@ -153,12 +150,7 @@ async function onCopyPath(): Promise<boolean | undefined> {
     return;
   }
   const path = `${props.workspaceName}:${props.pathNodes[props.pathNodes.length - 1].query?.documentPath}`;
-  return await copyToClipboard(
-    path,
-    informationManager.value,
-    'HeaderPage.breadcrumbs.pathCopySuccess',
-    'HeaderPage.breadcrumbs.pathCopyFailure',
-  );
+  return await Clipboard.writeText(path);
 }
 
 function setBreadcrumbWidth(): void {
