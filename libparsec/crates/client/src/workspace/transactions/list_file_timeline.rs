@@ -268,12 +268,14 @@ pub(crate) async fn list_file_timeline(
         };
 
         timeline.push(match (&link.replacement, previous_entry_last) {
-            (Some(replacement), Some(previous)) => replaced_entry(replacement, first, previous),
-            _ => created_entry(first),
+            (Some(replacement), Some(previous)) => {
+                FileTimelineEntry::replaced(replacement, first, previous)
+            }
+            _ => FileTimelineEntry::created(first),
         });
         let mut previous = first;
         for current in rest {
-            timeline.push(modified_entry(previous, current));
+            timeline.push(FileTimelineEntry::modified(previous, current));
             previous = current;
         }
 
@@ -393,58 +395,56 @@ async fn fetch_file_versions(
     Ok(versions)
 }
 
-/// `new` is the version of the new entry at the time of the replacement, and
-/// `previous` the last version of the replaced entry.
-fn replaced_entry(
-    replacement: &Replacement,
-    new: &FileManifest,
-    previous: &FileManifest,
-) -> FileTimelineEntry {
-    FileTimelineEntry::Replaced {
-        timestamp: replacement.folder.timestamp,
-        author: replacement.folder.author,
-        entry_id: new.id,
-        version: new.version,
-        occurred_at: replacement.folder.updated,
-        size: new.size,
-        previous_entry_id: previous.id,
-        previous_size: previous.size,
+impl FileTimelineEntry {
+    fn created(manifest: &FileManifest) -> Self {
+        Self::Created {
+            timestamp: manifest.timestamp,
+            author: manifest.author,
+            entry_id: manifest.id,
+            version: manifest.version,
+            occurred_at: manifest.created,
+            size: manifest.size,
+        }
     }
-}
 
-fn created_entry(manifest: &FileManifest) -> FileTimelineEntry {
-    FileTimelineEntry::Created {
-        timestamp: manifest.timestamp,
-        author: manifest.author,
-        entry_id: manifest.id,
-        version: manifest.version,
-        occurred_at: manifest.created,
-        size: manifest.size,
+    /// `new` is the version of the new entry at the time of the replacement, and
+    /// `previous` the last version of the replaced entry.
+    fn replaced(replacement: &Replacement, new: &FileManifest, previous: &FileManifest) -> Self {
+        Self::Replaced {
+            timestamp: replacement.folder.timestamp,
+            author: replacement.folder.author,
+            entry_id: new.id,
+            version: new.version,
+            occurred_at: replacement.folder.updated,
+            size: new.size,
+            previous_entry_id: previous.id,
+            previous_size: previous.size,
+        }
     }
-}
 
-fn modified_entry(previous: &FileManifest, current: &FileManifest) -> FileTimelineEntry {
-    // Blocks are compared (and not only the size) to detect modifications that
-    // keep the same size. The size is also compared since blocks full of zeros
-    // are omitted, so extending a file with zeros only changes its size.
-    let content_changed = previous.blocks != current.blocks || previous.size != current.size;
-    let moved = previous.parent != current.parent;
+    fn modified(previous: &FileManifest, current: &FileManifest) -> Self {
+        // Blocks are compared (and not only the size) to detect modifications that
+        // keep the same size. The size is also compared since blocks full of zeros
+        // are omitted, so extending a file with zeros only changes its size.
+        let content_changed = previous.blocks != current.blocks || previous.size != current.size;
+        let moved = previous.parent != current.parent;
 
-    FileTimelineEntry::Modified {
-        timestamp: current.timestamp,
-        author: current.author,
-        entry_id: current.id,
-        version: current.version,
-        occurred_at: current.updated,
-        size: current.size,
-        previous_size: content_changed.then_some(previous.size),
-        // Folder names are resolved afterward, as it requires server requests
-        moved: moved.then_some(FileTimelineMove {
-            previous_parent: previous.parent,
-            previous_parent_name: None,
-            parent: current.parent,
-            parent_name: None,
-        }),
+        Self::Modified {
+            timestamp: current.timestamp,
+            author: current.author,
+            entry_id: current.id,
+            version: current.version,
+            occurred_at: current.updated,
+            size: current.size,
+            previous_size: content_changed.then_some(previous.size),
+            // Folder names are resolved afterward, as it requires server requests
+            moved: moved.then_some(FileTimelineMove {
+                previous_parent: previous.parent,
+                previous_parent_name: None,
+                parent: current.parent,
+                parent_name: None,
+            }),
+        }
     }
 }
 
