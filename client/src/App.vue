@@ -4,10 +4,12 @@
   <ion-app :class="titlebarOsClass">
     <div class="app-titlebar-drag-region" />
     <ion-router-outlet />
+    <festive-overlay />
   </ion-app>
 </template>
 
 <script setup lang="ts">
+import FestiveOverlay from '@/components/core/FestiveOverlay.vue';
 import { isLinux, isMacOS, isWindows } from '@/parsec';
 import { IonApp, IonRouterOutlet } from '@ionic/vue';
 
