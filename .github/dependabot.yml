@@ -295,7 +295,7 @@ updates:
   - package-ecosystem: npm
     directory: /client/electron
     commit-message:
-      prefix: chore(client/electron)
+      prefix: chore(client/desktop)
     pull-request-branch-name:
       separator: "-"
     labels:
