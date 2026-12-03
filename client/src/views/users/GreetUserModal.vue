@@ -463,7 +463,11 @@ async function nextStep(): Promise<void> {
     const result = await greeter.value.createUser({ label: fullName, email: email }, profile.value);
     querying.value = false;
     if (!result.ok) {
-      await showErrorAndRestart('UsersPage.greet.errors.createUserFailed');
+      if (result.error.tag === GreetInProgressErrorTag.ActiveUsersLimitReached) {
+        await showErrorAndRestart({ key: 'UsersPage.greet.errors.orgLimitReached', data: { email: props.invitation.claimerEmail } });
+      } else {
+        await showErrorAndRestart('UsersPage.greet.errors.createUserFailed');
+      }
       return;
     }
   }
