@@ -1,6 +1,16 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
 
-import { answerQuestion, DisplaySize, expect, fillIonInput, initGreetUserModals, mockLibParsec, msTest } from '@tests/e2e/helpers';
+import {
+  answerQuestion,
+  DEFAULT_USER_INFORMATION,
+  DisplaySize,
+  expect,
+  fillIonInput,
+  initGreetUserModals,
+  inviteUsers,
+  mockLibParsec,
+  msTest,
+} from '@tests/e2e/helpers';
 
 msTest('Greet user whole process in small display', async ({ usersPage }) => {
   // Very slow test since it syncs the greet and join
@@ -665,4 +675,58 @@ msTest.skip('Greet user whole process with smartcard auth', async ({ usersPage }
   await expect(certBtn).toHaveText('Update');
 
   await expect(joinData.nextButton).toNotHaveDisabledAttribute();
+});
+
+msTest('Greet user blocked when organization user limit is reached', async ({ usersPage }) => {
+  const email = 'gordon.freeman@blackmesa.nm';
+
+  // Create the invitation
+  await usersPage.locator('#activate-users-ms-action-bar').getByText('Invite a user').click();
+  await expect(usersPage).toBeInvitationPage();
+  await inviteUsers(usersPage, email);
+  await expect(usersPage).toShowToast(`An invitation to join the organization has been sent to ${email}.`, 'Success');
+  await usersPage.locator('.topbar .back-button').click();
+  await expect(usersPage).toBeUserPage();
+
+  // The testbed organization has 3 active users, set the limit to 3
+  await mockLibParsec(usersPage, [
+    {
+      name: 'clientInfo',
+      result: {
+        ok: true,
+        value: {
+          organizationAddr: 'parsec3://addr',
+          organizationId: 'BlackMesa',
+          deviceId: 'deviceId',
+          userId: DEFAULT_USER_INFORMATION.id,
+          deviceLabel: 'Device Label',
+          humanHandle: { email: DEFAULT_USER_INFORMATION.email, label: DEFAULT_USER_INFORMATION.name },
+          currentProfile: 'UserProfileAdmin',
+          serverOrganizationConfig: {
+            userProfileOutsiderAllowed: true,
+            activeUsersLimit: { tag: 'ActiveUsersLimitLimitedTo', x1: 3 },
+            realmMinimumArchivingPeriodBeforeDeletion: 1200,
+          },
+          isServerOnline: true,
+          isOrganizationExpired: false,
+          mustAcceptTos: false,
+        },
+      },
+    },
+  ]);
+
+  // Try to greet the invited user
+  await usersPage.locator('.topbar').locator('#invitations-button').click();
+  const popover = usersPage.locator('.invitations-list-popover');
+  const inv = popover.locator('.invitation-list-item').filter({ hasText: email });
+  await expect(inv).toBeVisible();
+  await inv.locator('.invitation-header__greet-button').click();
+
+  await expect(usersPage).toShowInformationModal(
+    `This organization has reached its limit of active users, so ${email} can't be onboarded. \
+To add them, revoke an existing user or contact your Parsec provider to raise the limit.`,
+    'Error',
+  );
+  // The greet process should not have started
+  await expect(usersPage.locator('.greet-organization-modal')).toBeHidden();
 });

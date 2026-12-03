@@ -31,7 +31,7 @@ import { ClientCancelInvitationErrorTag, UserInvitation, cancelInvitation, listU
 import { Routes, navigateTo } from '@/router';
 import { EventData, EventDistributor, EventDistributorKey, Events } from '@/services/eventDistributor';
 import { Information, InformationLevel, InformationManager, InformationManagerKey, PresentationMode } from '@/services/informationManager';
-import GreetUserModal from '@/views/users/GreetUserModal.vue';
+import { startGreetUser } from '@/views/invitations/utils';
 import { IonButton, IonIcon, modalController, popoverController } from '@ionic/vue';
 import { mailUnread } from 'ionicons/icons';
 import { Answer, MsModalResult, askQuestion, useWindowSize } from 'megashark-lib';
@@ -161,24 +161,7 @@ async function cancelUserInvitation(invitation: UserInvitation): Promise<void> {
 }
 
 async function greetUser(invitation: UserInvitation): Promise<void> {
-  const modal = await modalController.create({
-    component: GreetUserModal,
-    canDismiss: true,
-    backdropDismiss: false,
-    cssClass: 'greet-organization-modal',
-    showBackdrop: true,
-    handle: false,
-    breakpoints: isLargeDisplay.value ? undefined : [1],
-    expandToScroll: false,
-    initialBreakpoint: isLargeDisplay.value ? undefined : 1,
-    componentProps: {
-      invitation: invitation,
-      informationManager: informationManager.value,
-    },
-  });
-  await modal.present();
-  await modal.onWillDismiss();
-  await modal.dismiss();
+  await startGreetUser(invitation, informationManager.value, isLargeDisplay.value);
   await updateInvitations();
 }
 </script>

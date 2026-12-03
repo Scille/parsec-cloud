@@ -1804,6 +1804,7 @@
             "profileDropdownPlaceholder": "Choose a profile",
             "profileDropdownTitle": "Profile",
             "errors": {
+                "orgLimitReached": "This organization has reached its limit of active users, so {email} can't be onboarded. To add them, revoke an existing user or contact your Parsec provider to raise the limit.",
                 "noneCodeSelected": "If you did not see the correct code, this could be a sign of a security issue during the onboarding. Please restart the process.",
                 "invalidCodeSelected": "You did not select the correct code. Please restart the onboarding process.",
                 "unexpected": "An unexpected error occurred (reason: {reason}).",

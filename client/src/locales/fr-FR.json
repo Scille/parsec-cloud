@@ -1804,6 +1804,7 @@
             "profileDropdownPlaceholder": "Choisissez un profil",
             "profileDropdownTitle": "Profil",
             "errors": {
+                "orgLimitReached": "L'organisation a atteint sa limite d'utilisateurs actifs : {email} ne peut pas être ajouté. Pour l'ajouter, révoquez un utilisateur existant ou contactez votre fournisseur Parsec pour augmenter la limite.",
                 "noneCodeSelected": "Si aucun des codes proposés n'était le bon, cela peut indiquer qu'un problème de sécurité est survenu au cours de l'accueil. Veuillez redémarrer le processus.",
                 "invalidCodeSelected": "Vous n'avez pas sélectionné le bon code. Veuillez redémarrer le processus.",
                 "unexpected": "Une erreur imprévue est survenue (raison : {reason}).",

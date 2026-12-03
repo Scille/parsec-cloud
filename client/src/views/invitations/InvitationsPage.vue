@@ -239,6 +239,7 @@ import {
   closeCertificate,
   getAsyncEnrollmentAddr,
   getCurrentAvailableDevice,
+  getOrganizationInfo,
   getServerConfig,
   InvitationEmailSentStatus,
   isSmartcardAvailable,
@@ -263,9 +264,9 @@ import InvitationList from '@/views/invitations/InvitationList.vue';
 import InvitationSwitchModal from '@/views/invitations/InvitationSwitchModal.vue';
 import SelectProfileModal from '@/views/invitations/SelectProfileModal.vue';
 import { InvitationView } from '@/views/invitations/types';
+import { startGreetUser } from '@/views/invitations/utils';
 import AsyncEnrollmentOpenBaoAuthModal from '@/views/users/AsyncEnrollmentOpenBaoAuthModal.vue';
 import AsyncEnrollmentPkiAuthModal from '@/views/users/AsyncEnrollmentPkiAuthModal.vue';
-import GreetUserModal from '@/views/users/GreetUserModal.vue';
 import { IonButton, IonContent, IonIcon, IonPage, IonText, modalController } from '@ionic/vue';
 import { caretDown, copy, link, mail, mailUnread, personAdd } from 'ionicons/icons';
 import {
@@ -522,25 +523,8 @@ async function openInvitationSwitchModal(): Promise<void> {
   }
 }
 
-async function onInvitationGreetClicked(inv: UserInvitation): Promise<void> {
-  const modal = await modalController.create({
-    component: GreetUserModal,
-    canDismiss: true,
-    backdropDismiss: false,
-    cssClass: 'greet-organization-modal',
-    showBackdrop: true,
-    handle: false,
-    breakpoints: isLargeDisplay.value ? undefined : [1],
-    expandToScroll: false,
-    initialBreakpoint: isLargeDisplay.value ? undefined : 1,
-    componentProps: {
-      invitation: inv,
-      informationManager: informationManager.value,
-    },
-  });
-  await modal.present();
-  await modal.onWillDismiss();
-  await modal.dismiss();
+async function onInvitationGreetClicked(invitation: UserInvitation): Promise<void> {
+  await startGreetUser(invitation, informationManager.value, isLargeDisplay.value);
   await refreshInvitationList();
 }
 
@@ -680,6 +664,25 @@ async function onCopyJoinLinkClicked(): Promise<void> {
 async function onAcceptAsyncEnrollmentRequestClicked(request: AsyncEnrollmentUntrusted): Promise<void> {
   let strategy!: AcceptFinalizeAsyncEnrollmentIdentityStrategy;
 
+  const orgInfoResult = await getOrganizationInfo();
+  if (orgInfoResult.ok && orgInfoResult.value.userLimit) {
+    if (orgInfoResult.value.userLimit <= orgInfoResult.value.users.active) {
+      await informationManager.value.present(
+        new Information({
+          message: {
+            key: 'UsersPage.greet.errors.orgLimitReached',
+            data: {
+              email: request.untrustedRequestedHumanHandle.email,
+            },
+          },
+          level: InformationLevel.Error,
+        }),
+        PresentationMode.Modal,
+      );
+      return;
+    }
+  }
+
   if (request.identitySystem.tag === AsyncEnrollmentIdentitySystemTag.PKI && !certificate.value) {
     if (!pkiAvailable.value) {
       window.nativeAPI.log('error', 'PKI not available');
@@ -778,8 +781,17 @@ async function onAcceptAsyncEnrollmentRequestClicked(request: AsyncEnrollmentUnt
         message = 'InvitationsPage.asyncEnrollmentRequest.errors.problemWithRequestCertificate';
         break;
       }
+      case ClientAcceptAsyncEnrollmentErrorTag.ActiveUsersLimitReached:
+        message = {
+          key: 'UsersPage.greet.errors.orgLimitReached',
+          data: {
+            email: request.untrustedRequestedHumanHandle.email,
+          },
+        };
+        break;
       default: {
         message = 'InvitationsPage.asyncEnrollmentRequest.validationModal.acceptedFailed';
+        break;
       }
     }
     informationManager.value.present(

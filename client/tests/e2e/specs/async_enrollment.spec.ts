@@ -295,6 +295,73 @@ for (const identitySystem of ['pki', 'openbao']) {
 
     await page.release();
   });
+
+  msTest(`Accept async enrollment blocked when user limit is reached using ${identitySystem}`, async ({ context }) => {
+    const expectedPersonName = identitySystem === 'pki' ? 'Bob' : 'Gordon Freeman';
+
+    const page = (await context.newPage()) as MsPage;
+    await setupNewPage(page, { mockPki: true });
+
+    await addRequest(page, identitySystem as 'pki' | 'openbao');
+
+    await login(page, 'Alicey McAliceFace', 'alice@example.com');
+
+    await page.locator('.sidebar').locator('#sidebar-invitations').click();
+    await expect(page).toHavePageTitle('Invitations & Join Requests');
+    await page.locator('.toggle-view-container').locator('.pki-button').click();
+
+    const linkRequests = page.locator('.invitations-container').locator('.request-list-item');
+    await expect(linkRequests).toHaveCount(1);
+    await expect(linkRequests.nth(0).locator('.person-name')).toHaveText(expectedPersonName);
+    // SSO emails are random, retrieve it from the list
+    const email = ((await linkRequests.nth(0).locator('.label-email').textContent()) ?? '').trim();
+    expect(email).toMatch(identitySystem === 'pki' ? /^bob@black-mesa\.corp$/ : /^[a-f0-9-]+@example\.invalid$/);
+
+    // The testbed organization has 3 active users, set the limit to 3
+    await mockLibParsec(page, [
+      {
+        name: 'clientInfo',
+        result: {
+          ok: true,
+          value: {
+            organizationAddr: 'parsec3://addr',
+            organizationId: 'BlackMesa',
+            deviceId: 'deviceId',
+            userId: 'userId',
+            deviceLabel: 'Device Label',
+            humanHandle: { email: 'alice@example.com', label: 'Alicey McAliceFace' },
+            currentProfile: 'UserProfileAdmin',
+            serverOrganizationConfig: {
+              userProfileOutsiderAllowed: true,
+              activeUsersLimit: { tag: 'ActiveUsersLimitLimitedTo', x1: 3 },
+              realmMinimumArchivingPeriodBeforeDeletion: 1200,
+            },
+            isServerOnline: true,
+            isOrganizationExpired: false,
+            mustAcceptTos: false,
+          },
+        },
+      },
+    ]);
+
+    const acceptButton = linkRequests.nth(0).locator('.request-actions').locator('ion-button').nth(0);
+    await expect(acceptButton).toHaveText('Accept');
+    await acceptButton.click();
+
+    await expect(page).toShowInformationModal(
+      `This organization has reached its limit of active users, so ${email} can't be onboarded. \
+To add them, revoke an existing user or contact your Parsec provider to raise the limit.`,
+      'Error',
+    );
+    // The accept process should not have started
+    const acceptModal = page.locator(identitySystem === 'pki' ? '.async-enrollment-pki-modal' : '.async-enrollment-openbao-modal');
+    await expect(acceptModal).toBeHidden();
+    await expect(page.locator('.select-profile-modal')).toBeHidden();
+    // The request is still pending
+    await expect(linkRequests).toHaveCount(1);
+
+    await page.release();
+  });
 }
 
 msTest('Cannot accept PKI request', async ({ context }) => {
