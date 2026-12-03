@@ -120,6 +120,8 @@ If you have an already running stack, you need to stop & start the services
    docker compose --file ./parsec-server.docker.yaml stop proxy parsec
    docker compose --file ./parsec-server.docker.yaml up --detach
 
+.. _doc_hosting_deployment_editics_verify:
+
 Verify the deployment
 =====================
 

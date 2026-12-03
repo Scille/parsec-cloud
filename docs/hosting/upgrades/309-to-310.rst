@@ -1,0 +1,79 @@
+.. Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
+
+.. cspell:words minio pkiweb
+
+.. _doc_hosting_upgrades_309_to_310:
+
+===========================
+Upgrading server 3.9 → 3.10
+===========================
+
+Python version
+==============
+
+The server now requires **Python 3.14** (previous versions required Python 3.12).
+
+This only concerns installations made directly on Linux (e.g. with ``pip``): the Docker images are not affected.
+
+Check that your system provides Python 3.14 and update your environment before installing the new server version.
+
+Docker Compose
+==============
+
+The reference Docker Compose stack has been deeply reworked with this release:
+
+- Services have been renamed:
+
+  ================================= =============================
+  v3.9                              v3.10
+  ================================= =============================
+  ``parsec-proxy``                  ``proxy``
+  ``parsec-postgres``               ``postgres``
+  ``parsec-smtp``                   ``smtp``
+  ``parsec-s3``                     ``s3``
+  ``parsec-server``                 ``parsec``
+  ================================= =============================
+
+- The object storage service is no longer MinIO_ but `RustFS`_, and the TLS
+  secrets/certificates layout of the whole stack has changed accordingly
+  (new ``CA``-signed secrets, see :ref:`Server deployment <doc_hosting_deployment>`).
+
+- Database migrations are now applied automatically on stack startup by a
+  dedicated ``pre-parsec`` one-shot service, no need to run ``migrate`` by hand.
+
+If you based your deployment on the reference stack, consider starting back from
+the new :ref:`Server deployment <doc_hosting_deployment>` instructions instead
+of patching your existing files: the service names, env files and secrets have
+all been reorganized.
+
+.. _MinIO: https://min.io/
+.. _RustFS: https://github.com/rustfs/rustfs
+
+Administration API
+==================
+
+An invalid organization ID provided in a URL path now results in a ``422``
+response (instead of ``404``).
+
+This only concerns custom scripts interacting with the administration API.
+
+SCWS configuration
+==================
+
+If you configured SCWS (see :ref:`Idopte PKI web <doc_hosting_deployment_idopte_pkiweb>`),
+the ``PARSEC_SCWS_WEB_APPLICATION_PRIVATE_KEY_CONTENT`` environment variable
+now expects the raw PEM private key, where a base64-encoded key was expected before.
+
+Alternatively, you can keep providing the key in a PEM file with
+``PARSEC_SCWS_WEB_APPLICATION_PRIVATE_KEY_FILE``.
+
+Custom templates
+================
+
+The email and HTML page templates have been reworked (new ``user_label`` block,
+new preheader...).
+
+If you override the default templates with ``--template-dir``, you should
+re-sync your custom templates with the new ones provided by this release.
+
+Otherwise, no other configuration change is required to upgrade to this version.
