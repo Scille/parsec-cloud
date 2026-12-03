@@ -1154,34 +1154,41 @@
         "getInfoFailed": "Failed to retrieve organization information. Please make sure you are online.",
         "users": {
             "revokedUsers": "Revoked | Revoked",
-            "activeUsers": "Active | Active",
+            "activeUsers": "active user | active users",
+            "totalUsers": "{total} in total (including revoked and frozen users)",
             "frozenUsers": "Frozen | Frozen",
             "title": "Users",
-            "seeUsers": "See all users",
-            "invitations": {
-                "emailInvitations": "Email invitations",
-                "linkRequests": "Join Requests"
-            }
+            "allocation": {
+                "title": "Profile allocation",
+                "admins": "Administrator | Administrators",
+                "standards": "Member | Members",
+                "outsiders": "External | Externals"
+            },
+            "otherUsers": "Other users"
         },
         "size": {
             "information": "This storage includes the workspaces of all users as well as the history of file/folder changes.",
             "metadata": "Meta-data",
-            "total": "Global data",
             "title": "Storage",
-            "unavailable": "Unavailable"
+            "unavailable": "Unavailable",
+            "unlimited": "Unlimited",
+            "used": "used",
+            "data": "Data"
         },
         "configuration": {
             "outsidersAllowed": "External profile",
-            "userLimit": "User limit (excluding users with External profile)",
+            "userLimit": "Max users (excluding External profile)",
             "unlimited": "Unlimited",
             "allowed": "Enabled",
             "forbidden": "Disabled",
             "title": "Configuration",
             "workspaceDeletionDelay": "Workspace deletion delay",
-            "serverAddress": "Server address",
-            "serverVersion": "Server version",
+            "server": "Server",
+            "serverVersion": "Version",
+            "serverAddress": "Address",
             "copyPath": "Copied",
-            "copyFailed": "Failed to copy the organization address. Your browser or device does not seem to support copy/paste."
+            "copyFailed": "Failed to copy the organization address. Your browser or device does not seem to support copy/paste.",
+            "serverInformation": "Server information"
         }
     },
     "common": {
