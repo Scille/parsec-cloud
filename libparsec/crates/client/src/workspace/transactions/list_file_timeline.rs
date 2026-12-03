@@ -33,14 +33,15 @@ pub enum FileTimelineEntry {
         author: DeviceID,
         entry_id: VlobID,
         version: VersionInt,
-        /// When the change was made on the author's device.
-        updated: DateTime,
+        /// When the file was created on the author's device (the sync can
+        /// occur much later).
+        occurred_at: DateTime,
         size: SizeInt,
     },
     /// The entry took the place of another entry with the same name (typically
     /// a file imported with the "replace" policy).
     ///
-    /// `timestamp`, `author` and `updated` come from the parent folder manifest
+    /// `timestamp`, `author` and `occurred_at` come from the parent folder manifest
     /// version that did the replacement, `version` and `size` are those of the
     /// new entry at that time.
     Replaced {
@@ -48,7 +49,7 @@ pub enum FileTimelineEntry {
         author: DeviceID,
         entry_id: VlobID,
         version: VersionInt,
-        updated: DateTime,
+        occurred_at: DateTime,
         size: SizeInt,
         previous_entry_id: VlobID,
         previous_size: SizeInt,
@@ -63,7 +64,8 @@ pub enum FileTimelineEntry {
         author: DeviceID,
         entry_id: VlobID,
         version: VersionInt,
-        updated: DateTime,
+        /// When the last change before the sync was made on the author's device.
+        occurred_at: DateTime,
         size: SizeInt,
         /// Set if the content of the file has changed
         previous_size: Option<SizeInt>,
@@ -422,7 +424,7 @@ fn replaced_entry(
         author: replacement.folder.author,
         entry_id: new.id,
         version: new.version,
-        updated: replacement.folder.updated,
+        occurred_at: replacement.folder.updated,
         size: new.size,
         previous_entry_id: previous.id,
         previous_size: previous.size,
@@ -435,7 +437,7 @@ fn created_entry(manifest: &FileManifest) -> FileTimelineEntry {
         author: manifest.author,
         entry_id: manifest.id,
         version: manifest.version,
-        updated: manifest.updated,
+        occurred_at: manifest.created,
         size: manifest.size,
     }
 }
@@ -452,7 +454,7 @@ fn modified_entry(previous: &FileManifest, current: &FileManifest) -> FileTimeli
         author: current.author,
         entry_id: current.id,
         version: current.version,
-        updated: current.updated,
+        occurred_at: current.updated,
         size: current.size,
         previous_size: content_changed.then_some(previous.size),
         // Folder names are resolved afterward, as it requires server requests

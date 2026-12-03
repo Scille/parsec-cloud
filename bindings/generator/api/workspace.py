@@ -391,7 +391,7 @@ class FileTimelineEntry(Variant):
         author: DeviceID
         entry_id: VlobID
         version: VersionInt
-        updated: DateTime
+        occurred_at: DateTime
         size: SizeInt
 
     class Replaced:
@@ -399,7 +399,7 @@ class FileTimelineEntry(Variant):
         author: DeviceID
         entry_id: VlobID
         version: VersionInt
-        updated: DateTime
+        occurred_at: DateTime
         size: SizeInt
         previous_entry_id: VlobID
         previous_size: SizeInt
@@ -409,7 +409,7 @@ class FileTimelineEntry(Variant):
         author: DeviceID
         entry_id: VlobID
         version: VersionInt
-        updated: DateTime
+        occurred_at: DateTime
         size: SizeInt
         previous_size: SizeInt | None
         moved: FileTimelineMove | None

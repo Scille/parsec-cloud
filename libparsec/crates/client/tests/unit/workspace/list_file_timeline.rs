@@ -37,7 +37,7 @@ fn created(manifest: &FileManifest) -> FileTimelineEntry {
         author: manifest.author,
         entry_id: manifest.id,
         version: manifest.version,
-        updated: manifest.updated,
+        occurred_at: manifest.created,
         size: manifest.size,
     }
 }
@@ -52,7 +52,7 @@ fn modified(
         author: manifest.author,
         entry_id: manifest.id,
         version: manifest.version,
-        updated: manifest.updated,
+        occurred_at: manifest.updated,
         size: manifest.size,
         previous_size,
         moved,
@@ -87,7 +87,7 @@ fn replaced(
         author: folder.author,
         entry_id: new.id,
         version: new.version,
-        updated: folder.updated,
+        occurred_at: folder.updated,
         size: new.size,
         previous_entry_id: previous.id,
         previous_size: previous.size,
