@@ -83,6 +83,7 @@ pub use crate::certif::{
     CertifGetCurrentSelfProfileError as ClientGetCurrentSelfProfileError,
     CertifGetUserDeviceError as ClientGetUserDeviceError,
     CertifGetUserInfoError as ClientGetUserInfoError,
+    CertifIsOrganizationSequesteredError as ClientIsOrganizationSequesteredError,
     CertifListUserDevicesError as ClientListUserDevicesError,
     CertifListUsersError as ClientListUsersError,
     CertifListWorkspaceTimelineError as ClientListWorkspaceTimelineError,
@@ -326,6 +327,12 @@ impl Client {
 
     pub fn is_organization_expired(&self) -> bool {
         self.event_bus.is_organization_expired()
+    }
+
+    pub async fn is_organization_sequestered(
+        &self,
+    ) -> Result<bool, ClientIsOrganizationSequesteredError> {
+        self.certificates_ops.is_organization_sequestered().await
     }
 
     pub fn must_accept_tos(&self) -> bool {

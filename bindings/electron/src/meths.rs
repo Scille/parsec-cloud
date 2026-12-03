@@ -1673,6 +1673,10 @@ fn struct_client_info_js_to_rs<'a>(
         let js_val: Handle<JsBoolean> = obj.get(cx, "isOrganizationExpired")?;
         js_val.value(cx)
     };
+    let is_organization_sequestered = {
+        let js_val: Handle<JsBoolean> = obj.get(cx, "isOrganizationSequestered")?;
+        js_val.value(cx)
+    };
     let must_accept_tos = {
         let js_val: Handle<JsBoolean> = obj.get(cx, "mustAcceptTos")?;
         js_val.value(cx)
@@ -1688,6 +1692,7 @@ fn struct_client_info_js_to_rs<'a>(
         server_organization_config,
         is_server_online,
         is_organization_expired,
+        is_organization_sequestered,
         must_accept_tos,
     })
 }
@@ -1750,6 +1755,12 @@ fn struct_client_info_rs_to_js<'a>(
     js_obj.set(cx, "isServerOnline", js_is_server_online)?;
     let js_is_organization_expired = JsBoolean::new(cx, rs_obj.is_organization_expired);
     js_obj.set(cx, "isOrganizationExpired", js_is_organization_expired)?;
+    let js_is_organization_sequestered = JsBoolean::new(cx, rs_obj.is_organization_sequestered);
+    js_obj.set(
+        cx,
+        "isOrganizationSequestered",
+        js_is_organization_sequestered,
+    )?;
     let js_must_accept_tos = JsBoolean::new(cx, rs_obj.must_accept_tos);
     js_obj.set(cx, "mustAcceptTos", js_must_accept_tos)?;
     Ok(js_obj)
