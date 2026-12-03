@@ -186,8 +186,8 @@ onUnmounted(() => {
 
     &::part(scroll) {
       display: flex;
-      gap: ms.spacing('gap-5xl');
-      padding: ms.spacing('padding-5xl');
+      gap: ms.spacing('gap-4xl');
+      padding: ms.spacing('padding-4xl');
 
       @include ms.responsive-breakpoint('xl') {
         flex-wrap: wrap;
@@ -203,18 +203,16 @@ onUnmounted(() => {
   }
 
   .organization-sections {
-    display: flex;
-    gap: ms.spacing('gap-5xl');
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: ms.spacing('gap-4xl');
+    width: 100%;
+    max-width: 70rem;
     height: fit-content;
 
-    @include ms.responsive-breakpoint('xl') {
-      flex-wrap: wrap;
-    }
-
-    @include ms.responsive-breakpoint('sm') {
-      width: 100%;
-      gap: ms.spacing('gap-4xl');
-      justify-content: center;
+    @include ms.responsive-breakpoint('lg') {
+      grid-template-columns: minmax(0, 1fr);
+      max-width: 36rem;
     }
   }
 }

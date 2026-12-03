@@ -18,50 +18,44 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
     const configContainer = container.locator('.organization-info');
     const usersContainer = container.locator('.organization-users');
     const storageContainer = container.locator('.organization-storage');
-    const emailInvitationCard = usersContainer.locator('.invitation-card-list-item').nth(0);
-    const linkRequestCard = usersContainer.locator('.invitation-card-list-item').nth(1);
-    await usersContainer.locator('#invitations-button').isVisible();
 
     if (displaySize === DisplaySize.Small) {
       await organizationPage.setDisplaySize(DisplaySize.Small);
-    }
-
-    await expect(emailInvitationCard).toBeVisible();
-    await expect(emailInvitationCard.locator('.invitation-card-list-item__title')).toContainText('Email invitations');
-    await expect(emailInvitationCard.locator('.invitation-card-list-item__number')).toHaveText('1');
-    await expect(linkRequestCard).toBeVisible();
-    await expect(linkRequestCard.locator('.invitation-card-list-item__title')).toContainText('Join Requests');
-    await expect(linkRequestCard.locator('.invitation-card-list-item__number')).toHaveText('0');
-
-    if (displaySize === DisplaySize.Small) {
       await organizationPage.locator('.tab-bar-menu').locator('.tab-bar-menu-button').nth(2).click();
     }
+
+    await expect(usersContainer.locator('.user-download-button')).toBeVisible();
 
     await expect(configContainer.locator('.info-list-item').locator('.info-list-item__title')).toHaveText([
       'Workspace deletion delay',
       'External profile',
-      'User limit (excluding users with External profile)',
-      'Server address',
-      'Server version',
+      'Max users (excluding External profile)',
+      'Server',
+      'Version',
+      'Address',
     ]);
     await expect(configContainer.locator('.info-list-item').nth(0).locator('.info-list-item__value')).toHaveText(['30 days']);
     await expect(configContainer.locator('.info-list-item').nth(1).locator('.info-list-item__value')).toHaveText(['Enabled']);
     await expect(configContainer.locator('.info-list-item').nth(2).locator('.info-list-item__value')).toHaveText(['Unlimited']);
-    await expect(configContainer.locator('.info-list-item').nth(3).locator('.server-address-value__text')).toHaveText(/^parsec3:\/\/.+$/);
+    await expect(configContainer.locator('.info-list-item').nth(3).locator('.info-list-item__value')).toHaveText(/^[^/:]+$/);
     await expect(configContainer.locator('.info-list-item').nth(4).locator('.info-list-item__value')).toHaveText(/^parsec\/[a-z0-9-.+]+$/);
+    await expect(configContainer.locator('.info-list-item').nth(5).locator('.organization-address-value__text')).toHaveText(
+      /^parsec3:\/\/.+$/,
+    );
 
-    const userCategories = usersContainer.locator('.users-list-item');
-    await expect(userCategories.nth(0).locator('.users-list-item__title')).toHaveText('3');
-    await expect(userCategories.nth(0).locator('.users-list-item__description')).toHaveText('Active');
-    await expect(userCategories.nth(1).locator('.users-list-item__title')).toHaveText('0');
-    await expect(userCategories.nth(1).locator('.users-list-item__description')).toHaveText('Revoked');
-    await expect(userCategories.nth(2).locator('.users-list-item__title')).toHaveText('0');
-    await expect(userCategories.nth(2).locator('.users-list-item__description')).toHaveText('Frozen');
-    await expect(usersContainer.locator('.user-active-list').locator('.label-profile')).toHaveText(['Administrator', 'Member', 'External']);
-    await expect(usersContainer.locator('.user-active-list').locator('.user-active-list-item__value')).toHaveText(['1', '1', '1']);
+    await expect(usersContainer.locator('.users-active__number')).toHaveText('3');
+    await expect(usersContainer.locator('.users-active__label')).toHaveText('active users');
+    await expect(usersContainer.locator('.users-active__total')).toHaveText('3 in total (including revoked and frozen users)');
+    await expect(usersContainer.locator('.users-legend__label')).toHaveText(['Administrator', 'Member', 'External']);
+    await expect(usersContainer.locator('.users-legend__value')).toHaveText(['1', '1', '1']);
+    await expect(usersContainer.locator('.other-profiles__label')).toHaveText(['Revoked', 'Frozen']);
+    await expect(usersContainer.locator('.other-profiles__value')).toHaveText(['0', '0']);
 
-    await expect(storageContainer.locator('.storage-list-item__value').nth(0)).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
-    await expect(storageContainer.locator('.storage-list-item__value').nth(1)).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
+    await expect(storageContainer.locator('.storage-total__tag')).toHaveText('Unlimited');
+    await expect(storageContainer.locator('.storage-total__value')).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
+    await expect(storageContainer.locator('.storage-legend__label')).toHaveText(['Data', 'Meta-data']);
+    await expect(storageContainer.locator('.storage-legend__value').nth(0)).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
+    await expect(storageContainer.locator('.storage-legend__value').nth(1)).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
   });
 
   msTest(`Org info default state on ${displaySize} display on standard user`, async ({ organizationPageStandard }) => {
@@ -69,46 +63,45 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
     const configContainer = container.locator('.organization-info');
     const usersContainer = container.locator('.organization-users');
     const storageContainer = container.locator('.organization-storage');
-    const emailInvitationCard = usersContainer.locator('.invitation-card-list-item').nth(0);
-    const PkiRequestCard = usersContainer.locator('.invitation-card-list-item').nth(1);
-    await usersContainer.locator('#invitations-button').isVisible();
 
     if (displaySize === DisplaySize.Small) {
       await organizationPageStandard.setDisplaySize(DisplaySize.Small);
     }
 
-    await expect(emailInvitationCard).toBeHidden();
-    await expect(PkiRequestCard).toBeHidden();
-
     if (displaySize === DisplaySize.Small) {
       await organizationPageStandard.locator('.tab-bar-menu').locator('.tab-bar-menu-button').nth(2).click();
     }
 
+    await expect(usersContainer.locator('.user-download-button')).toBeHidden();
+
     await expect(configContainer.locator('.info-list-item').locator('.info-list-item__title')).toHaveText([
       'Workspace deletion delay',
       'External profile',
-      'User limit (excluding users with External profile)',
-      'Server address',
-      'Server version',
+      'Max users (excluding External profile)',
+      'Server',
+      'Version',
+      'Address',
     ]);
     await expect(configContainer.locator('.info-list-item').nth(0).locator('.info-list-item__value')).toHaveText(['30 days']);
     await expect(configContainer.locator('.info-list-item').nth(1).locator('.info-list-item__value')).toHaveText(['Enabled']);
     await expect(configContainer.locator('.info-list-item').nth(2).locator('.info-list-item__value')).toHaveText(['Unlimited']);
-    await expect(configContainer.locator('.info-list-item').nth(3).locator('.server-address-value__text')).toHaveText(/^parsec3:\/\/.+$/);
+    await expect(configContainer.locator('.info-list-item').nth(3).locator('.info-list-item__value')).toHaveText(/^[^/:]+$/);
     await expect(configContainer.locator('.info-list-item').nth(4).locator('.info-list-item__value')).toHaveText(/^parsec\/[a-z0-9-.+]+$/);
+    await expect(configContainer.locator('.info-list-item').nth(5).locator('.organization-address-value__text')).toHaveText(
+      /^parsec3:\/\/.+$/,
+    );
 
-    const userCategories = usersContainer.locator('.users-list-item');
-    await expect(userCategories.nth(0).locator('.users-list-item__title')).toHaveText('3');
-    await expect(userCategories.nth(0).locator('.users-list-item__description')).toHaveText('Active');
-    await expect(userCategories.nth(1).locator('.users-list-item__title')).toHaveText('0');
-    await expect(userCategories.nth(1).locator('.users-list-item__description')).toHaveText('Revoked');
-    await expect(userCategories.nth(2).locator('.users-list-item__title')).toHaveText('0');
-    await expect(userCategories.nth(2).locator('.users-list-item__description')).toHaveText('Frozen');
-    await expect(usersContainer.locator('.user-active-list').locator('.label-profile')).toHaveText(['Administrator', 'Member', 'External']);
-    await expect(usersContainer.locator('.user-active-list').locator('.user-active-list-item__value')).toHaveText(['1', '1', '1']);
+    await expect(usersContainer.locator('.users-active__number')).toHaveText('3');
+    await expect(usersContainer.locator('.users-active__label')).toHaveText('active users');
+    await expect(usersContainer.locator('.users-active__total')).toHaveText('3 in total (including revoked and frozen users)');
+    await expect(usersContainer.locator('.users-legend__label')).toHaveText(['Administrator', 'Member', 'External']);
+    await expect(usersContainer.locator('.users-legend__value')).toHaveText(['1', '1', '1']);
+    await expect(usersContainer.locator('.other-profiles__label')).toHaveText(['Revoked', 'Frozen']);
+    await expect(usersContainer.locator('.other-profiles__value')).toHaveText(['0', '0']);
 
-    await expect(storageContainer.locator('.storage-list-item__value').nth(0)).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
-    await expect(storageContainer.locator('.storage-list-item__value').nth(1)).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
+    await expect(storageContainer.locator('.storage-total__value')).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
+    await expect(storageContainer.locator('.storage-legend__value').nth(0)).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
+    await expect(storageContainer.locator('.storage-legend__value').nth(1)).toHaveText(/^\d+(\.\d{2})? (B|KB|MB)$/);
   });
 
   msTest(`Org info after one revocation ${displaySize} display`, async ({ usersPage }) => {
@@ -136,46 +129,12 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
     if (displaySize === DisplaySize.Small) {
       await usersPage.locator('.tab-bar-menu').locator('.tab-bar-menu-button').nth(2).click();
     }
-    await expect(usersContainer.locator('.users-list-item').nth(0).locator('.users-list-item__description')).toHaveText('Active');
-    await expect(usersContainer.locator('.users-list-item').nth(0).locator('.users-list-item__title')).toHaveText('2');
-    await expect(usersContainer.locator('.users-list-item').nth(1).locator('.users-list-item__description')).toHaveText('Revoked');
-    await expect(usersContainer.locator('.users-list-item').nth(1).locator('.users-list-item__title')).toHaveText('1');
-    await expect(usersContainer.locator('.user-active-list').locator('.label-profile')).toHaveText(['Administrator', 'Member', 'External']);
-    await expect(usersContainer.locator('.user-active-list').locator('.user-active-list-item__value')).toHaveText(['1', '0', '1']);
-  });
-
-  msTest(`Go to invitation page ${displaySize} display`, async ({ connected }) => {
-    const container = connected.locator('.organization-page-content');
-    const usersContainer = container.locator('.organization-users');
-    const sidebar = connected.locator('.sidebar');
-
-    if (displaySize === DisplaySize.Small) {
-      await connected.setDisplaySize(DisplaySize.Small);
-      await connected.locator('.tab-bar-menu').locator('.tab-bar-menu-button').nth(2).click();
-    } else {
-      await sidebar.locator('.sidebar-content-organization-button').nth(2).click();
-    }
-    await expect(usersContainer.locator('.invitation-card-list')).toBeVisible();
-    await expect(usersContainer.locator('.invitation-card-list-item__title').nth(0)).toHaveText('Email invitations');
-    await expect(usersContainer.locator('.invitation-card-list-item__title').nth(1)).toHaveText('Join Requests');
-    await usersContainer.locator('.invitation-card-list-item').nth(0).click();
-    await expect(connected).toBeInvitationPage();
-
-    if (displaySize === DisplaySize.Small) {
-      await expect(connected.locator('.switch-view-button')).toContainText('Email invitation');
-      await connected.locator('#tab-bar').locator('.tab-bar-menu-button').nth(2).click();
-      await expect(usersContainer.locator('.invitation-card-list')).toBeVisible();
-      await usersContainer.locator('.invitation-card-list-item').nth(1).click();
-      await expect(connected).toBeInvitationPage();
-      await expect(connected.locator('.switch-view-button')).toContainText('Join requests');
-    } else {
-      await expect(connected.locator('.toggle-view').locator('.email-button')).toHaveTheClass('active');
-      await sidebar.locator('.sidebar-content-organization-button').nth(2).click();
-      await expect(usersContainer.locator('.invitation-card-list')).toBeVisible();
-      await usersContainer.locator('.invitation-card-list-item').nth(1).click();
-      await expect(connected).toBeInvitationPage();
-      await expect(connected.locator('.toggle-view').locator('.pki-button')).toHaveTheClass('active');
-    }
+    await expect(usersContainer.locator('.users-active__number')).toHaveText('2');
+    await expect(usersContainer.locator('.users-active__label')).toHaveText('active users');
+    await expect(usersContainer.locator('.users-legend__label')).toHaveText(['Administrator', 'Members', 'External']);
+    await expect(usersContainer.locator('.users-legend__value')).toHaveText(['1', '0', '1']);
+    await expect(usersContainer.locator('.other-profiles__label')).toHaveText(['Revoked', 'Frozen']);
+    await expect(usersContainer.locator('.other-profiles__value')).toHaveText(['1', '0']);
   });
 
   msTest(`Org info default state on ${displaySize} display with different configuration`, async ({ connected }) => {
@@ -218,50 +177,38 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
     const configContainer = container.locator('.organization-info');
     const usersContainer = container.locator('.organization-users');
     const storageContainer = container.locator('.organization-storage');
-    const emailInvitationCard = usersContainer.locator('.invitation-card-list-item').nth(0);
-    const linkRequestCard = usersContainer.locator('.invitation-card-list-item').nth(1);
-    await usersContainer.locator('#invitations-button').isVisible();
 
     if (displaySize === DisplaySize.Small) {
       await organizationPage.setDisplaySize(DisplaySize.Small);
-    }
-
-    await expect(emailInvitationCard).toBeVisible();
-    await expect(emailInvitationCard.locator('.invitation-card-list-item__title')).toContainText('Email invitations');
-    await expect(emailInvitationCard.locator('.invitation-card-list-item__number')).toHaveText('1');
-    await expect(linkRequestCard).toBeVisible();
-    await expect(linkRequestCard.locator('.invitation-card-list-item__title')).toContainText('Join Requests');
-    await expect(linkRequestCard.locator('.invitation-card-list-item__number')).toHaveText('0');
-
-    if (displaySize === DisplaySize.Small) {
       await organizationPage.locator('.tab-bar-menu').locator('.tab-bar-menu-button').nth(2).click();
     }
 
     await expect(configContainer.locator('.info-list-item').locator('.info-list-item__title')).toHaveText([
       'Workspace deletion delay',
       'External profile',
-      'User limit (excluding users with External profile)',
-      'Server address',
-      'Server version',
+      'Max users (excluding External profile)',
+      'Server',
+      'Version',
+      'Address',
     ]);
     await expect(configContainer.locator('.info-list-item').nth(0).locator('.info-list-item__value')).toHaveText(['20 minutes']);
     await expect(configContainer.locator('.info-list-item').nth(1).locator('.info-list-item__value')).toHaveText(['Disabled']);
     await expect(configContainer.locator('.info-list-item').nth(2).locator('.info-list-item__value')).toHaveText(['5']);
-    await expect(configContainer.locator('.info-list-item').nth(3).locator('.server-address-value__text')).toHaveText(/^parsec3:\/\/.+$/);
     await expect(configContainer.locator('.info-list-item').nth(4).locator('#unavailable-server-version')).toBeVisible();
+    await expect(configContainer.locator('.info-list-item').nth(5).locator('.organization-address-value__text')).toHaveText(
+      /^parsec3:\/\/.+$/,
+    );
 
-    const userCategories = usersContainer.locator('.users-list-item');
-    await expect(userCategories.nth(0).locator('.users-list-item__title')).toHaveText('3');
-    await expect(userCategories.nth(0).locator('.users-list-item__description')).toHaveText('Active');
-    await expect(userCategories.nth(1).locator('.users-list-item__title')).toHaveText('0');
-    await expect(userCategories.nth(1).locator('.users-list-item__description')).toHaveText('Revoked');
-    await expect(userCategories.nth(2).locator('.users-list-item__title')).toHaveText('0');
-    await expect(userCategories.nth(2).locator('.users-list-item__description')).toHaveText('Frozen');
-    await expect(usersContainer.locator('.user-active-list').locator('.label-profile')).toHaveText(['Administrator', 'Member']);
-    await expect(usersContainer.locator('.user-active-list').locator('.user-active-list-item__value')).toHaveText(['1', '1']);
+    await expect(usersContainer.locator('.users-active__number')).toHaveText('3');
+    await expect(usersContainer.locator('.users-active__label')).toHaveText('active users');
+    await expect(usersContainer.locator('.users-legend__label')).toHaveText(['Administrator', 'Member']);
+    await expect(usersContainer.locator('.users-legend__value')).toHaveText(['1', '1']);
+    await expect(usersContainer.locator('.other-profiles__label')).toHaveText(['Revoked', 'Frozen']);
+    await expect(usersContainer.locator('.other-profiles__value')).toHaveText(['0', '0']);
 
-    await expect(storageContainer.locator('.storage-list-item__value').nth(0)).toHaveText(/^\d+(\.\d{1,2})? (B|KB|MB|GB|TB)$/);
-    await expect(storageContainer.locator('.storage-list-item__value').nth(1)).toHaveText(/^\d+(\.\d{1,2})? (B|KB|MB|GB|TB)$/);
+    await expect(storageContainer.locator('.storage-total__value')).toHaveText(/^\d+(\.\d{1,2})? (B|KB|MB|GB|TB)$/);
+    await expect(storageContainer.locator('.storage-legend__value').nth(0)).toHaveText(/^\d+(\.\d{1,2})? (B|KB|MB|GB|TB)$/);
+    await expect(storageContainer.locator('.storage-legend__value').nth(1)).toHaveText(/^\d+(\.\d{1,2})? (B|KB|MB|GB|TB)$/);
   });
 
   msTest(`Org info error state on ${displaySize} display`, async ({ connected }) => {
@@ -310,8 +257,8 @@ msTest('Copy server address', async ({ organizationPage }) => {
   await organizationPage.context().grantPermissions(['clipboard-write']);
   await btn.click();
   await expect(btn).toBeHidden();
-  await expect(organizationPage.locator('.organization-info').locator('.server-address-value__copied')).toBeVisible();
-  await expect(organizationPage.locator('.organization-info').locator('.server-address-value__copied')).toHaveText('Copied');
+  await expect(organizationPage.locator('.organization-info').locator('.organization-address-value__copied')).toBeVisible();
+  await expect(organizationPage.locator('.organization-info').locator('.organization-address-value__copied')).toHaveText('Copied');
 
   expect(await getClipboardText(organizationPage)).toMatch(/^parsec3:\/\/.+$/);
 });

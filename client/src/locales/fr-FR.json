@@ -1154,34 +1154,41 @@
         "getInfoFailed": "Impossible de récupérer les informations sur l'organisation. Veuillez vérifier votre connexion internet.",
         "users": {
             "revokedUsers": "Révoqué | Révoqués",
-            "activeUsers": "Actif | Actifs",
+            "activeUsers": "utilisateur actif | utilisateurs actifs",
+            "totalUsers": "{total} au total (utilisateurs révoqués et suspendus inclus)",
             "frozenUsers": "Suspendu | Suspendus",
             "title": "Utilisateurs",
-            "seeUsers": "Voir tous les utilisateurs",
-            "invitations": {
-                "emailInvitations": "Invitations par e-mail",
-                "linkRequests": "Demandes par lien"
-            }
+            "allocation": {
+                "title": "Répartition par profil",
+                "admins": "Administrateur | Administrateurs",
+                "standards": "Membre | Membres",
+                "outsiders": "Externe | Externes"
+            },
+            "otherUsers": "Autres utilisateurs"
         },
         "size": {
             "information": "Ce stockage comprend les espaces de travail de tous les utilisateurs ainsi que l'historique des changements de fichiers/dossiers.",
             "metadata": "Métadonnées",
-            "total": "Données totales",
             "title": "Stockage",
-            "unavailable": "Non disponible"
+            "unavailable": "Non disponible",
+            "unlimited": "Illimité",
+            "used": "utilisés",
+            "data": "Données"
         },
         "configuration": {
             "outsidersAllowed": "Profil externe",
-            "userLimit": "Limite du nombre d'utilisateurs (hors utilisateurs avec un profil Externe)",
-            "unlimited": "Illimitée",
+            "userLimit": "Nombre maximum d'utilisateurs (hors profil Externe)",
+            "unlimited": "Illimité",
             "allowed": "Activé",
             "forbidden": "Désactivé",
             "title": "Configuration",
             "workspaceDeletionDelay": "Délai de suppression d'espace de travail",
-            "serverAddress": "Adresse du serveur",
-            "serverVersion": "Version du serveur",
+            "server": "Serveur",
+            "serverVersion": "Version",
+            "serverAddress": "Adresse",
             "copyPath": "Copié",
-            "copyFailed": "Impossible de copier l'adresse de l'organisation. Il est possible que votre navigateur ou votre appareil n'autorise pas le copier/coller."
+            "copyFailed": "Impossible de copier l'adresse de l'organisation. Il est possible que votre navigateur ou votre appareil n'autorise pas le copier/coller.",
+            "serverInformation": "Informations serveur"
         }
     },
     "common": {
