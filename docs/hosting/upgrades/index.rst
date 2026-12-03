@@ -12,4 +12,5 @@ This section covers how to upgrade Parsec Server from one version to the next.
     :maxdepth: 1
     :name: section-hosting-upgrade-guide
 
+    310-to-311
     309-to-310

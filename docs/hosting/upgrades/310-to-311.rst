@@ -1,0 +1,67 @@
+.. Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
+
+.. cspell:words pg_isready
+
+.. only:: fr
+
+   |english-only|
+
+.. _doc_hosting_upgrades_310_to_311:
+
+============================
+Upgrading server 3.10 → 3.11
+============================
+
+Cryptpad / File edition
+=======================
+
+If you deployed a Cryptpad server, Parsec is internalizing the file edition capabilities, this is the first release in that direction:
+
+- The Cryptpad configuration could be removed:
+
+  .. important::
+
+     Clients in older versions (e.g. v3.10) will no longer be able to edit documents directly in the application.
+
+     If you still plan to support those clients, skip this step.
+
+
+  To remove the configuration, you have to remove the environment variable ``PARSEC_CRYPTPAD_SERVER_URL`` or ``--cryptpad-server-url`` option.
+
+  If you have deployed a Cryptpad server, you can decommission it after.
+
+- For web application:
+
+  Web clients to edit documents need to have access to the `editics` service (Desktop clients directly embed that service to be able to work offline).
+
+  That service can only be provided on the subdomain ``editics.`` of the current server domain.
+
+  .. hint::
+
+    If Parsec is served from ``example.com``, the `editics` service MUST be served from ``editics.example.com``
+
+  - Configure the `editics` service address:
+
+    Set ``PARSEC_EDITICS_SERVER_ADDR`` environment variable (or the option ``--editics-server-addr``) to ``parsec3://editics.${current_domain}``.
+
+  - If you use a reverse proxy, you need to update its configuration to proxy ``editics.${current_domain}`` to the Parsec server
+    (in particular the ``Host`` header must be preserved, see :ref:`Editics Deployment <doc_hosting_deployment_editics>`).
+  - If you configured TLS, you should add the name ``editics.${current_domain}`` to the `SAN entry`_.
+
+.. _SAN entry: https://en.wikipedia.org/wiki/Public_key_certificate#Subject_Alternative_Name_certificate
+
+For more details: :ref:`Editics Deployment <doc_hosting_deployment_editics>`.
+
+Once the editics service is configured, don't forget to check it: :ref:`Editics Deployment verification <doc_hosting_deployment_editics_verify>`.
+
+Docker Compose
+==============
+
+The reference Docker Compose file has been updated with this release:
+
+- The ``parsec`` service now provides a healthcheck (the server image now ships ``curl`` for this purpose).
+- The ``postgres`` service healthcheck now uses ``pg_isready`` with the ``-U`` option.
+
+If you based your deployment on it, consider updating those changes.
+
+Otherwise, no other configuration change is required to upgrade to this version.
