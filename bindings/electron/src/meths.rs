@@ -12428,8 +12428,8 @@ fn variant_file_timeline_entry_js_to_rs<'a>(
                     v
                 }
             };
-            let updated = {
-                let js_val: Handle<JsNumber> = obj.get(cx, "updated")?;
+            let occurred_at = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "occurredAt")?;
                 {
                     let v = js_val.value(cx);
                     let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
@@ -12456,7 +12456,7 @@ fn variant_file_timeline_entry_js_to_rs<'a>(
                 author,
                 entry_id,
                 version,
-                updated,
+                occurred_at,
                 size,
             })
         }
@@ -12510,8 +12510,8 @@ fn variant_file_timeline_entry_js_to_rs<'a>(
                     v
                 }
             };
-            let updated = {
-                let js_val: Handle<JsNumber> = obj.get(cx, "updated")?;
+            let occurred_at = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "occurredAt")?;
                 {
                     let v = js_val.value(cx);
                     let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
@@ -12565,7 +12565,7 @@ fn variant_file_timeline_entry_js_to_rs<'a>(
                 author,
                 entry_id,
                 version,
-                updated,
+                occurred_at,
                 size,
                 previous_size,
                 moved,
@@ -12621,8 +12621,8 @@ fn variant_file_timeline_entry_js_to_rs<'a>(
                     v
                 }
             };
-            let updated = {
-                let js_val: Handle<JsNumber> = obj.get(cx, "updated")?;
+            let occurred_at = {
+                let js_val: Handle<JsNumber> = obj.get(cx, "occurredAt")?;
                 {
                     let v = js_val.value(cx);
                     let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
@@ -12670,7 +12670,7 @@ fn variant_file_timeline_entry_js_to_rs<'a>(
                 author,
                 entry_id,
                 version,
-                updated,
+                occurred_at,
                 size,
                 previous_entry_id,
                 previous_size,
@@ -12692,7 +12692,7 @@ fn variant_file_timeline_entry_rs_to_js<'a>(
             author,
             entry_id,
             version,
-            updated,
+            occurred_at,
             size,
             ..
         } => {
@@ -12730,16 +12730,16 @@ fn variant_file_timeline_entry_rs_to_js<'a>(
             js_obj.set(cx, "entryId", js_entry_id)?;
             let js_version = JsNumber::new(cx, version as f64);
             js_obj.set(cx, "version", js_version)?;
-            let js_updated = JsNumber::new(cx, {
+            let js_occurred_at = JsNumber::new(cx, {
                 let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
                     Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
                 };
-                match custom_to_rs_f64(updated) {
+                match custom_to_rs_f64(occurred_at) {
                     Ok(ok) => ok,
                     Err(err) => return cx.throw_type_error(err),
                 }
             });
-            js_obj.set(cx, "updated", js_updated)?;
+            js_obj.set(cx, "occurredAt", js_occurred_at)?;
             let js_size = JsBigInt::from_u64(cx, size);
             js_obj.set(cx, "size", js_size)?;
         }
@@ -12748,7 +12748,7 @@ fn variant_file_timeline_entry_rs_to_js<'a>(
             author,
             entry_id,
             version,
-            updated,
+            occurred_at,
             size,
             previous_size,
             moved,
@@ -12788,16 +12788,16 @@ fn variant_file_timeline_entry_rs_to_js<'a>(
             js_obj.set(cx, "entryId", js_entry_id)?;
             let js_version = JsNumber::new(cx, version as f64);
             js_obj.set(cx, "version", js_version)?;
-            let js_updated = JsNumber::new(cx, {
+            let js_occurred_at = JsNumber::new(cx, {
                 let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
                     Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
                 };
-                match custom_to_rs_f64(updated) {
+                match custom_to_rs_f64(occurred_at) {
                     Ok(ok) => ok,
                     Err(err) => return cx.throw_type_error(err),
                 }
             });
-            js_obj.set(cx, "updated", js_updated)?;
+            js_obj.set(cx, "occurredAt", js_occurred_at)?;
             let js_size = JsBigInt::from_u64(cx, size);
             js_obj.set(cx, "size", js_size)?;
             let js_previous_size = match previous_size {
@@ -12816,7 +12816,7 @@ fn variant_file_timeline_entry_rs_to_js<'a>(
             author,
             entry_id,
             version,
-            updated,
+            occurred_at,
             size,
             previous_entry_id,
             previous_size,
@@ -12856,16 +12856,16 @@ fn variant_file_timeline_entry_rs_to_js<'a>(
             js_obj.set(cx, "entryId", js_entry_id)?;
             let js_version = JsNumber::new(cx, version as f64);
             js_obj.set(cx, "version", js_version)?;
-            let js_updated = JsNumber::new(cx, {
+            let js_occurred_at = JsNumber::new(cx, {
                 let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
                     Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
                 };
-                match custom_to_rs_f64(updated) {
+                match custom_to_rs_f64(occurred_at) {
                     Ok(ok) => ok,
                     Err(err) => return cx.throw_type_error(err),
                 }
             });
-            js_obj.set(cx, "updated", js_updated)?;
+            js_obj.set(cx, "occurredAt", js_occurred_at)?;
             let js_size = JsBigInt::from_u64(cx, size);
             js_obj.set(cx, "size", js_size)?;
             let js_previous_entry_id = JsString::try_new(cx, {

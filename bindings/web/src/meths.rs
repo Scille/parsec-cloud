@@ -14732,8 +14732,8 @@ fn variant_file_timeline_entry_js_to_rs(
                     v as u32
                 }
             };
-            let updated = {
-                let js_val = Reflect::get(&obj, &"updated".into())?;
+            let occurred_at = {
+                let js_val = Reflect::get(&obj, &"occurredAt".into())?;
                 {
                     let v = js_val.dyn_into::<Number>()?.value_of();
                     let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
@@ -14759,7 +14759,7 @@ fn variant_file_timeline_entry_js_to_rs(
                 author,
                 entry_id,
                 version,
-                updated,
+                occurred_at,
                 size,
             })
         }
@@ -14824,8 +14824,8 @@ fn variant_file_timeline_entry_js_to_rs(
                     v as u32
                 }
             };
-            let updated = {
-                let js_val = Reflect::get(&obj, &"updated".into())?;
+            let occurred_at = {
+                let js_val = Reflect::get(&obj, &"occurredAt".into())?;
                 {
                     let v = js_val.dyn_into::<Number>()?.value_of();
                     let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
@@ -14873,7 +14873,7 @@ fn variant_file_timeline_entry_js_to_rs(
                 author,
                 entry_id,
                 version,
-                updated,
+                occurred_at,
                 size,
                 previous_size,
                 moved,
@@ -14940,8 +14940,8 @@ fn variant_file_timeline_entry_js_to_rs(
                     v as u32
                 }
             };
-            let updated = {
-                let js_val = Reflect::get(&obj, &"updated".into())?;
+            let occurred_at = {
+                let js_val = Reflect::get(&obj, &"occurredAt".into())?;
                 {
                     let v = js_val.dyn_into::<Number>()?.value_of();
                     let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
@@ -14993,7 +14993,7 @@ fn variant_file_timeline_entry_js_to_rs(
                 author,
                 entry_id,
                 version,
-                updated,
+                occurred_at,
                 size,
                 previous_entry_id,
                 previous_size,
@@ -15017,7 +15017,7 @@ fn variant_file_timeline_entry_rs_to_js(
             author,
             entry_id,
             version,
-            updated,
+            occurred_at,
             size,
             ..
         } => {
@@ -15061,17 +15061,17 @@ fn variant_file_timeline_entry_rs_to_js(
             Reflect::set(&js_obj, &"entryId".into(), &js_entry_id)?;
             let js_version = JsValue::from(version);
             Reflect::set(&js_obj, &"version".into(), &js_version)?;
-            let js_updated = {
+            let js_occurred_at = {
                 let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
                     Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
                 };
-                let v = match custom_to_rs_f64(updated) {
+                let v = match custom_to_rs_f64(occurred_at) {
                     Ok(ok) => ok,
                     Err(err) => return Err(JsValue::from(TypeError::new(err))),
                 };
                 JsValue::from(v)
             };
-            Reflect::set(&js_obj, &"updated".into(), &js_updated)?;
+            Reflect::set(&js_obj, &"occurredAt".into(), &js_occurred_at)?;
             let js_size = JsValue::from(size);
             Reflect::set(&js_obj, &"size".into(), &js_size)?;
         }
@@ -15081,7 +15081,7 @@ fn variant_file_timeline_entry_rs_to_js(
             author,
             entry_id,
             version,
-            updated,
+            occurred_at,
             size,
             previous_size,
             moved,
@@ -15127,17 +15127,17 @@ fn variant_file_timeline_entry_rs_to_js(
             Reflect::set(&js_obj, &"entryId".into(), &js_entry_id)?;
             let js_version = JsValue::from(version);
             Reflect::set(&js_obj, &"version".into(), &js_version)?;
-            let js_updated = {
+            let js_occurred_at = {
                 let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
                     Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
                 };
-                let v = match custom_to_rs_f64(updated) {
+                let v = match custom_to_rs_f64(occurred_at) {
                     Ok(ok) => ok,
                     Err(err) => return Err(JsValue::from(TypeError::new(err))),
                 };
                 JsValue::from(v)
             };
-            Reflect::set(&js_obj, &"updated".into(), &js_updated)?;
+            Reflect::set(&js_obj, &"occurredAt".into(), &js_occurred_at)?;
             let js_size = JsValue::from(size);
             Reflect::set(&js_obj, &"size".into(), &js_size)?;
             let js_previous_size = match previous_size {
@@ -15157,7 +15157,7 @@ fn variant_file_timeline_entry_rs_to_js(
             author,
             entry_id,
             version,
-            updated,
+            occurred_at,
             size,
             previous_entry_id,
             previous_size,
@@ -15203,17 +15203,17 @@ fn variant_file_timeline_entry_rs_to_js(
             Reflect::set(&js_obj, &"entryId".into(), &js_entry_id)?;
             let js_version = JsValue::from(version);
             Reflect::set(&js_obj, &"version".into(), &js_version)?;
-            let js_updated = {
+            let js_occurred_at = {
                 let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
                     Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
                 };
-                let v = match custom_to_rs_f64(updated) {
+                let v = match custom_to_rs_f64(occurred_at) {
                     Ok(ok) => ok,
                     Err(err) => return Err(JsValue::from(TypeError::new(err))),
                 };
                 JsValue::from(v)
             };
-            Reflect::set(&js_obj, &"updated".into(), &js_updated)?;
+            Reflect::set(&js_obj, &"occurredAt".into(), &js_occurred_at)?;
             let js_size = JsValue::from(size);
             Reflect::set(&js_obj, &"size".into(), &js_size)?;
             let js_previous_entry_id = JsValue::from_str(
@@ -28873,9 +28873,7 @@ pub fn clientListFrozenUsers(client_handle: u32) -> Promise {
                                     Ok(ok) => ok,
                                     #[allow(clippy::unnecessary_to_owned)]
                                     Err(err) => {
-                                        return Err(JsValue::from(TypeError::new(
-                                            &err.to_string(),
-                                        )));
+                                        return Err(JsValue::from(TypeError::new(&err.to_string())));
                                     }
                                 }
                             }

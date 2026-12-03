@@ -3066,7 +3066,7 @@ export interface FileTimelineEntryCreated {
     author: string
     entry_id: string
     version: number
-    updated: number
+    occurred_at: number
     size: number
 }
 export interface FileTimelineEntryModified {
@@ -3075,7 +3075,7 @@ export interface FileTimelineEntryModified {
     author: string
     entry_id: string
     version: number
-    updated: number
+    occurred_at: number
     size: number
     previous_size: number | null
     moved: FileTimelineMove | null
@@ -3086,7 +3086,7 @@ export interface FileTimelineEntryReplaced {
     author: string
     entry_id: string
     version: number
-    updated: number
+    occurred_at: number
     size: number
     previous_entry_id: string
     previous_size: number

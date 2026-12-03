@@ -3655,7 +3655,7 @@ export interface FileTimelineEntryCreated {
     author: DeviceID
     entryId: VlobID
     version: VersionInt
-    updated: DateTime
+    occurredAt: DateTime
     size: SizeInt
 }
 export interface FileTimelineEntryModified {
@@ -3664,7 +3664,7 @@ export interface FileTimelineEntryModified {
     author: DeviceID
     entryId: VlobID
     version: VersionInt
-    updated: DateTime
+    occurredAt: DateTime
     size: SizeInt
     previousSize: SizeInt | null
     moved: FileTimelineMove | null
@@ -3675,7 +3675,7 @@ export interface FileTimelineEntryReplaced {
     author: DeviceID
     entryId: VlobID
     version: VersionInt
-    updated: DateTime
+    occurredAt: DateTime
     size: SizeInt
     previousEntryId: VlobID
     previousSize: SizeInt
