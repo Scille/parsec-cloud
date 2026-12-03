@@ -175,8 +175,7 @@ pub(crate) async fn list_file_timeline(
         entry_id,
         None,
     )
-    .await
-    .map_err(map_server_fetch_manifest_error)?;
+    .await?;
 
     let latest = match latest {
         ChildManifest::File(manifest) => manifest,
@@ -333,24 +332,7 @@ async fn fetch_replaced_entry_versions(
         entry_id,
         None,
     )
-    .await
-    .map_err(|err| match err {
-        // The folder version references an entry unknown to the server
-        ServerFetchManifestError::VlobNotFound => {
-            let folder = &replacement.previous_folder;
-            WorkspaceListFileTimelineError::InvalidManifest(Box::new(
-                InvalidManifestError::NonExistentChild {
-                    realm: ops.realm_id,
-                    vlob: folder.id,
-                    version: folder.version,
-                    author: folder.author,
-                    timestamp: folder.timestamp,
-                    child: entry_id,
-                },
-            ))
-        }
-        err => map_server_fetch_manifest_error(err),
-    })?;
+    .await?;
 
     match latest {
         ChildManifest::File(latest) => fetch_file_versions(ops, latest).await.map(Some),
@@ -389,8 +371,7 @@ async fn fetch_file_versions(
             entry_id,
             &chunk,
         )
-        .await
-        .map_err(map_server_fetch_versions_manifest_error)?;
+        .await?;
 
         for manifest in manifests {
             match manifest {
@@ -487,9 +468,7 @@ struct Replacement {
     /// The parent folder version that did the replacement (i.e. the first version
     /// of the folder containing the entry).
     folder: FolderManifest,
-    /// The folder version right before `folder`.
-    previous_folder: FolderManifest,
-    /// The entry under the same name in `previous_folder`.
+    /// The entry under the same name in the folder version right before `folder`.
     previous_entry_id: VlobID,
 }
 
@@ -547,7 +526,6 @@ async fn find_replacement(
             .copied()
             .map(|previous_entry_id| Replacement {
                 folder: appearance.folder,
-                previous_folder: before,
                 previous_entry_id,
             }));
     }
@@ -710,8 +688,7 @@ async fn fetch_folder_names(
         &folder_ids,
         Some(at),
     )
-    .await
-    .map_err(map_server_fetch_manifest_error)?
+    .await?
     .into_iter()
     .filter_map(|(id, manifest)| match manifest {
         ChildManifest::Folder(folder) => Some((id, folder.parent)),
@@ -738,8 +715,7 @@ async fn fetch_folder_names(
             &parent_ids,
             Some(at),
         )
-        .await
-        .map_err(map_server_fetch_manifest_error)?;
+        .await?;
         for (id, manifest) in manifests {
             if let ChildManifest::Folder(folder) = manifest {
                 parents.insert(id, folder);
@@ -767,7 +743,7 @@ async fn fetch_folder_names(
                 | ServerFetchManifestError::Stopped
                 | ServerFetchManifestError::NoRealmAccess
                 | ServerFetchManifestError::RealmDeleted),
-            ) => return Err(map_server_fetch_manifest_error(err)),
+            ) => return Err(err.into()),
             Err(err) => {
                 log::warn!("Cannot fetch workspace manifest to resolve folder names: {err}");
             }
@@ -821,7 +797,7 @@ async fn fetch_folder_at(
             Err(anyhow::anyhow!("Parent {folder_id} is a file, not a folder").into())
         }
         Err(ServerFetchManifestError::VlobNotFound) => Ok(None),
-        Err(err) => Err(map_server_fetch_manifest_error(err)),
+        Err(err) => Err(err.into()),
     }
 }
 
@@ -843,8 +819,7 @@ async fn fetch_folder_versions(
         folder_id,
         &versions,
     )
-    .await
-    .map_err(map_server_fetch_versions_manifest_error)?;
+    .await?;
 
     manifests
         .into_iter()
@@ -859,60 +834,51 @@ async fn fetch_folder_versions(
         .collect()
 }
 
-fn map_server_fetch_manifest_error(
-    err: ServerFetchManifestError,
-) -> WorkspaceListFileTimelineError {
-    match err {
-        ServerFetchManifestError::Offline(e) => WorkspaceListFileTimelineError::Offline(e),
-        ServerFetchManifestError::Stopped => WorkspaceListFileTimelineError::Stopped,
-        ServerFetchManifestError::NoRealmAccess => WorkspaceListFileTimelineError::NoRealmAccess,
-        ServerFetchManifestError::RealmDeleted => WorkspaceListFileTimelineError::RealmDeleted,
-        ServerFetchManifestError::InvalidKeysBundle(err) => {
-            WorkspaceListFileTimelineError::InvalidKeysBundle(err)
+impl From<ServerFetchManifestError> for WorkspaceListFileTimelineError {
+    fn from(err: ServerFetchManifestError) -> Self {
+        match err {
+            ServerFetchManifestError::Offline(e) => Self::Offline(e),
+            ServerFetchManifestError::Stopped => Self::Stopped,
+            ServerFetchManifestError::NoRealmAccess => Self::NoRealmAccess,
+            ServerFetchManifestError::RealmDeleted => Self::RealmDeleted,
+            ServerFetchManifestError::InvalidKeysBundle(err) => Self::InvalidKeysBundle(err),
+            ServerFetchManifestError::InvalidCertificate(err) => Self::InvalidCertificate(err),
+            ServerFetchManifestError::InvalidManifest(err) => Self::InvalidManifest(err),
+            // We only fetch entries known to be synced (synced locally, or
+            // referenced by a synced folder manifest), so the server not
+            // knowing them is not expected.
+            err @ (ServerFetchManifestError::VlobNotFound
+            | ServerFetchManifestError::RealmNotFound) => {
+                anyhow::anyhow!("Synced entry unknown to the server: {err}").into()
+            }
+            ServerFetchManifestError::Internal(err) => {
+                err.context("cannot fetch from server").into()
+            }
         }
-        ServerFetchManifestError::InvalidCertificate(err) => {
-            WorkspaceListFileTimelineError::InvalidCertificate(err)
-        }
-        ServerFetchManifestError::InvalidManifest(err) => {
-            WorkspaceListFileTimelineError::InvalidManifest(err)
-        }
-        // We only fetch entries we know have been synced (i.e. version > 0
-        // locally), so the server not knowing them is not expected.
-        err
-        @ (ServerFetchManifestError::VlobNotFound | ServerFetchManifestError::RealmNotFound) => {
-            anyhow::anyhow!("Synced entry unknown to the server: {err}").into()
-        }
-        ServerFetchManifestError::Internal(err) => err.context("cannot fetch from server").into(),
     }
 }
 
-fn map_server_fetch_versions_manifest_error(
-    err: ServerFetchVersionsManifestError,
-) -> WorkspaceListFileTimelineError {
-    match err {
-        ServerFetchVersionsManifestError::Offline(e) => WorkspaceListFileTimelineError::Offline(e),
-        ServerFetchVersionsManifestError::Stopped => WorkspaceListFileTimelineError::Stopped,
-        ServerFetchVersionsManifestError::NoRealmAccess => {
-            WorkspaceListFileTimelineError::NoRealmAccess
-        }
-        ServerFetchVersionsManifestError::RealmDeleted => {
-            WorkspaceListFileTimelineError::RealmDeleted
-        }
-        ServerFetchVersionsManifestError::InvalidKeysBundle(err) => {
-            WorkspaceListFileTimelineError::InvalidKeysBundle(err)
-        }
-        ServerFetchVersionsManifestError::InvalidCertificate(err) => {
-            WorkspaceListFileTimelineError::InvalidCertificate(err)
-        }
-        ServerFetchVersionsManifestError::InvalidManifest(err) => {
-            WorkspaceListFileTimelineError::InvalidManifest(err)
-        }
-        // We already got this entry from the server, so its realm exists
-        err @ ServerFetchVersionsManifestError::RealmNotFound => {
-            anyhow::anyhow!("Realm unknown to the server: {err}").into()
-        }
-        ServerFetchVersionsManifestError::Internal(err) => {
-            err.context("cannot fetch versions from server").into()
+impl From<ServerFetchVersionsManifestError> for WorkspaceListFileTimelineError {
+    fn from(err: ServerFetchVersionsManifestError) -> Self {
+        match err {
+            ServerFetchVersionsManifestError::Offline(e) => Self::Offline(e),
+            ServerFetchVersionsManifestError::Stopped => Self::Stopped,
+            ServerFetchVersionsManifestError::NoRealmAccess => Self::NoRealmAccess,
+            ServerFetchVersionsManifestError::RealmDeleted => Self::RealmDeleted,
+            ServerFetchVersionsManifestError::InvalidKeysBundle(err) => {
+                Self::InvalidKeysBundle(err)
+            }
+            ServerFetchVersionsManifestError::InvalidCertificate(err) => {
+                Self::InvalidCertificate(err)
+            }
+            ServerFetchVersionsManifestError::InvalidManifest(err) => Self::InvalidManifest(err),
+            // We already got this entry from the server, so its realm exists
+            err @ ServerFetchVersionsManifestError::RealmNotFound => {
+                anyhow::anyhow!("Realm unknown to the server: {err}").into()
+            }
+            ServerFetchVersionsManifestError::Internal(err) => {
+                err.context("cannot fetch versions from server").into()
+            }
         }
     }
 }

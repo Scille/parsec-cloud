@@ -364,7 +364,6 @@ async fn inbound_sync(ops: &UserOps) -> Result<(), UserSyncError> {
                 InvalidManifestError::RevokedAuthor { version, .. } => version,
                 InvalidManifestError::AuthorRealmRoleCannotWrite { version, .. } => version,
                 InvalidManifestError::AuthorNoAccessToRealm { version, .. } => version,
-                InvalidManifestError::NonExistentChild { version, .. } => version,
             };
 
             let mut manifest = find_last_valid_manifest(ops, last_version).await?;
