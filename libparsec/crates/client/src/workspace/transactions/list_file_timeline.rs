@@ -88,6 +88,15 @@ pub struct FileTimelineMove {
     pub parent_name: Option<EntryName>,
 }
 
+/// An entry of the replacement chain, see `list_file_timeline`.
+struct ChainLink {
+    /// The versions of the entry that are part of the file's history (i.e.
+    /// between the replacements), ordered by version. Never empty.
+    versions: Vec<FileManifest>,
+    /// How the entry took the place of the previous one in the chain.
+    replacement: Option<Replacement>,
+}
+
 #[derive(Debug, thiserror::Error)]
 pub enum WorkspaceListFileTimelineError {
     #[error("Cannot communicate with the server: {0}")]
@@ -299,15 +308,6 @@ pub(crate) async fn list_file_timeline(
     }
 
     Ok(timeline)
-}
-
-/// An entry of the replacement chain, see `list_file_timeline`.
-struct ChainLink {
-    /// The versions of the entry that are part of the file's history (i.e.
-    /// between the replacements), ordered by version. Never empty.
-    versions: Vec<FileManifest>,
-    /// How the entry took the place of the previous one in the chain.
-    replacement: Option<Replacement>,
 }
 
 /// Index of the version in effect at `timestamp` (i.e. the last version synced
