@@ -130,6 +130,7 @@ class ClientInfo(Structure):
     server_organization_config: ServerOrganizationConfig
     is_server_online: bool
     is_organization_expired: bool
+    is_organization_sequestered: bool
     must_accept_tos: bool
 
 
