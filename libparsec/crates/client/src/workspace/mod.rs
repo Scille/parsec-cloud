@@ -23,17 +23,17 @@ use store::WorkspaceStore;
 pub(crate) use store::{PathConfinementPoint, RetrievePathFromIDEntry, RetrievePathFromIDError};
 use transactions::RemoveEntryExpect;
 pub use transactions::{
-    CryptpadSessionKeys, EntryStat, FileStat, FolderReader, FolderReaderStatEntryError,
-    FolderReaderStatNextOutcome, InboundSyncOutcome, MoveEntryMode, OpenOptions,
-    OutboundSyncOutcome, WorkspaceCreateFileError, WorkspaceCreateFolderError,
-    WorkspaceDecryptEditicsError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,
-    WorkspaceFdFlushError, WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError,
-    WorkspaceFdWriteError, WorkspaceGetNeedInboundSyncEntriesError,
-    WorkspaceGetNeedOutboundSyncEntriesError, WorkspaceIsFileContentLocalError,
-    WorkspaceMoveEntryError, WorkspaceOpenFileError, WorkspaceOpenFolderReaderError,
-    WorkspaceRegisterCryptpadSessionError, WorkspaceRemoveEntryError,
-    WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
-    WorkspaceStatFolderChildrenError, WorkspaceSyncError, WorkspaceWatchEntryOneShotError,
+    CryptpadSessionKeys, EditicsPersistDocumentOutcome, EntryStat, FileStat, FolderReader,
+    FolderReaderStatEntryError, FolderReaderStatNextOutcome, InboundSyncOutcome, MoveEntryMode,
+    OpenOptions, OutboundSyncOutcome, WorkspaceCreateFileError, WorkspaceCreateFolderError,
+    WorkspaceDecryptEditicsError, WorkspaceEditicsPersistDocumentError,
+    WorkspaceEncryptEditicsError, WorkspaceFdCloseError, WorkspaceFdFlushError,
+    WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError, WorkspaceFdWriteError,
+    WorkspaceGetNeedInboundSyncEntriesError, WorkspaceGetNeedOutboundSyncEntriesError,
+    WorkspaceIsFileContentLocalError, WorkspaceMoveEntryError, WorkspaceOpenFileError,
+    WorkspaceOpenFolderReaderError, WorkspaceRegisterCryptpadSessionError,
+    WorkspaceRemoveEntryError, WorkspaceStatEntryError, WorkspaceStatFolderChildrenError,
+    WorkspaceSyncError, WorkspaceWatchEntryOneShotError,
 };
 
 use self::{store::FileUpdater, transactions::FdWriteStrategy};
@@ -673,13 +673,18 @@ impl WorkspaceOps {
             .await
     }
 
-    pub async fn save_and_sync_file_with_origin(
+    /// Persists the content of an editics collaborative document session
+    /// into the workspace file the document was opened from:
+    /// - Update the file in local and mark its editics origin (to better handle
+    ///   sync conflicts).
+    /// - Trigger an outbound sync (for the file and potentially parents if the file got restored).
+    pub async fn editics_persist_document(
         &self,
         entry_id: VlobID,
-        origin: FileManifestOrigin,
+        timestamp: DateTime,
         content: &[u8],
-    ) -> Result<(), WorkspaceSaveAndSyncFileWithOriginError> {
-        transactions::save_and_sync_file_with_origin(self, entry_id, origin, content).await
+    ) -> Result<EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError> {
+        transactions::editics_persist_document(self, entry_id, timestamp, content).await
     }
 }
 

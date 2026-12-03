@@ -12,6 +12,8 @@ from .common import (
     DateTime,
     DeviceID,
     EntryName,
+    Enum,
+    EnumItemUnit,
     ErrorVariant,
     FsPath,
     Handle,
@@ -869,7 +871,13 @@ async def workspace_register_cryptpad_session(
     raise NotImplementedError
 
 
-class WorkspaceSaveAndSyncFileWithCryptpadError(ErrorVariant):
+class EditicsPersistDocumentOutcome(Enum):
+    Done = EnumItemUnit
+    Unreachable = EnumItemUnit
+    Confined = EnumItemUnit
+
+
+class WorkspaceEditicsPersistDocumentError(ErrorVariant):
     class Offline:
         pass
 
@@ -894,12 +902,6 @@ class WorkspaceSaveAndSyncFileWithCryptpadError(ErrorVariant):
     class NoKey:
         pass
 
-    class EntryNotFound:
-        pass
-
-    class EntryNotAFile:
-        pass
-
     class ServerBlockstoreUnavailable:
         pass
 
@@ -922,13 +924,12 @@ class WorkspaceSaveAndSyncFileWithCryptpadError(ErrorVariant):
         pass
 
 
-async def workspace_save_and_sync_file_with_cryptpad(
+async def workspace_editics_persist_document(
     workspace: Handle,
     entry_id: VlobID,
-    cryptpad_session_channel_id: str,
-    cryptpad_session_timestamp: DateTime,
+    persist_time: DateTime,
     content: Ref[bytes],
-) -> Result[None, WorkspaceSaveAndSyncFileWithCryptpadError]:
+) -> Result[EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError]:
     raise NotImplementedError
 
 
