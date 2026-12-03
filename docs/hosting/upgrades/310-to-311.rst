@@ -12,6 +12,10 @@
 Upgrading server 3.10 → 3.11
 ============================
 
+Before following this guide, follow the
+:ref:`base upgrade steps <doc_hosting_upgrades_base_steps>`
+to update, backup and migrate your server to the new version.
+
 Cryptpad / File edition
 =======================
 

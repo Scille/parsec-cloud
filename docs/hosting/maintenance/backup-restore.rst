@@ -55,6 +55,8 @@ Before starting, make sure you have the necessary permissions to perform these
 operations and that the PostgreSQL service is running. If you encounter any
 errors, check the error messages for clues as to what might be going wrong.
 
+.. _doc_hosting_maintenance_backup_database:
+
 Backing up the database
 -----------------------
 
@@ -120,6 +122,8 @@ This section covers Object Storage backup and restore in AWS S3.
 
 Before starting, make sure your AWS account has the necessary permissions to
 access the S3 bucket and perform these operations.
+
+.. _doc_hosting_maintenance_backup_storage:
 
 Backing up the bucket
 ---------------------
