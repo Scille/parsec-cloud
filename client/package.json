@@ -42,12 +42,12 @@
         "@ionic/storage": "^4.0.0",
         "@ionic/vue": "^9.0.5",
         "@ionic/vue-router": "^9.0.5",
-        "@sentry/vue": "^11.12.0",
+        "@sentry/vue": "^11.16.0",
         "axios": "^1.21.1",
-        "dompurify": "^3.4.17",
+        "dompurify": "^3.5.0",
         "fast-fuzzy": "^1.12.0",
         "file-type": "^22.3.0",
-        "ionicons": "^8.1.0",
+        "ionicons": "^8.1.1",
         "luxon": "^3.5.0",
         "markdown-it": "^15.0.3",
         "megashark-lib": "https://github.com/Scille/megashark-lib/releases/download/build-4802ac8e0ced9dff66c6d7a694194ceb5a115ff4/megashark-lib-4802ac8e0ced9dff66c6d7a694194ceb5a115ff4.tgz",
@@ -58,8 +58,8 @@
         "qrcode-vue3": "^1.7.1",
         "tslib": "^2.9.1",
         "uuid": "^14.0.3",
-        "vue": "^3.5.45",
-        "vue-router": "^5.5.0"
+        "vue": "^3.5.46",
+        "vue-router": "^5.5.1"
     },
     "//": "⚠️ Updating ViteJS requires to also update `build.target` config in `client/vite.config.ts`",
     "devDependencies": {
