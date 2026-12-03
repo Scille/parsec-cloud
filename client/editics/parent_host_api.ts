@@ -114,6 +114,9 @@ export type EditicsHostToParentMessage =
   // The editor's dirty state changed, so the parent can keep its save
   // indicator up to date.
   | { command: 'oo-event-save-state'; state: 'unsaved' | 'saved' }
+  // The user clicked on a "From URL" import button of the editor: this is not
+  // supported, the parent should inform the user.
+  | { command: 'oo-event-import-from-url-unavailable' }
   // The host serialized the document to OnlyOffice's native format and asks
   // the parent (the only side with libparsec access) to persist it in the
   // workspace.
