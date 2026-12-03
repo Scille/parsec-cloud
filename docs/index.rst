@@ -62,14 +62,14 @@ You can also use the search function in the top left corner.
 
     cli/index.rst
 
-.. only:: html
 
-    .. toctree::
-        :maxdepth: 1
-        :caption: Development
-        :name: section-development
+.. toctree::
+    :maxdepth: 1
+    :caption: Development
+    :name: section-development
 
-        history
+    hosting/upgrades/index
+    history
 
 .. Indices and tables
 .. ------------------

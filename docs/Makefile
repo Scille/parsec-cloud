@@ -167,6 +167,7 @@ gettext:
 		$(BUILDDIR)/locale/hosting/deployment/webapp/index.pot \
 		$(BUILDDIR)/locale/hosting/deployment/webapp/idopte-pki-web.pot \
 		$(BUILDDIR)/locale/hosting/deployment/editics/index.pot \
+		$(BUILDDIR)/locale/hosting/upgrades/*.pot \
 		$(BUILDDIR)/locale/cli/manpages/*.pot \
 		$(BUILDDIR)/locale/cli/device.pot \
 		$(BUILDDIR)/locale/cli/invite.pot \
