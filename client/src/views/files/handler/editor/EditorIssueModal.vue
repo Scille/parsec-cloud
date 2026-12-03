@@ -110,6 +110,12 @@ const modalConfig = computed<ModalConfig>(() => {
         disabled: false,
       };
       break;
+    case EditorIssueStatus.ImportFromUrlUnavailable:
+      title = EditorErrorTitle.ImportFromUrlUnavailable;
+      message = EditorErrorMessage.ImportFromUrlUnavailable;
+      theme = MsReportTheme.Info;
+      confirmButtonLabel = EditorButtonAction.Close;
+      break;
     case EditorIssueStatus.UnsupportedFileType:
       title = EditorErrorTitle.UnsupportedFileType;
       message = EditorErrorMessage.EditableOnlyOnSystem;

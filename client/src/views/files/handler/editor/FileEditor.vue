@@ -334,6 +334,9 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
       onAppReady: (): void => {
         appReady.value = true;
       },
+      onImportFromUrlUnavailable: async (): Promise<void> => {
+        await openIssueModal(EditorIssueStatus.ImportFromUrlUnavailable, false);
+      },
       onDocumentReady: (): void => {
         window.nativeAPI.log('info', 'OnlyOffice editor is ready and document loaded successfully');
         appReady.value = true;

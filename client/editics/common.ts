@@ -805,6 +805,40 @@ export function setTheme(theme: EditicsOpenOptions['theme']): void {
   editorWindow?.Common?.UI?.Themes?.setTheme?.(getUiTheme(theme));
 }
 
+//
+// Importing content from a URL (e.g. "Insert image > From URL") is not
+// supported.
+interface UrlDialogStub {
+  on: () => UrlDialogStub;
+  show: () => UrlDialogStub;
+  close: () => void;
+}
+
+function disableImportFromUrl(): void {
+  const editorWindow = getEditorWindow() as { Common?: { Views?: object } } | null;
+  const views = editorWindow?.Common?.Views;
+  if (!views) {
+    console.warn('Cannot access the editor views, import from URL is not disabled');
+    return;
+  }
+  function ImportFromUrlDialogStub(): UrlDialogStub {
+    const stub: UrlDialogStub = {
+      on: () => stub,
+      show: () => {
+        postToParent({ command: 'oo-event-import-from-url-unavailable' });
+        return stub;
+      },
+      close: () => {},
+    };
+    return stub;
+  }
+  Object.defineProperty(views, 'ImageFromUrlDialog', {
+    get: () => ImportFromUrlDialogStub,
+    set: () => {},
+    configurable: true,
+  });
+}
+
 function buildConfig(options: EditicsOpenOptions): OO.DocEditorConfig {
   const offline = options.collaborative === undefined;
   return {
@@ -851,6 +885,7 @@ function buildConfig(options: EditicsOpenOptions): OO.DocEditorConfig {
     },
     events: {
       onAppReady: function () {
+        disableImportFromUrl();
         postToParent({ command: 'oo-event-app-ready' });
       },
       onDocumentReady: function () {

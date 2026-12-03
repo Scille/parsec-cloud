@@ -6,6 +6,7 @@ export enum EditorIssueStatus {
   EditionNotAvailable = 'edition_not_available',
   LoadingTimeout = 'loading_timeout',
   CollaborativeUnavailable = 'collaborative_unavailable',
+  ImportFromUrlUnavailable = 'import_from_url_unavailable',
 }
 
 export enum EditorErrorTitle {
@@ -15,6 +16,7 @@ export enum EditorErrorTitle {
   NetworkOffline = 'fileEditors.errors.titles.networkOffline',
   TooLongToOpen = 'fileEditors.errors.titles.tooLongToOpen',
   CollaborativeUnavailable = 'fileEditors.errors.titles.collaborativeUnavailable',
+  ImportFromUrlUnavailable = 'fileEditors.errors.titles.importFromUrlUnavailable',
 }
 
 export enum EditorErrorMessage {
@@ -23,6 +25,7 @@ export enum EditorErrorMessage {
   TooLongToOpenOnWeb = 'fileEditors.errors.tooLongToOpenOnWeb',
   TooLongToOpenOnDesktop = 'fileEditors.errors.tooLongToOpenOnDesktop',
   CollaborativeUnavailable = 'fileEditors.errors.collaborativeUnavailableMessage',
+  ImportFromUrlUnavailable = 'fileEditors.errors.importFromUrlUnavailableMessage',
 }
 
 export enum EditorButtonAction {

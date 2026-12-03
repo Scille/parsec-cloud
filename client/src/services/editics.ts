@@ -148,6 +148,9 @@ interface EditicsEventHandlers {
   // Optional notifications of the editor's save progress (see
   // EditicsSaveState), for e.g. the topbar save indicator.
   onSaveStateChange?: (state: EditicsSaveState) => void;
+  // The user tried to import something from a URL in the editor, which is not
+  // supported: the user should be informed.
+  onImportFromUrlUnavailable?: () => void;
 }
 
 export interface EditicsHostSession {
@@ -340,6 +343,11 @@ export async function openDocument(
                 const state = event.data.state === 'unsaved' ? EditicsSaveState.Unsaved : EditicsSaveState.Saved;
                 handlers.onSaveStateChange?.(state);
               }
+              break;
+            }
+
+            case 'oo-event-import-from-url-unavailable': {
+              handlers.onImportFromUrlUnavailable?.();
               break;
             }
 
