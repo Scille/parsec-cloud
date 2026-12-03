@@ -26,6 +26,7 @@ mod realm_rename;
 mod realm_self_promote_to_owner;
 mod realm_share;
 mod realms_needs;
+mod sequester;
 mod shamir_recovery_delete;
 mod shamir_recovery_list;
 mod shamir_recovery_setup;
@@ -67,6 +68,7 @@ pub use realm_self_promote_to_owner::{
 };
 pub use realm_share::CertifShareRealmError;
 pub use realms_needs::{CertifGetRealmNeedsError, RealmNeeds};
+pub use sequester::CertifIsOrganizationSequesteredError;
 pub use shamir_recovery_delete::CertifDeleteShamirRecoveryError;
 pub use shamir_recovery_list::{
     CertifGetSelfShamirRecoveryError, CertifGetShamirRecoveryShareDataError,
@@ -784,6 +786,12 @@ impl CertificateOps {
         &self,
     ) -> Result<CertificateBasedActionOutcome, CertifDeleteShamirRecoveryError> {
         shamir_recovery_delete::delete_shamir_recovery(self).await
+    }
+
+    pub async fn is_organization_sequestered(
+        &self,
+    ) -> Result<bool, CertifIsOrganizationSequesteredError> {
+        sequester::is_organization_sequestered(self).await
     }
 }
 

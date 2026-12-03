@@ -1911,6 +1911,13 @@ fn struct_client_info_js_to_rs(obj: JsValue) -> Result<libparsec::ClientInfo, Js
             .map_err(|_| TypeError::new("Not a boolean"))?
             .value_of()
     };
+    let is_organization_sequestered = {
+        let js_val = Reflect::get(&obj, &"isOrganizationSequestered".into())?;
+        js_val
+            .dyn_into::<Boolean>()
+            .map_err(|_| TypeError::new("Not a boolean"))?
+            .value_of()
+    };
     let must_accept_tos = {
         let js_val = Reflect::get(&obj, &"mustAcceptTos".into())?;
         js_val
@@ -1929,6 +1936,7 @@ fn struct_client_info_js_to_rs(obj: JsValue) -> Result<libparsec::ClientInfo, Js
         server_organization_config,
         is_server_online,
         is_organization_expired,
+        is_organization_sequestered,
         must_accept_tos,
     })
 }
@@ -1999,6 +2007,12 @@ fn struct_client_info_rs_to_js(rs_obj: libparsec::ClientInfo) -> Result<JsValue,
         &js_obj,
         &"isOrganizationExpired".into(),
         &js_is_organization_expired,
+    )?;
+    let js_is_organization_sequestered = rs_obj.is_organization_sequestered.into();
+    Reflect::set(
+        &js_obj,
+        &"isOrganizationSequestered".into(),
+        &js_is_organization_sequestered,
     )?;
     let js_must_accept_tos = rs_obj.must_accept_tos.into();
     Reflect::set(&js_obj, &"mustAcceptTos".into(), &js_must_accept_tos)?;
