@@ -151,6 +151,7 @@ class Backend:
             self.totp,
             self.user,
             self.vlob,
+            self.sequester,
             # Ping command is only used in tests
             include_ping=self.config.debug,
         )
