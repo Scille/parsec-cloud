@@ -9,7 +9,7 @@ updates:
   - package-ecosystem: github-actions
     directories:
       - /
-      - /.github/actions/use-pre-commit
+      - /.github/actions/use-prek
     pull-request-branch-name:
       separator: "-"
     commit-message:
