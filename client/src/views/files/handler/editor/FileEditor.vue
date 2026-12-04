@@ -255,21 +255,6 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
     session = undefined;
   }
 
-  const preparedSession = await editicsPrepareDocumentSession(workspaceHandle, contentInfo.path);
-  if (!preparedSession.ok) {
-    window.nativeAPI.log('error', `Cannot prepare the editics document session: ${JSON.stringify(preparedSession.error)}`);
-    emits('fileError');
-    return;
-  }
-  const editicsServerUrl = preparedSession.value.editicsServerUrl;
-
-  const editicsIframeOrigin = getEditicsIframeOrigin(editicsServerUrl);
-  if (editicsIframeOrigin === undefined) {
-    window.nativeAPI.log('error', 'Editics: no editics server available, cannot open the document');
-    emits('fileError');
-    return;
-  }
-
   // Collaborative edition is the default, but it needs the editics server to be
   // online: when it isn't, we let the user choose between going back or editing offline.
   // The offline-only mode (i.e. not as a fallback) is used for:
@@ -294,17 +279,25 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
           await routerGoBack();
           return;
         }
-      } else if (editicsServerUrl === null) {
-        // Fall back on the offline mode (no editics server provided by the
-        // server configuration, hence editics is disabled server-side).
-        window.nativeAPI.log('warn', 'Editics: no editics server configured on the server, falling back on the offline mode');
       } else {
-        collaborative = {
-          serverUrl: editicsServerUrl,
-          organizationId: preparedSession.value.organizationId,
-          realmId: preparedSession.value.realmId,
-          documentId: preparedSession.value.documentId,
-        };
+        const preparedSession = await editicsPrepareDocumentSession(workspaceHandle, contentInfo.path);
+        if (!preparedSession.ok) {
+          window.nativeAPI.log('error', `Cannot prepare the editics document session: ${JSON.stringify(preparedSession.error)}`);
+          emits('fileError');
+          return;
+        }
+        if (preparedSession.value.editicsServerUrl === null) {
+          // Fall back on the offline mode (no editics server provided by the
+          // server configuration, hence editics is disabled server-side).
+          window.nativeAPI.log('warn', 'Editics: no editics server configured on the server, falling back on the offline mode');
+        } else {
+          collaborative = {
+            serverUrl: preparedSession.value.editicsServerUrl,
+            organizationId: preparedSession.value.organizationId,
+            realmId: preparedSession.value.realmId,
+            documentId: preparedSession.value.documentId,
+          };
+        }
       }
     }
   } else if (contentInfo.timestamp) {
@@ -312,6 +305,19 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
     // mode as it would conflict with other clients trying to open the current
     // version of the file!
     window.nativeAPI.log('info', 'Editics: workspace history, opening the document in offline mode');
+  }
+
+  const editicsIframeOrigin = getEditicsIframeOrigin(
+    // If not in collaborative mode, the editics server is only needed in web to
+    // load the editor pages (and for this any editics server instance will do,
+    // so we just take the first one available).
+    collaborative !== undefined ? collaborative.serverUrl : (userInfo.serverOrganizationConfig.editicsServerUrls?.[0] ?? null),
+  );
+  // This should only occur if no editics server is configured and we are in web release
+  if (editicsIframeOrigin === undefined) {
+    window.nativeAPI.log('error', 'Editics: no editics server available, cannot open the document');
+    emits('fileError');
+    return;
   }
 
   session = await openDocument(
