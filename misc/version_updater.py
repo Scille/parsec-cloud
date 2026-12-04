@@ -365,6 +365,9 @@ FILES_WITH_VERSION_INFO: dict[Matcher, dict[Tool, RawRegexes]] = {
         Tool.Node: [NODE_GA_VERSION],
         Tool.WasmPack: [WASM_PACK_GA_VERSION],
     },
+    Matcher.simple(ROOT_DIR / ".github/workflows/update-slack-changelog-canvas.yml"): {
+        Tool.UV: [UV_VERSION_MARKER],
+    },
     Matcher.simple(ROOT_DIR / "bindings/electron/package.json"): {
         Tool.License: [JSON_LICENSE_FIELD],
         Tool.Parsec: [JSON_VERSION_FIELD],
