@@ -6,6 +6,7 @@ from typing import override
 
 from parsec._parsec import (
     DateTime,
+    DeviceID,
     OrganizationID,
     SequesterRevokedServiceCertificate,
     SequesterServiceCertificate,
@@ -13,6 +14,11 @@ from parsec._parsec import (
 )
 from parsec.ballpark import RequireGreaterTimestamp
 from parsec.components.postgresql import AsyncpgConnection, AsyncpgPool
+from parsec.components.postgresql.queries import (
+    AuthAndLockCommonOnlyBadOutcome,
+    AuthAndLockCommonOnlyData,
+    auth_and_lock_common_read,
+)
 from parsec.components.postgresql.sequester_create_service import sequester_create_service
 from parsec.components.postgresql.sequester_get_service import (
     sequester_get_organization_services,
@@ -26,6 +32,7 @@ from parsec.components.postgresql.utils import no_transaction, transaction
 from parsec.components.sequester import (
     BaseSequesterComponent,
     BaseSequesterService,
+    CheckFailed,
     SequesterCreateServiceStoreBadOutcome,
     SequesterCreateServiceValidateBadOutcome,
     SequesterGetOrganizationServicesBadOutcome,
@@ -124,3 +131,24 @@ class PGSequesterComponent(BaseSequesterComponent):
             conn,
             organization_id,
         )
+
+    @override
+    @no_transaction
+    async def check_author_allowed(
+        self,
+        conn: AsyncpgConnection,
+        organization_id: OrganizationID,
+        author: DeviceID,
+        now: DateTime,
+    ) -> CheckFailed | None:
+        match await auth_and_lock_common_read(conn, now, organization_id, author):
+            case AuthAndLockCommonOnlyData():
+                pass
+            case AuthAndLockCommonOnlyBadOutcome.ORGANIZATION_NOT_FOUND:
+                return CheckFailed.ORGANIZATION_NOT_FOUND
+            case AuthAndLockCommonOnlyBadOutcome.ORGANIZATION_EXPIRED:
+                return CheckFailed.ORGANIZATION_EXPIRED
+            case AuthAndLockCommonOnlyBadOutcome.AUTHOR_NOT_FOUND:
+                return CheckFailed.AUTHOR_NOT_FOUND
+            case AuthAndLockCommonOnlyBadOutcome.AUTHOR_REVOKED:
+                return CheckFailed.AUTHOR_REVOKED

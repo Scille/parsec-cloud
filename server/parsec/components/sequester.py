@@ -9,13 +9,17 @@ from typing import Literal
 from parsec._parsec import (
     CryptoError,
     DateTime,
+    DeviceID,
     OrganizationID,
     SequesterRevokedServiceCertificate,
     SequesterServiceCertificate,
     SequesterServiceID,
     SequesterVerifyKeyDer,
+    authenticated_cmds,
 )
+from parsec.api import api
 from parsec.ballpark import RequireGreaterTimestamp
+from parsec.client_context import AuthenticatedClientContext
 from parsec.types import BadOutcomeEnum
 
 
@@ -202,3 +206,49 @@ class BaseSequesterComponent:
         self, organization_id: OrganizationID
     ) -> list[BaseSequesterService] | SequesterGetOrganizationServicesBadOutcome:
         raise NotImplementedError
+
+    async def check_author_allowed(
+        self, organization_id: OrganizationID, author: DeviceID, now: DateTime
+    ) -> CheckFailed | None:
+        raise NotImplementedError
+
+    @api
+    async def api_sequester_info(
+        self,
+        client_ctx: AuthenticatedClientContext,
+        req: authenticated_cmds.latest.sequester_info.Req,
+    ) -> authenticated_cmds.latest.sequester_info.Rep:
+
+        # usual checks
+        match await self.check_author_allowed(
+            client_ctx.organization_id, client_ctx.device_id, DateTime.now()
+        ):
+            case CheckFailed.ORGANIZATION_NOT_FOUND:
+                client_ctx.organization_not_found_abort()
+            case CheckFailed.ORGANIZATION_EXPIRED:
+                client_ctx.organization_expired_abort()
+            case CheckFailed.AUTHOR_NOT_FOUND:
+                client_ctx.author_not_found_abort()
+            case CheckFailed.AUTHOR_REVOKED:
+                client_ctx.author_revoked_abort()
+            case None:
+                pass
+
+        match await self.get_organization_services(client_ctx.organization_id):
+            case list() as seq:
+                ret = False
+                # check that there is at least a non revoked service
+                for service in seq:
+                    ret = ret or not service.is_revoked
+                return authenticated_cmds.latest.sequester_info.RepOk(active=ret)
+            case SequesterGetOrganizationServicesBadOutcome.ORGANIZATION_NOT_FOUND:
+                client_ctx.organization_not_found_abort()
+            case SequesterGetOrganizationServicesBadOutcome.SEQUESTER_DISABLED:
+                return authenticated_cmds.latest.sequester_info.RepSequesterDisabled()
+
+
+class CheckFailed(BadOutcomeEnum):
+    ORGANIZATION_NOT_FOUND = auto()
+    ORGANIZATION_EXPIRED = auto()
+    AUTHOR_NOT_FOUND = auto()
+    AUTHOR_REVOKED = auto()

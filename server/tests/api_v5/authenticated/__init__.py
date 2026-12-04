@@ -31,6 +31,7 @@ from .test_realm_self_promote_to_owner import *
 from .test_realm_share import *
 from .test_realm_unshare import *
 from .test_realm_update_archiving import *
+from .test_sequester_info import *
 from .test_shamir_recovery_delete import *
 from .test_shamir_recovery_setup import *
 from .test_totp_create_opaque_key import *
