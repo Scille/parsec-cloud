@@ -1486,8 +1486,8 @@ dependencies = [
 
 [[package]]
 name = "fuser"
-version = "0.18.1"
-source = "git+https://github.com/FirelightFlagboy/fuser.git?rev=0df39be9337f44417cbad7c84f7ae2fa0170441c#0df39be9337f44417cbad7c84f7ae2fa0170441c"
+version = "0.19.1"
+source = "git+https://github.com/FirelightFlagboy/fuser.git?rev=592726bfec43ff62df63944155dade134c2e6df3#592726bfec43ff62df63944155dade134c2e6df3"
 dependencies = [
  "bitflags 2.10.0",
  "libc",
