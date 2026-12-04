@@ -18,7 +18,7 @@ use libparsec_client::workspace::{
 use libparsec_types::prelude::*;
 
 use super::inode::{INodeNo, InodesManager};
-use fuser::{Errno, Generation, InitFlags, Owner, Request};
+use fuser::{Errno, Generation, InitFlags, Owner, RenameFlags, Request};
 
 /// Validity timeout set to zero to prevent FUSE from doing caching logic on it.
 /// This is because FUSE caching is not aware of external modification (i.e. sync
@@ -737,14 +737,31 @@ impl fuser::Filesystem for Filesystem {
         );
         let reply = reply_on_drop_guard!(reply, fuser::ReplyEmpty);
 
-        // Flags only contain RENAME_EXCHANGE or RENAME_NOREPLACE
-        // (see https://libfuse.github.io/doxygen/structfuse__operations.html#adc484e37f216a8a18b97e01a83c6a6a2)
+        // Linux's RENAME_EXCHANGE and macOS's RENAME_SWAP both mean: atomically exchange the
+        // two entries instead of replacing the destination. Linux's RENAME_NOREPLACE and
+        // macOS's RENAME_EXCL both mean: fail instead of replacing an existing destination
+        #[cfg(target_os = "linux")]
+        let (exchange, no_replace) = (
+            flags.contains(RenameFlags::RENAME_EXCHANGE),
+            flags.contains(RenameFlags::RENAME_NOREPLACE),
+        );
         #[cfg(target_os = "macos")]
-        let mode = MoveEntryMode::CanReplace;
-        #[cfg(not(target_os = "macos"))]
-        let mode = if flags.contains(fuser::RenameFlags::RENAME_NOREPLACE) {
+        let (exchange, no_replace) = (
+            flags.contains(RenameFlags::RENAME_SWAP),
+            flags.contains(RenameFlags::RENAME_EXCL),
+        );
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        let (exchange, no_replace) = (false, false);
+
+        // Cannot do both at the same time.
+        if exchange && no_replace {
+            reply.manual().error(Errno::EINVAL);
+            return;
+        }
+
+        let mode = if no_replace {
             MoveEntryMode::NoReplace
-        } else if flags.contains(fuser::RenameFlags::RENAME_EXCHANGE) {
+        } else if exchange {
             MoveEntryMode::Exchange
         } else {
             MoveEntryMode::CanReplace
