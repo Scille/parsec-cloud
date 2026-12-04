@@ -3120,6 +3120,148 @@ fn struct_file_stat_rs_to_js(rs_obj: libparsec::FileStat) -> Result<JsValue, JsV
     Ok(js_obj)
 }
 
+// FileTimelineMove
+
+#[allow(dead_code)]
+fn struct_file_timeline_move_js_to_rs(
+    obj: JsValue,
+) -> Result<libparsec::FileTimelineMove, JsValue> {
+    let previous_parent = {
+        let js_val = Reflect::get(&obj, &"previousParent".into())?;
+        js_val
+            .dyn_into::<JsString>()
+            .ok()
+            .and_then(|s| s.as_string())
+            .ok_or_else(|| TypeError::new("Not a string"))
+            .and_then(|x| {
+                let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                    libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                };
+                custom_from_rs_string(x).map_err(|e| {
+                    #[allow(clippy::useless_asref)]
+                    TypeError::new(e.as_ref())
+                })
+            })?
+    };
+    let previous_parent_name = {
+        let js_val = Reflect::get(&obj, &"previousParentName".into())?;
+        if js_val.is_null() {
+            None
+        } else {
+            Some(
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<_, _> {
+                            s.parse::<libparsec::EntryName>().map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?,
+            )
+        }
+    };
+    let parent = {
+        let js_val = Reflect::get(&obj, &"parent".into())?;
+        js_val
+            .dyn_into::<JsString>()
+            .ok()
+            .and_then(|s| s.as_string())
+            .ok_or_else(|| TypeError::new("Not a string"))
+            .and_then(|x| {
+                let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                    libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                };
+                custom_from_rs_string(x).map_err(|e| {
+                    #[allow(clippy::useless_asref)]
+                    TypeError::new(e.as_ref())
+                })
+            })?
+    };
+    let parent_name = {
+        let js_val = Reflect::get(&obj, &"parentName".into())?;
+        if js_val.is_null() {
+            None
+        } else {
+            Some(
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<_, _> {
+                            s.parse::<libparsec::EntryName>().map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?,
+            )
+        }
+    };
+    Ok(libparsec::FileTimelineMove {
+        previous_parent,
+        previous_parent_name,
+        parent,
+        parent_name,
+    })
+}
+
+#[allow(dead_code)]
+fn struct_file_timeline_move_rs_to_js(
+    rs_obj: libparsec::FileTimelineMove,
+) -> Result<JsValue, JsValue> {
+    let js_obj = Object::new().into();
+    let js_previous_parent = JsValue::from_str(
+        {
+            let custom_to_rs_string =
+                |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+            match custom_to_rs_string(rs_obj.previous_parent) {
+                Ok(ok) => ok,
+                #[allow(clippy::unnecessary_to_owned)]
+                Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+            }
+        }
+        .as_ref(),
+    );
+    Reflect::set(&js_obj, &"previousParent".into(), &js_previous_parent)?;
+    let js_previous_parent_name = match rs_obj.previous_parent_name {
+        Some(val) => JsValue::from_str(val.as_ref()),
+        None => JsValue::NULL,
+    };
+    Reflect::set(
+        &js_obj,
+        &"previousParentName".into(),
+        &js_previous_parent_name,
+    )?;
+    let js_parent = JsValue::from_str(
+        {
+            let custom_to_rs_string =
+                |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+            match custom_to_rs_string(rs_obj.parent) {
+                Ok(ok) => ok,
+                #[allow(clippy::unnecessary_to_owned)]
+                Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+            }
+        }
+        .as_ref(),
+    );
+    Reflect::set(&js_obj, &"parent".into(), &js_parent)?;
+    let js_parent_name = match rs_obj.parent_name {
+        Some(val) => JsValue::from_str(val.as_ref()),
+        None => JsValue::NULL,
+    };
+    Reflect::set(&js_obj, &"parentName".into(), &js_parent_name)?;
+    Ok(js_obj)
+}
+
 // HumanHandle
 
 #[allow(dead_code)]
@@ -14518,6 +14660,582 @@ fn variant_entry_stat_rs_to_js(rs_obj: libparsec::EntryStat) -> Result<JsValue, 
     Ok(js_obj)
 }
 
+// FileTimelineEntry
+
+#[allow(dead_code)]
+fn variant_file_timeline_entry_js_to_rs(
+    obj: JsValue,
+) -> Result<libparsec::FileTimelineEntry, JsValue> {
+    let tag = Reflect::get(&obj, &"tag".into())?;
+    let tag = tag
+        .as_string()
+        .ok_or_else(|| JsValue::from(TypeError::new("tag isn't a string")))?;
+    match tag.as_str() {
+        "FileTimelineEntryCreated" => {
+            let timestamp = {
+                let js_val = Reflect::get(&obj, &"timestamp".into())?;
+                {
+                    let v = js_val.dyn_into::<Number>()?.value_of();
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    let v = custom_from_rs_f64(v).map_err(TypeError::new)?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            let author = {
+                let js_val = Reflect::get(&obj, &"author".into())?;
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<libparsec::DeviceID, _> {
+                            libparsec::DeviceID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?
+            };
+            let entry_id = {
+                let js_val = Reflect::get(&obj, &"entryId".into())?;
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                            libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?
+            };
+            let version = {
+                let js_val = Reflect::get(&obj, &"version".into())?;
+                {
+                    let v = js_val
+                        .dyn_into::<Number>()
+                        .map_err(|_| TypeError::new("Not a number"))?
+                        .value_of();
+                    if v < (u32::MIN as f64) || (u32::MAX as f64) < v {
+                        return Err(JsValue::from(TypeError::new("Not an u32 number")));
+                    }
+                    v as u32
+                }
+            };
+            let occurred_at = {
+                let js_val = Reflect::get(&obj, &"occurredAt".into())?;
+                {
+                    let v = js_val.dyn_into::<Number>()?.value_of();
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    let v = custom_from_rs_f64(v).map_err(TypeError::new)?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            let size = {
+                let js_val = Reflect::get(&obj, &"size".into())?;
+                {
+                    let v = u64::try_from(js_val)
+                        .map_err(|_| TypeError::new("Not a BigInt representing an u64 number"))?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            Ok(libparsec::FileTimelineEntry::Created {
+                timestamp,
+                author,
+                entry_id,
+                version,
+                occurred_at,
+                size,
+            })
+        }
+        "FileTimelineEntryModified" => {
+            let timestamp = {
+                let js_val = Reflect::get(&obj, &"timestamp".into())?;
+                {
+                    let v = js_val.dyn_into::<Number>()?.value_of();
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    let v = custom_from_rs_f64(v).map_err(TypeError::new)?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            let author = {
+                let js_val = Reflect::get(&obj, &"author".into())?;
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<libparsec::DeviceID, _> {
+                            libparsec::DeviceID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?
+            };
+            let entry_id = {
+                let js_val = Reflect::get(&obj, &"entryId".into())?;
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                            libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?
+            };
+            let version = {
+                let js_val = Reflect::get(&obj, &"version".into())?;
+                {
+                    let v = js_val
+                        .dyn_into::<Number>()
+                        .map_err(|_| TypeError::new("Not a number"))?
+                        .value_of();
+                    if v < (u32::MIN as f64) || (u32::MAX as f64) < v {
+                        return Err(JsValue::from(TypeError::new("Not an u32 number")));
+                    }
+                    v as u32
+                }
+            };
+            let occurred_at = {
+                let js_val = Reflect::get(&obj, &"occurredAt".into())?;
+                {
+                    let v = js_val.dyn_into::<Number>()?.value_of();
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    let v = custom_from_rs_f64(v).map_err(TypeError::new)?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            let size = {
+                let js_val = Reflect::get(&obj, &"size".into())?;
+                {
+                    let v = u64::try_from(js_val)
+                        .map_err(|_| TypeError::new("Not a BigInt representing an u64 number"))?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            let previous_size = {
+                let js_val = Reflect::get(&obj, &"previousSize".into())?;
+                if js_val.is_null() {
+                    None
+                } else {
+                    Some({
+                        let v = u64::try_from(js_val).map_err(|_| {
+                            TypeError::new("Not a BigInt representing an u64 number")
+                        })?;
+                        #[allow(clippy::let_and_return)]
+                        v
+                    })
+                }
+            };
+            let moved = {
+                let js_val = Reflect::get(&obj, &"moved".into())?;
+                if js_val.is_null() {
+                    None
+                } else {
+                    Some(struct_file_timeline_move_js_to_rs(js_val)?)
+                }
+            };
+            Ok(libparsec::FileTimelineEntry::Modified {
+                timestamp,
+                author,
+                entry_id,
+                version,
+                occurred_at,
+                size,
+                previous_size,
+                moved,
+            })
+        }
+        "FileTimelineEntryReplaced" => {
+            let timestamp = {
+                let js_val = Reflect::get(&obj, &"timestamp".into())?;
+                {
+                    let v = js_val.dyn_into::<Number>()?.value_of();
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    let v = custom_from_rs_f64(v).map_err(TypeError::new)?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            let author = {
+                let js_val = Reflect::get(&obj, &"author".into())?;
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<libparsec::DeviceID, _> {
+                            libparsec::DeviceID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?
+            };
+            let entry_id = {
+                let js_val = Reflect::get(&obj, &"entryId".into())?;
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                            libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?
+            };
+            let version = {
+                let js_val = Reflect::get(&obj, &"version".into())?;
+                {
+                    let v = js_val
+                        .dyn_into::<Number>()
+                        .map_err(|_| TypeError::new("Not a number"))?
+                        .value_of();
+                    if v < (u32::MIN as f64) || (u32::MAX as f64) < v {
+                        return Err(JsValue::from(TypeError::new("Not an u32 number")));
+                    }
+                    v as u32
+                }
+            };
+            let occurred_at = {
+                let js_val = Reflect::get(&obj, &"occurredAt".into())?;
+                {
+                    let v = js_val.dyn_into::<Number>()?.value_of();
+                    let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                        libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                            .map_err(|_| "Out-of-bound datetime")
+                    };
+                    let v = custom_from_rs_f64(v).map_err(TypeError::new)?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            let size = {
+                let js_val = Reflect::get(&obj, &"size".into())?;
+                {
+                    let v = u64::try_from(js_val)
+                        .map_err(|_| TypeError::new("Not a BigInt representing an u64 number"))?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            let previous_entry_id = {
+                let js_val = Reflect::get(&obj, &"previousEntryId".into())?;
+                js_val
+                    .dyn_into::<JsString>()
+                    .ok()
+                    .and_then(|s| s.as_string())
+                    .ok_or_else(|| TypeError::new("Not a string"))
+                    .and_then(|x| {
+                        let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                            libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+                        };
+                        custom_from_rs_string(x).map_err(|e| {
+                            #[allow(clippy::useless_asref)]
+                            TypeError::new(e.as_ref())
+                        })
+                    })?
+            };
+            let previous_size = {
+                let js_val = Reflect::get(&obj, &"previousSize".into())?;
+                {
+                    let v = u64::try_from(js_val)
+                        .map_err(|_| TypeError::new("Not a BigInt representing an u64 number"))?;
+                    #[allow(clippy::let_and_return)]
+                    v
+                }
+            };
+            Ok(libparsec::FileTimelineEntry::Replaced {
+                timestamp,
+                author,
+                entry_id,
+                version,
+                occurred_at,
+                size,
+                previous_entry_id,
+                previous_size,
+            })
+        }
+        _ => Err(JsValue::from(TypeError::new(
+            "Object is not a FileTimelineEntry",
+        ))),
+    }
+}
+
+#[allow(dead_code)]
+fn variant_file_timeline_entry_rs_to_js(
+    rs_obj: libparsec::FileTimelineEntry,
+) -> Result<JsValue, JsValue> {
+    let js_obj = Object::new().into();
+    match rs_obj {
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::FileTimelineEntry::Created {
+            timestamp,
+            author,
+            entry_id,
+            version,
+            occurred_at,
+            size,
+            ..
+        } => {
+            Reflect::set(&js_obj, &"tag".into(), &"FileTimelineEntryCreated".into())?;
+            let js_timestamp = {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                let v = match custom_to_rs_f64(timestamp) {
+                    Ok(ok) => ok,
+                    Err(err) => return Err(JsValue::from(TypeError::new(err))),
+                };
+                JsValue::from(v)
+            };
+            Reflect::set(&js_obj, &"timestamp".into(), &js_timestamp)?;
+            let js_author = JsValue::from_str(
+                {
+                    let custom_to_rs_string =
+                        |x: libparsec::DeviceID| -> Result<String, &'static str> { Ok(x.hex()) };
+                    match custom_to_rs_string(author) {
+                        Ok(ok) => ok,
+                        #[allow(clippy::unnecessary_to_owned)]
+                        Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+                    }
+                }
+                .as_ref(),
+            );
+            Reflect::set(&js_obj, &"author".into(), &js_author)?;
+            let js_entry_id = JsValue::from_str(
+                {
+                    let custom_to_rs_string =
+                        |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+                    match custom_to_rs_string(entry_id) {
+                        Ok(ok) => ok,
+                        #[allow(clippy::unnecessary_to_owned)]
+                        Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+                    }
+                }
+                .as_ref(),
+            );
+            Reflect::set(&js_obj, &"entryId".into(), &js_entry_id)?;
+            let js_version = JsValue::from(version);
+            Reflect::set(&js_obj, &"version".into(), &js_version)?;
+            let js_occurred_at = {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                let v = match custom_to_rs_f64(occurred_at) {
+                    Ok(ok) => ok,
+                    Err(err) => return Err(JsValue::from(TypeError::new(err))),
+                };
+                JsValue::from(v)
+            };
+            Reflect::set(&js_obj, &"occurredAt".into(), &js_occurred_at)?;
+            let js_size = JsValue::from(size);
+            Reflect::set(&js_obj, &"size".into(), &js_size)?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::FileTimelineEntry::Modified {
+            timestamp,
+            author,
+            entry_id,
+            version,
+            occurred_at,
+            size,
+            previous_size,
+            moved,
+            ..
+        } => {
+            Reflect::set(&js_obj, &"tag".into(), &"FileTimelineEntryModified".into())?;
+            let js_timestamp = {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                let v = match custom_to_rs_f64(timestamp) {
+                    Ok(ok) => ok,
+                    Err(err) => return Err(JsValue::from(TypeError::new(err))),
+                };
+                JsValue::from(v)
+            };
+            Reflect::set(&js_obj, &"timestamp".into(), &js_timestamp)?;
+            let js_author = JsValue::from_str(
+                {
+                    let custom_to_rs_string =
+                        |x: libparsec::DeviceID| -> Result<String, &'static str> { Ok(x.hex()) };
+                    match custom_to_rs_string(author) {
+                        Ok(ok) => ok,
+                        #[allow(clippy::unnecessary_to_owned)]
+                        Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+                    }
+                }
+                .as_ref(),
+            );
+            Reflect::set(&js_obj, &"author".into(), &js_author)?;
+            let js_entry_id = JsValue::from_str(
+                {
+                    let custom_to_rs_string =
+                        |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+                    match custom_to_rs_string(entry_id) {
+                        Ok(ok) => ok,
+                        #[allow(clippy::unnecessary_to_owned)]
+                        Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+                    }
+                }
+                .as_ref(),
+            );
+            Reflect::set(&js_obj, &"entryId".into(), &js_entry_id)?;
+            let js_version = JsValue::from(version);
+            Reflect::set(&js_obj, &"version".into(), &js_version)?;
+            let js_occurred_at = {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                let v = match custom_to_rs_f64(occurred_at) {
+                    Ok(ok) => ok,
+                    Err(err) => return Err(JsValue::from(TypeError::new(err))),
+                };
+                JsValue::from(v)
+            };
+            Reflect::set(&js_obj, &"occurredAt".into(), &js_occurred_at)?;
+            let js_size = JsValue::from(size);
+            Reflect::set(&js_obj, &"size".into(), &js_size)?;
+            let js_previous_size = match previous_size {
+                Some(val) => JsValue::from(val),
+                None => JsValue::NULL,
+            };
+            Reflect::set(&js_obj, &"previousSize".into(), &js_previous_size)?;
+            let js_moved = match moved {
+                Some(val) => struct_file_timeline_move_rs_to_js(val)?,
+                None => JsValue::NULL,
+            };
+            Reflect::set(&js_obj, &"moved".into(), &js_moved)?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::FileTimelineEntry::Replaced {
+            timestamp,
+            author,
+            entry_id,
+            version,
+            occurred_at,
+            size,
+            previous_entry_id,
+            previous_size,
+            ..
+        } => {
+            Reflect::set(&js_obj, &"tag".into(), &"FileTimelineEntryReplaced".into())?;
+            let js_timestamp = {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                let v = match custom_to_rs_f64(timestamp) {
+                    Ok(ok) => ok,
+                    Err(err) => return Err(JsValue::from(TypeError::new(err))),
+                };
+                JsValue::from(v)
+            };
+            Reflect::set(&js_obj, &"timestamp".into(), &js_timestamp)?;
+            let js_author = JsValue::from_str(
+                {
+                    let custom_to_rs_string =
+                        |x: libparsec::DeviceID| -> Result<String, &'static str> { Ok(x.hex()) };
+                    match custom_to_rs_string(author) {
+                        Ok(ok) => ok,
+                        #[allow(clippy::unnecessary_to_owned)]
+                        Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+                    }
+                }
+                .as_ref(),
+            );
+            Reflect::set(&js_obj, &"author".into(), &js_author)?;
+            let js_entry_id = JsValue::from_str(
+                {
+                    let custom_to_rs_string =
+                        |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+                    match custom_to_rs_string(entry_id) {
+                        Ok(ok) => ok,
+                        #[allow(clippy::unnecessary_to_owned)]
+                        Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+                    }
+                }
+                .as_ref(),
+            );
+            Reflect::set(&js_obj, &"entryId".into(), &js_entry_id)?;
+            let js_version = JsValue::from(version);
+            Reflect::set(&js_obj, &"version".into(), &js_version)?;
+            let js_occurred_at = {
+                let custom_to_rs_f64 = |dt: libparsec::DateTime| -> Result<f64, &'static str> {
+                    Ok((dt.as_timestamp_micros() as f64) / 1_000_000f64)
+                };
+                let v = match custom_to_rs_f64(occurred_at) {
+                    Ok(ok) => ok,
+                    Err(err) => return Err(JsValue::from(TypeError::new(err))),
+                };
+                JsValue::from(v)
+            };
+            Reflect::set(&js_obj, &"occurredAt".into(), &js_occurred_at)?;
+            let js_size = JsValue::from(size);
+            Reflect::set(&js_obj, &"size".into(), &js_size)?;
+            let js_previous_entry_id = JsValue::from_str(
+                {
+                    let custom_to_rs_string =
+                        |x: libparsec::VlobID| -> Result<String, &'static str> { Ok(x.hex()) };
+                    match custom_to_rs_string(previous_entry_id) {
+                        Ok(ok) => ok,
+                        #[allow(clippy::unnecessary_to_owned)]
+                        Err(err) => return Err(JsValue::from(TypeError::new(&err.to_string()))),
+                    }
+                }
+                .as_ref(),
+            );
+            Reflect::set(&js_obj, &"previousEntryId".into(), &js_previous_entry_id)?;
+            let js_previous_size = JsValue::from(previous_size);
+            Reflect::set(&js_obj, &"previousSize".into(), &js_previous_size)?;
+        }
+    }
+    Ok(js_obj)
+}
+
 // GetServerConfigError
 
 #[allow(dead_code)]
@@ -23996,6 +24714,100 @@ fn variant_workspace_is_file_content_local_error_rs_to_js(
     Ok(js_obj)
 }
 
+// WorkspaceListFileTimelineError
+
+#[allow(dead_code)]
+fn variant_workspace_list_file_timeline_error_rs_to_js(
+    rs_obj: libparsec::WorkspaceListFileTimelineError,
+) -> Result<JsValue, JsValue> {
+    let js_obj = Object::new().into();
+    let js_display = &rs_obj.to_string();
+    Reflect::set(&js_obj, &"error".into(), &js_display.into())?;
+    match rs_obj {
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::EntryIsFolder { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorEntryIsFolder".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::EntryNotFound { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorEntryNotFound".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::Internal { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorInternal".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::InvalidCertificate { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorInvalidCertificate".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::InvalidKeysBundle { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorInvalidKeysBundle".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::InvalidManifest { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorInvalidManifest".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::NoRealmAccess { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorNoRealmAccess".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::Offline { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorOffline".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::RealmDeleted { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorRealmDeleted".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceListFileTimelineError::Stopped { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceListFileTimelineErrorStopped".into(),
+            )?;
+        }
+    }
+    Ok(js_obj)
+}
+
 // WorkspaceMountError
 
 #[allow(dead_code)]
@@ -28061,9 +28873,7 @@ pub fn clientListFrozenUsers(client_handle: u32) -> Promise {
                                     Ok(ok) => ok,
                                     #[allow(clippy::unnecessary_to_owned)]
                                     Err(err) => {
-                                        return Err(JsValue::from(TypeError::new(
-                                            &err.to_string(),
-                                        )));
+                                        return Err(JsValue::from(TypeError::new(&err.to_string())));
                                     }
                                 }
                             }
@@ -33121,6 +33931,48 @@ pub fn workspaceIsFileContentLocal(workspace: u32, path: String) -> Promise {
                 let js_obj = Object::new().into();
                 Reflect::set(&js_obj, &"ok".into(), &false.into())?;
                 let js_err = variant_workspace_is_file_content_local_error_rs_to_js(err)?;
+                Reflect::set(&js_obj, &"error".into(), &js_err)?;
+                js_obj
+            }
+        })
+    }))
+}
+
+// workspace_list_file_timeline
+#[allow(non_snake_case)]
+#[wasm_bindgen]
+pub fn workspaceListFileTimeline(workspace: u32, entry_id: String) -> Promise {
+    future_to_promise(libparsec::WithTaskIDFuture::from(async move {
+        let entry_id = {
+            let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+            };
+            custom_from_rs_string(entry_id).map_err(|e| {
+                #[allow(clippy::useless_asref)]
+                TypeError::new(e.as_ref())
+            })
+        }?;
+        let ret = libparsec::workspace_list_file_timeline(workspace, entry_id).await;
+        Ok(match ret {
+            Ok(value) => {
+                let js_obj = Object::new().into();
+                Reflect::set(&js_obj, &"ok".into(), &true.into())?;
+                let js_value = {
+                    // Array::new_with_length allocates with `undefined` value, that's why we `set` value
+                    let js_array = Array::new_with_length(value.len() as u32);
+                    for (i, elem) in value.into_iter().enumerate() {
+                        let js_elem = variant_file_timeline_entry_rs_to_js(elem)?;
+                        js_array.set(i as u32, js_elem);
+                    }
+                    js_array.into()
+                };
+                Reflect::set(&js_obj, &"value".into(), &js_value)?;
+                js_obj
+            }
+            Err(err) => {
+                let js_obj = Object::new().into();
+                Reflect::set(&js_obj, &"ok".into(), &false.into())?;
+                let js_err = variant_workspace_list_file_timeline_error_rs_to_js(err)?;
                 Reflect::set(&js_obj, &"error".into(), &js_err)?;
                 js_obj
             }
