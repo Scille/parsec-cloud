@@ -18,7 +18,7 @@ use libparsec_client::workspace::{
 use libparsec_types::prelude::*;
 
 use super::inode::{INodeNo, InodesManager};
-use fuser::{Errno, Generation, InitFlags, Request};
+use fuser::{Errno, Generation, InitFlags, Owner, Request};
 
 /// Validity timeout set to zero to prevent FUSE from doing caching logic on it.
 /// This is because FUSE caching is not aware of external modification (i.e. sync
@@ -378,8 +378,8 @@ impl fuser::Filesystem for Filesystem {
         log::debug!("[FUSE] lookup(parent: {parent:#x?}, name: {name:?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyEntry);
 
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = req.uid().expect("should not be idmapped mount");
+        let gid = req.gid().expect("should not be idmapped mount");
         let name = match os_name_to_entry_name(name) {
             Ok(name) => name,
             Err(EntryNameError::NameTooLong) => {
@@ -489,8 +489,8 @@ impl fuser::Filesystem for Filesystem {
         log::debug!("[FUSE] getattr(ino: {ino:#x?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyAttr);
 
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = req.uid().expect("should not be idmapped mount");
+        let gid = req.gid().expect("should not be idmapped mount");
         let path = self
             .inodes
             .lock()
@@ -510,18 +510,19 @@ impl fuser::Filesystem for Filesystem {
 
     fn mkdir(
         &self,
-        req: &Request,
+        _req: &Request,
         parent: INodeNo,
         name: &std::ffi::OsStr,
         _mode: u32,
         _umask: u32,
+        owner: Owner,
         reply: fuser::ReplyEntry,
     ) {
         log::debug!("[FUSE] mkdir(parent: {parent:#x?}, name: {name:?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyEntry);
 
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = owner.uid;
+        let gid = owner.gid;
         let name = match os_name_to_entry_name(name) {
             Ok(name) => name,
             Err(EntryNameError::NameTooLong) => {
@@ -727,6 +728,7 @@ impl fuser::Filesystem for Filesystem {
         dst_parent: INodeNo,
         dst_name: &std::ffi::OsStr,
         flags: fuser::RenameFlags,
+        _owner: Option<Owner>,
         reply: fuser::ReplyEmpty,
     ) {
         log::debug!(
@@ -821,7 +823,14 @@ impl fuser::Filesystem for Filesystem {
     }
 
     // Note flags doesn't contains O_CREAT, O_EXCL, O_NOCTTY and O_TRUNC
-    fn open(&self, _req: &Request, ino: INodeNo, flags: fuser::OpenFlags, reply: fuser::ReplyOpen) {
+    fn open(
+        &self,
+        _req: &Request,
+        ino: INodeNo,
+        flags: fuser::OpenFlags,
+        _kill_suid_gid: bool,
+        reply: fuser::ReplyOpen,
+    ) {
         log::debug!("[FUSE] open(ino: {ino:#x?}, flags: {flags:#x?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyOpen);
 
@@ -903,20 +912,22 @@ impl fuser::Filesystem for Filesystem {
     // Note flags doesn't contains O_NOCTTY
     fn create(
         &self,
-        req: &Request,
+        _req: &Request,
         parent: INodeNo,
         name: &std::ffi::OsStr,
         // Mode & umask are for the file creation, but we don't support them
         _mode: u32,
         _umask: u32,
         flags: i32,
+        _kill_suid_gid: bool,
+        owner: Owner,
         reply: fuser::ReplyCreate,
     ) {
         log::debug!("[FUSE] create(parent: {parent:#x?}, name: {name:?}, flags: {flags:#x?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyCreate);
 
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = owner.uid;
+        let gid = owner.gid;
         let name = match os_name_to_entry_name(name) {
             Ok(name) => name,
             Err(EntryNameError::NameTooLong) => {
@@ -1056,6 +1067,7 @@ impl fuser::Filesystem for Filesystem {
         _chgtime: Option<std::time::SystemTime>,
         _bkuptime: Option<std::time::SystemTime>,
         flags: Option<fuser::BsdFileFlags>,
+        _kill_suid_gid: bool,
         reply: fuser::ReplyAttr,
     ) {
         log::debug!(
@@ -1063,8 +1075,8 @@ impl fuser::Filesystem for Filesystem {
             gid: {gid:?}, size: {size:?}, fh: {fh:?}, flags: {flags:?})"
         );
         let reply = reply_on_drop_guard!(reply, fuser::ReplyAttr);
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = req.uid().expect("should not be idmapped mount");
+        let gid = req.gid().expect("should not be idmapped mount");
 
         if let Some(size) = size {
             // Truncate file by file descriptor
@@ -1530,8 +1542,8 @@ impl fuser::Filesystem for Filesystem {
             unsafe { Arc::from_raw(ptr) }
         };
 
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = req.uid().expect("should not be idmapped mount");
+        let gid = req.gid().expect("should not be idmapped mount");
         let ops = self.ops.clone();
         let inodes = self.inodes.clone();
         let is_read_only = self.is_read_only;

@@ -1,5 +1,4 @@
 aapt
-autoexamples
 ABCDEFGHJKLMNPQRSTUVWXYZ
 ABNF
 aconnect
@@ -26,6 +25,7 @@ asynchronousness
 asyncness
 authurl
 autobuild
+autoexamples
 autohiding
 autonumber
 autouse
@@ -101,8 +101,8 @@ dirhtml
 DIROPS
 distdir
 doctests
-doctrees
 doctree
+doctrees
 Dorg
 doseq
 dotgraphs
@@ -164,6 +164,7 @@ homoglyph
 HOTP
 htmlcov
 humantime
+idmapped
 ilbm
 imgconverter
 imgs

@@ -218,8 +218,8 @@ impl fuser::Filesystem for Filesystem {
         log::debug!("[FUSE] lookup(parent: {parent:#x?}, name: {name:?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyEntry);
 
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = req.uid().expect("should not be idmapped mount");
+        let gid = req.gid().expect("should not be idmapped mount");
         let name = match os_name_to_entry_name(name) {
             Ok(name) => name,
             Err(EntryNameError::NameTooLong) => {
@@ -331,8 +331,8 @@ impl fuser::Filesystem for Filesystem {
         log::debug!("[FUSE] getattr(ino: {ino:#x?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyAttr);
 
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = req.uid().expect("should not be idmapped mount");
+        let gid = req.gid().expect("should not be idmapped mount");
         let path = self
             .inodes
             .lock()
@@ -372,7 +372,14 @@ impl fuser::Filesystem for Filesystem {
     }
 
     // Note flags doesn't contains O_CREAT, O_EXCL, O_NOCTTY and O_TRUNC
-    fn open(&self, _req: &Request, ino: INodeNo, flags: fuser::OpenFlags, reply: fuser::ReplyOpen) {
+    fn open(
+        &self,
+        _req: &Request,
+        ino: INodeNo,
+        flags: fuser::OpenFlags,
+        _kill_suid_gid: bool,
+        reply: fuser::ReplyOpen,
+    ) {
         log::debug!("[FUSE] open(ino: {ino:#x?}, flags: {flags:#x?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyOpen);
 
@@ -601,8 +608,8 @@ impl fuser::Filesystem for Filesystem {
             unsafe { Arc::from_raw(ptr) }
         };
 
-        let uid = req.uid();
-        let gid = req.gid();
+        let uid = req.uid().expect("should not be idmapped mount");
+        let gid = req.gid().expect("should not be idmapped mount");
         let ops = self.ops.clone();
         let inodes = self.inodes.clone();
         self.tokio_handle.spawn(async move {
