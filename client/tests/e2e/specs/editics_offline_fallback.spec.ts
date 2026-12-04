@@ -39,6 +39,7 @@ msTest.describe(() => {
               userProfileOutsiderAllowed: false,
               activeUsersLimit: { tag: 'ActiveUsersLimitLimitedTo', x1: 5 },
               realmMinimumArchivingPeriodBeforeDeletion: 1200,
+              editicsServerUrls: [],
             },
             isServerOnline: false, // Here!
             isOrganizationExpired: false,
