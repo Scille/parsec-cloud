@@ -11,6 +11,7 @@
       <ion-icon
         :icon="chevronBack"
         class="back-button__icon"
+        :class="{ 'button-icon-left': !short && isLargeDisplay }"
       />
       <ion-label
         v-if="!short && isLargeDisplay"
@@ -69,10 +70,6 @@ async function goBack(): Promise<void> {
 
   &__icon {
     font-size: 1.375rem;
-  }
-
-  &__label {
-    margin-left: 0.625rem;
   }
 }
 
