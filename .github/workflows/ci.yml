@@ -188,8 +188,8 @@ jobs:
       - name: Patch pre-commit for line-ending
         id: patched-pre-commit-config
         run: |
-          # We use the patched files as cache key,
-          # But it only work if it's a child of GITHUB_WORKSPACE
+          # We use the patched file as cache key,
+          # but it only works if it's a child of GITHUB_WORKSPACE
           TEMP_FILE=${{ github.workspace }}/.pre-commit-config.patched.yaml
           sed '/id: mixed-line-ending/a\        args: [ --fix=lf ]' .pre-commit-config.yaml > $TEMP_FILE
           diff --unified .pre-commit-config.yaml $TEMP_FILE || true
@@ -213,7 +213,7 @@ jobs:
       # - `eslint`: Requires to have the Javascript GUI project installed, so run
       #   instead in `test-web-app`.
       # - `powrap`: Run in `docs`
-      - uses: ./.github/actions/use-pre-commit
+      - uses: ./.github/actions/use-prek
         with:
           config-file: ${{ steps.patched-pre-commit-config.outputs.path }}
         env:

@@ -1,5 +1,5 @@
-name: pre-commit
-description: install & run-precommit
+name: Prek
+description: install & run Prek
 
 inputs:
   extra-args:
@@ -41,6 +41,7 @@ runs:
       run: |
         (echo -n path=; prek cache dir ) | tee -a $GITHUB_OUTPUT
         echo "key=prek-0-${{ hashFiles(inputs.config-file) }}" | tee -a $GITHUB_OUTPUT
+        echo "restore-key=prek-0-" | tee -a $GITHUB_OUTPUT
 
     - name: Restore prek cache
       id: cache-prek
@@ -48,7 +49,9 @@ runs:
       with:
         key: ${{ steps.cache.outputs.key }}
         path: ${{ steps.cache.outputs.path }}
+        restore-keys: ${{ steps.cache.outputs.restore-key }}
 
+    # Download configured hook repositories and prepare their environments
     - name: Prepare env
       shell: bash
       run: |
@@ -62,7 +65,7 @@ runs:
         key: ${{ steps.cache.outputs.key }}
         path: ${{ steps.cache.outputs.path }}
 
-    - name: Minimal pre-commit work
+    - name: Minimal Prek work
       id: suggested-run
       shell: bash
       run: |

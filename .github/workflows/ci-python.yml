@@ -166,7 +166,7 @@ jobs:
 
       - name: Install pre-commit
         id: pre-commit
-        uses: ./.github/actions/use-pre-commit
+        uses: ./.github/actions/use-prek
         with:
           install-only: true
 
