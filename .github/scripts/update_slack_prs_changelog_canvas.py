@@ -1,5 +1,10 @@
 #!/usr/bin/env python
 # Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
+# /// script
+# dependencies = [
+#    "pydantic>=2.12.4, <3",
+# ]
+# ///
 
 """
 Update the Slack canvas used to redact the WIP changelog.
@@ -49,21 +54,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import urllib.request
 from typing import Any
 
+from pydantic import BaseModel
+
 SLACK_API_URL = "https://scille.slack.com/api"
-
-PRS_HEADING = "## PRs"
-CHANGELOG_HEADING = "## Changelog"
-
-# Match a task list item, e.g. `- [ ] [Some title](https://github.com/.../pull/123)`
-# or - [ ] →`releases/2.19` [Some title](https://github.com/.../pull/123)
-PR_LINE_RE = re.compile(
-    r"^\s*[-*]\s+\[(?P<checked>[ xX])\]\s+(?:→`(?P<target>\S+)`\s+)?\[(?P<title>.*?)\]\((?P<url>\S+)\)\s*$"
-)
 
 
 def _required_env(name: str) -> str:
@@ -78,38 +75,32 @@ def _required_env(name: str) -> str:
 # ----------------------------------------------------------------------------- #
 
 
-def parse_existing_canvas(existing_markdown: str) -> tuple[list[str], str]:
+class PRData(BaseModel):
     """
-    Extract the existing PR lines and the changelog section from the current
-    canvas markdown.
-
-    Returns a tuple `(pr_lines, changelog)` where `changelog` is the raw text
-    of the `## Changelog` section (empty string if not present).
+    https://docs.github.com/en/webhooks/webhook-events-and-payloads?actionType=closed#pull_request
     """
-    pr_lines: list[str] = []
-    changelog_lines: list[str] = []
-    in_changelog = False
-    for line in existing_markdown.splitlines():
-        if line.strip() == CHANGELOG_HEADING:
-            in_changelog = True
-            continue
-        if in_changelog:
-            changelog_lines.append(line)
-        elif line.strip() == PRS_HEADING:
-            continue
-        elif PR_LINE_RE.match(line):
-            pr_lines.append(line)
 
-    changelog = "\n".join(changelog_lines).strip("\n")
-    return pr_lines, changelog
+    title: str
+    html_url: str
+    base: PRBase
+    user: GitHubUser
+    commits: int
+    additions: int
+    deletions: int
+    changed_files: int
 
 
-def build_canvas_markdown(
-    existing_markdown: str,
-    pr_title: str,
-    pr_url: str,
-    pr_target: str,
-) -> str:
+class PRBase(BaseModel):
+    ref: str
+
+
+class GitHubUser(BaseModel):
+    name: str | None = None
+    login: str
+    html_url: str
+
+
+def build_canvas_markdown(existing_markdown: str, data: PRData) -> str:
     """
     Build the new canvas markdown:
     - keep the existing PR lines as-is (in particular their checked state),
@@ -120,18 +111,22 @@ def build_canvas_markdown(
     Any other content on the canvas (text outside the two sections, or
     non-checkbox lines inside the `## PRs` section) is dropped.
     """
-    pr_lines, changelog = parse_existing_canvas(existing_markdown)
-    existing_urls = {match.group("url") for line in pr_lines if (match := PR_LINE_RE.match(line))}
 
-    if pr_url not in existing_urls:
+    lines = existing_markdown.splitlines()[
+        2:
+    ]  # Skip the first 2 lines that are the canvas title repeated 2 times
+
+    if data.html_url not in existing_markdown:
         # Escape brackets so that a PR title cannot break out of the link
         # syntax and inject arbitrary markdown into the canvas.
-        escaped_title = pr_title.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
-        prefix = "" if pr_target == "master" else f"→`{pr_target}` "
-        pr_lines.append(f"- [ ] {prefix}[{escaped_title}]({pr_url})")
+        escaped_title = data.title.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
+        prefix = "" if data.base.ref == "master" else f"→`{data.base.ref}` "
+        lines.append(
+            f"- [ ] {prefix}[{escaped_title}]({data.html_url}) by [{data.user.name or data.user.login}]({data.user.html_url})\n"
+            f"    (`{data.additions:+4},{-data.deletions:+4}`, commits: `{data.commits}`, files: `{data.changed_files}`)"
+        )
 
-    parts = [PRS_HEADING, *pr_lines, "", CHANGELOG_HEADING, changelog.rstrip()]
-    return "\n".join(parts).rstrip() + "\n"
+    return "\n".join(lines)
 
 
 # ----------------------------------------------------------------------------- #
@@ -205,14 +200,14 @@ def main() -> int:
     args = parser.parse_args()
 
     canvas_id = _required_env("SLACK_CHANGELOG_CANVAS_ID")
-    pr_title = _required_env("PR_TITLE")
-    pr_url = _required_env("PR_URL")
-    pr_target = _required_env("PR_TARGET")
+    raw_pr_data = _required_env("PR_DATA")
+
+    pr_data = PRData.model_validate_json(raw_pr_data)
 
     slack_token = _required_env("SLACK_BOT_TOKEN") if not args.dry_run else "<dummy token>"
     existing_markdown = get_canvas_markdown(slack_token, canvas_id, dry_run=args.dry_run)
 
-    new_markdown = build_canvas_markdown(existing_markdown, pr_title, pr_url, pr_target)
+    new_markdown = build_canvas_markdown(existing_markdown, pr_data)
 
     print("existing_markdown", repr(existing_markdown))
     print("new_markdown", repr(new_markdown))

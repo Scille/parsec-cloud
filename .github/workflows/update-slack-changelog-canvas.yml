@@ -29,12 +29,21 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
 
+      - name: Debug event data
+        run: jq -n '${{ toJSON(github.event.pull_request) }}'
+        timeout-minutes: 1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        with:
+          working-directory: server
+          version: 0.13.6 # marker:uv-version
+        timeout-minutes: 5
+
       - name: Update the Slack canvas
-        run: python .github/scripts/update_slack_prs_changelog_canvas.py
+        run: uv run .github/scripts/update_slack_prs_changelog_canvas.py
         timeout-minutes: 5
         env:
           SLACK_CHANGELOG_CANVAS_ID: ${{ secrets.SLACK_CHANGELOG_CANVAS_ID }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
-          PR_TARGET: ${{ github.event.pull_request.base.ref }}
+          PR_DATA: ${{ toJSON(github.event.pull_request) }}
