@@ -69,7 +69,7 @@ copyright = "2016-present, Scille SAS"
 # the built documents.
 #
 # The short X.Y version.
-version = "3.11.1-a.0+dev"
+version = "3.11.1-a.0.dev.20791+f4d764c"
 # The full version, including alpha/beta/rc tags.
 release = version
 
