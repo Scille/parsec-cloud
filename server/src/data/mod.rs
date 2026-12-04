@@ -2,19 +2,16 @@
 
 mod async_enrollment;
 mod certif;
-mod manifest;
 mod pki;
 
 pub(crate) use async_enrollment::*;
 pub(crate) use certif::*;
-pub(crate) use manifest::*;
 pub(crate) use pki::*;
 
 use pyo3::{
     Bound, PyResult,
     prelude::Python,
     types::{PyModule, PyModuleMethods},
-    wrap_pyfunction,
 };
 
 pub(crate) fn add_mod(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -38,16 +35,6 @@ pub(crate) fn add_mod(_py: Python, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<ShamirRecoveryBriefCertificate>()?;
     m.add_class::<ShamirRecoveryShareCertificate>()?;
     m.add_class::<ShamirRecoveryDeletionCertificate>()?;
-
-    // Manifest
-    m.add_class::<EntryName>()?;
-    m.add_class::<BlockAccess>()?;
-    m.add_class::<FolderManifest>()?;
-    m.add_class::<FileManifestOrigin>()?;
-    m.add_class::<FileManifest>()?;
-    m.add_class::<UserManifest>()?;
-    m.add_function(wrap_pyfunction!(child_manifest_decrypt_verify_and_load, m)?)?;
-    m.add_function(wrap_pyfunction!(child_manifest_verify_and_load, m)?)?;
 
     // Pki
     m.add_class::<PkiSignatureAlgorithm>()?;

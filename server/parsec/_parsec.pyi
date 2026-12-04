@@ -85,17 +85,6 @@ from parsec._parsec_pyi.ids import (
     UserID,
     VlobID,
 )
-from parsec._parsec_pyi.manifest import (
-    BlockAccess,
-    ChildManifest,
-    EntryName,
-    FileManifest,
-    FileManifestOrigin,
-    FolderManifest,
-    UserManifest,
-    child_manifest_decrypt_verify_and_load,
-    child_manifest_verify_and_load,
-)
 from parsec._parsec_pyi.misc import (
     AdvisoryDeviceFilePrimaryProtection,
     AdvisoryDeviceFileProtection,
@@ -211,16 +200,6 @@ __all__ = [
     "ParsecPkiEnrollmentAddr",
     "ParsecTOTPResetAddr",
     "ParsecWorkspacePathAddr",
-    # Manifest
-    "BlockAccess",
-    "child_manifest_decrypt_verify_and_load",
-    "child_manifest_verify_and_load",
-    "ChildManifest",
-    "EntryName",
-    "FileManifest",
-    "FileManifestOrigin",
-    "FolderManifest",
-    "UserManifest",
     # Time
     "DateTime",
     # Pki

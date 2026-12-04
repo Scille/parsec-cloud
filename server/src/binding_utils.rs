@@ -122,26 +122,6 @@ where
     })
 }
 
-macro_rules! parse_kwargs_optional {
-    ($kwargs: ident $(,[$var: ident $(:$ty: ty)?, $name: literal $(,$function: ident)?])* $(,)?) => {
-        $(let mut $var = None;)*
-        if let Some($kwargs) = $kwargs {
-            for arg in $kwargs {
-                use pyo3::prelude::PyAnyMethods;
-                match arg.0.extract::<&str>()? {
-                    $($name => $var = {
-                        let temp = arg.1;
-                        $(let temp = temp.extract::<$ty>()?;)?
-                        $(let temp = $function(&temp)?;)?
-                        Some(temp)
-                    },)*
-                    name => panic!("unexpected param `{}`", name),
-                }
-            }
-        }
-    };
-}
-
 macro_rules! gen_py_wrapper_class {
     ($class: ident, $wrapped_struct: path $(,$magic_meth: ident $($magic_meth_arg: ident)? )* $(,)?) => {
         #[pyclass(from_py_object)]
@@ -389,5 +369,4 @@ pub(crate) use gen_proto;
 pub(crate) use gen_py_wrapper_class;
 pub(crate) use gen_py_wrapper_class_for_enum;
 pub(crate) use gen_py_wrapper_class_for_id;
-pub(crate) use parse_kwargs_optional;
 pub(crate) use unwrap_bytes;
