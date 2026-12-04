@@ -225,14 +225,14 @@ msTest.describe(() => {
   msTest('Convert document to PDF', async ({ documents }, testInfo: TestInfo) => {
     msTest.setTimeout(60_000);
 
-    await importDefaultFiles(documents, testInfo, ImportDocuments.DocxNoImage, false);
+    await importDefaultFiles(documents, testInfo, ImportDocuments.Docx, false);
     const entries = documents.locator('.folder-container').locator('.file-list-item');
     await entries.nth(0).click({ button: 'right' });
     await checkEntryContextMenu(documents, 'file-full', 'Preview', { canEdit: true });
 
     await expect(documents.locator('.file-editor')).toBeVisible();
     const topbar = documents.locator('.file-handler-topbar');
-    await expect(topbar.locator('.file-handler-topbar__title')).toHaveText('document_no_image.docx');
+    await expect(topbar.locator('.file-handler-topbar__title')).toHaveText('document.docx');
     const topbarButtons = topbar.locator('.file-handler-topbar-buttons').locator('.file-handler-topbar-buttons__item:visible');
     await expect(topbarButtons).toHaveCount(2);
     await expect(topbarButtons).toHaveText(['Options', 'Show menu']);
@@ -247,7 +247,7 @@ msTest.describe(() => {
     const spinner = documents.locator('.ms-spinner-modal');
     await convertButton.click();
     await expect(spinner).toBeHidden({ timeout: 10_000 });
-    await expect(documents).toShowToast('File was saved as document_no_image.pdf.', 'Success');
+    await expect(documents).toShowToast('File was saved as document.pdf.', 'Success');
 
     // Convert again: the PDF already exists, keep both
     await topbarButtons.nth(0).click();
@@ -258,18 +258,18 @@ msTest.describe(() => {
     await expect(dupModal).toBeVisible();
     await dupModal.locator('.modal-footer-buttons').locator('ion-button').nth(2).click();
     await expect(dupModal).toBeHidden();
-    await expect(documents).toShowToast('File was saved as document_no_image (2).pdf.', 'Success');
+    await expect(documents).toShowToast('File was saved as document (2).pdf.', 'Success');
 
     await topbar.locator('.back-button').click();
     await expect(documents).toBeDocumentPage();
     await expect(entries).toHaveCount(3);
     const names = await entries.locator('.label-name').allTextContents();
-    expect(names.sort()).toEqual(['document_no_image (2).pdf', 'document_no_image.docx', 'document_no_image.pdf']);
+    expect(names.sort()).toEqual(['document (2).pdf', 'document.docx', 'document.pdf']);
 
     // Make sure the PDF is valid: it opens in the viewer and its first page renders
-    await entries.filter({ has: documents.locator('.label-name', { hasText: /^document_no_image\.pdf$/ }) }).dblclick();
+    await entries.filter({ has: documents.locator('.label-name', { hasText: /^document\.pdf$/ }) }).dblclick();
     await expect(documents).toBeViewerPage();
-    await expect(documents.locator('.file-handler-topbar').locator('.file-handler-topbar__title')).toHaveText('document_no_image.pdf');
+    await expect(documents.locator('.file-handler-topbar').locator('.file-handler-topbar__title')).toHaveText('document.pdf');
     const wrapper = documents.locator('.file-viewer-wrapper');
     await expect(wrapper.locator('.pdf-error')).toBeHidden();
     const pages = wrapper.locator('.pdf-container').locator('canvas');
