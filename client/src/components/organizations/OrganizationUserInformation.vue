@@ -13,8 +13,8 @@
         v-show="orgInfo.clientInfo.currentProfile === UserProfile.Admin"
         fill="outline"
       >
-        <ion-icon
-          :icon="download"
+        <ms-image
+          :image="DownloadIcon"
           class="user-download-button__icon button-icon-left"
         />
         {{ $msTranslate('export.exportUsers') }}
@@ -22,111 +22,110 @@
     </div>
 
     <div class="card-content">
-      <div
-        button
-        class="users-list"
-        @click="navigateTo(Routes.Users)"
-      >
-        <!-- Active users -->
-        <div class="users-list-item">
-          <ion-text class="users-list-item__title">
-            {{ orgInfo.users.active }}
-          </ion-text>
-          <ion-text class="users-list-item__description">
+      <div class="users-active">
+        <div class="users-active__value">
+          <ion-text class="users-active__number">{{ orgInfo.users.active }}</ion-text>
+          <ion-text class="users-active__label">
             {{ $msTranslate({ key: 'OrganizationPage.users.activeUsers', count: orgInfo.users.active }) }}
           </ion-text>
         </div>
-
-        <!-- Revoked -->
-        <div class="users-list-item">
-          <ion-text class="users-list-item__title">
-            {{ orgInfo.users.revoked }}
-          </ion-text>
-          <ion-text class="users-list-item__description">
-            {{ $msTranslate({ key: 'OrganizationPage.users.revokedUsers', count: orgInfo.users.revoked }) }}
-          </ion-text>
-        </div>
-
-        <!-- Frozen -->
-        <div class="users-list-item">
-          <ion-text class="users-list-item__title">
-            {{ orgInfo.users.frozen }}
-          </ion-text>
-          <ion-text class="users-list-item__description">
-            {{ $msTranslate({ key: 'OrganizationPage.users.frozenUsers', count: orgInfo.users.frozen }) }}
-          </ion-text>
-        </div>
+        <ion-text class="users-active__total">
+          {{
+            $msTranslate({
+              key: 'OrganizationPage.users.totalUsers',
+              data: { total: orgInfo.users.total },
+            })
+          }}
+        </ion-text>
       </div>
 
-      <div class="user-active">
-        <div class="user-active-list">
-          <!-- Admin -->
-          <div class="user-active-list-item">
-            <user-profile-tag :profile="UserProfile.Admin" />
-            <ion-text class="user-active-list-item__value">
-              {{ orgInfo.users.admins }}
+      <div class="card-section profile-allocation">
+        <ion-text class="card-section__title">
+          {{ $msTranslate('OrganizationPage.users.allocation.title') }}
+        </ion-text>
+
+        <div class="users-bar">
+          <div
+            v-if="orgInfo.users.admins > 0"
+            class="users-bar__segment users-bar__segment--admins"
+            :style="{ flexGrow: orgInfo.users.admins }"
+          />
+          <div
+            v-if="orgInfo.users.standards > 0"
+            class="users-bar__segment users-bar__segment--standards"
+            :style="{ flexGrow: orgInfo.users.standards }"
+          />
+          <div
+            v-if="orgInfo.users.outsiders > 0"
+            class="users-bar__segment users-bar__segment--outsiders"
+            :style="{ flexGrow: orgInfo.users.outsiders }"
+          />
+        </div>
+
+        <div class="users-legend">
+          <div class="users-legend__item users-legend__item--admins">
+            <ion-text class="users-legend__label">
+              {{ $msTranslate({ key: 'OrganizationPage.users.allocation.admins', count: orgInfo.users.admins }) }}
             </ion-text>
+            <ion-text class="users-legend__value">{{ orgInfo.users.admins }}</ion-text>
           </div>
-          <!-- Standard -->
-          <div class="user-active-list-item">
-            <user-profile-tag :profile="UserProfile.Standard" />
-            <ion-text class="user-active-list-item__value">
-              {{ orgInfo.users.standards }}
+          <div class="users-legend__item users-legend__item--standards">
+            <ion-text class="users-legend__label">
+              {{ $msTranslate({ key: 'OrganizationPage.users.allocation.standards', count: orgInfo.users.standards }) }}
             </ion-text>
+            <ion-text class="users-legend__value">{{ orgInfo.users.standards }}</ion-text>
           </div>
-          <!-- Outsiders if allowed -->
           <div
             v-if="orgInfo.clientInfo.serverOrganizationConfig.userProfileOutsiderAllowed"
-            class="user-active-list-item"
+            class="users-legend__item users-legend__item--outsiders"
           >
-            <user-profile-tag :profile="UserProfile.Outsider" />
-            <ion-text class="user-active-list-item__value">
-              {{ orgInfo.users.outsiders }}
+            <ion-text class="users-legend__label">
+              {{ $msTranslate({ key: 'OrganizationPage.users.allocation.outsiders', count: orgInfo.users.outsiders }) }}
             </ion-text>
+            <ion-text class="users-legend__value">{{ orgInfo.users.outsiders }}</ion-text>
           </div>
         </div>
-
-        <ion-button
-          fill="outline"
-          class="user-active__button"
-          @click="navigateTo(Routes.Users)"
-        >
-          {{ $msTranslate('OrganizationPage.users.seeUsers') }}
-        </ion-button>
       </div>
 
-      <div
-        class="invitation-card-list"
-        v-show="orgInfo.clientInfo.currentProfile === UserProfile.Admin"
-      >
-        <div
-          button
-          class="invitation-card-list-item"
-          @click="goToInvitations(InvitationView.EmailInvitation)"
-        >
-          <ion-text class="invitation-card-list-item__number">{{ invitationCount }}</ion-text>
-          <ion-text class="invitation-card-list-item__title">
-            {{ $msTranslate('OrganizationPage.users.invitations.emailInvitations') }}
-          </ion-text>
-          <ion-icon
-            class="invitation-card-list-item__icon"
-            :icon="mailUnread"
-          />
-        </div>
+      <div class="card-divider" />
 
-        <div
-          button
-          class="invitation-card-list-item"
-          @click="goToInvitations(InvitationView.AsyncEnrollmentRequest)"
-        >
-          <ion-text class="invitation-card-list-item__number">{{ asyncEnrollmentsCount }}</ion-text>
-          <ion-text class="invitation-card-list-item__title">
-            {{ $msTranslate('OrganizationPage.users.invitations.linkRequests') }}
-          </ion-text>
-          <ion-icon
-            class="invitation-card-list-item__icon"
-            :icon="link"
-          />
+      <div class="card-section other-profiles">
+        <ion-text class="card-section__title">
+          {{ $msTranslate('OrganizationPage.users.otherUsers') }}
+        </ion-text>
+
+        <div class="other-profiles__list">
+          <!-- Revoked -->
+          <div class="other-profiles__item">
+            <div class="other-profiles__info">
+              <div class="other-profiles__icon other-profiles__icon--revoked">
+                <ion-icon
+                  class="other-profiles__icon-image"
+                  :icon="personRemove"
+                />
+              </div>
+              <ion-text class="other-profiles__label">
+                {{ $msTranslate({ key: 'OrganizationPage.users.revokedUsers', count: orgInfo.users.revoked }) }}
+              </ion-text>
+            </div>
+            <ion-text class="other-profiles__value">{{ orgInfo.users.revoked }}</ion-text>
+          </div>
+
+          <!-- Frozen -->
+          <div class="other-profiles__item">
+            <div class="other-profiles__info">
+              <div class="other-profiles__icon other-profiles__icon--frozen">
+                <ion-icon
+                  class="other-profiles__icon-image"
+                  :icon="snow"
+                />
+              </div>
+              <ion-text class="other-profiles__label">
+                {{ $msTranslate({ key: 'OrganizationPage.users.frozenUsers', count: orgInfo.users.frozen }) }}
+              </ion-text>
+            </div>
+            <ion-text class="other-profiles__value">{{ orgInfo.users.frozen }}</ion-text>
+          </div>
         </div>
       </div>
     </div>
@@ -134,43 +133,19 @@
 </template>
 
 <script setup lang="ts">
-import UserProfileTag from '@/components/users/UserProfileTag.vue';
-import { listAsyncEnrollments, listUserInvitations, OrganizationInfo, UserProfile } from '@/parsec';
-import { navigateTo, Routes } from '@/router';
-import { EventData, EventDistributor, EventDistributorKey, Events } from '@/services/eventDistributor';
+import { OrganizationInfo, UserProfile } from '@/parsec';
 import { exportAllUsers } from '@/services/export';
 import { Information, InformationLevel, InformationManager, InformationManagerKey, PresentationMode } from '@/services/informationManager';
-import { InvitationView } from '@/views/invitations/types';
 import { IonButton, IonIcon, IonText, IonTitle } from '@ionic/vue';
-import { download, link, mailUnread } from 'ionicons/icons';
-import { openSpinnerModal } from 'megashark-lib';
-import { inject, onMounted, onUnmounted, ref, Ref } from 'vue';
+import { personRemove, snow } from 'ionicons/icons';
+import { DownloadIcon, MsImage, openSpinnerModal } from 'megashark-lib';
+import { inject, Ref } from 'vue';
 
 defineProps<{
   orgInfo: OrganizationInfo;
 }>();
 
-const invitationCount = ref(0);
-const asyncEnrollmentsCount = ref(0);
-const eventDistributor: Ref<EventDistributor> = inject(EventDistributorKey)!;
-let cbId: string | undefined = undefined;
 const informationManager: Ref<InformationManager> = inject(InformationManagerKey)!;
-
-onMounted(async () => {
-  cbId = await eventDistributor.value.registerCallback([Events.InvitationUpdated], async (event: Events, _data?: EventData) => {
-    if (event === Events.InvitationUpdated) {
-      await refresh();
-    }
-  });
-  await refresh();
-});
-
-onUnmounted(async () => {
-  if (cbId) {
-    await eventDistributor.value.removeCallback(cbId);
-    cbId = undefined;
-  }
-});
 
 async function exportUsers(): Promise<void> {
   const modal = await openSpinnerModal('export.exporting');
@@ -186,43 +161,70 @@ async function exportUsers(): Promise<void> {
   }
   modal.dismiss();
 }
-
-async function refresh(): Promise<void> {
-  const invResult = await listUserInvitations();
-  invitationCount.value = invResult.ok ? invResult.value.length : 0;
-  const enrollmentsResult = await listAsyncEnrollments();
-  asyncEnrollmentsCount.value = enrollmentsResult.ok ? enrollmentsResult.value.length : 0;
-}
-
-async function goToInvitations(view: InvitationView): Promise<void> {
-  await navigateTo(Routes.Invitations, { replace: false, query: { invitationView: view } });
-}
 </script>
 
 <style scoped lang="scss">
 .organization-users {
+  --color-admins: #{ms.color('surface-extra-purple-default')};
+  --color-standards: #{ms.color('surface-information-default')};
+  --color-outsiders: #{ms.color('surface-extra-orange-default')};
   display: flex;
   flex-direction: column;
-  background: ms.color('surface-base-default');
-  align-items: center;
   gap: ms.spacing('gap-3xl');
   width: 100%;
-  max-width: 30rem;
-  border-radius: ms.radius('2xl');
-  height: fit-content;
-  box-shadow: ms.shadow('elevation-sm');
   padding: ms.spacing('padding-4xl');
+  background: ms.color('surface-base-default');
+  border-radius: ms.radius('4xl');
+  box-shadow: ms.shadow('elevation-sm');
 }
 
 .card-header {
   display: flex;
   align-items: center;
-  width: 100%;
+  justify-content: space-between;
   gap: ms.spacing('gap-2xl');
+  width: 100%;
 
   &__title {
     @include ms.font('heading-h4');
-    color: ms.color('text-base-body');
+    color: ms.color('text-base-heading');
+  }
+
+  &__button {
+    flex-shrink: 0;
+  }
+}
+
+.user-download-button__icon {
+  --fill-color: #{ms.color('icon-neutral-default')};
+  width: 1rem;
+}
+
+.users-active {
+  display: flex;
+  flex-direction: column;
+  gap: ms.spacing('gap-xs');
+  margin-bottom: 0.75rem;
+
+  &__value {
+    display: flex;
+    align-items: baseline;
+    gap: ms.spacing('gap-sm');
+  }
+
+  &__number {
+    @include ms.font('heading-h2');
+    color: ms.color('text-base-heading');
+  }
+
+  &__label {
+    @include ms.font('body-lg-medium');
+    color: ms.color('text-base-label');
+  }
+
+  &__total {
+    @include ms.font('body-sm-medium');
+    color: ms.color('text-base-description');
   }
 }
 
@@ -233,115 +235,149 @@ async function goToInvitations(view: InvitationView): Promise<void> {
   gap: ms.spacing('gap-3xl');
 }
 
-.invitation-card-list {
-  display: flex;
-  justify-content: center;
+.card-divider {
   width: 100%;
-  gap: ms.spacing('gap-3xl');
+  height: ms.border('thin');
+  background: ms.color('border-base-default');
+}
 
-  &-item {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: ms.spacing('gap-sm');
-    position: relative;
-    padding: ms.spacing('padding-3xl') ms.spacing('padding-2xl');
-    background: ms.color('surface-neutral-on-color');
-    border: ms.border('thin') solid ms.color('border-neutral-default-subtle');
-    border-radius: ms.radius('lg');
-    width: 100%;
-    cursor: pointer;
-    box-shadow: none;
-    transition:
-      background 0.2s,
-      box-shadow 0.2s;
+.card-section {
+  display: flex;
+  flex-direction: column;
+  gap: ms.spacing('gap-lg');
 
-    &:hover {
-      background: ms.color('surface-neutral-default-subtle-hover');
-      box-shadow: ms.shadow('elevation-sm');
+  &__title {
+    @include ms.font('body-md-bold');
+    color: ms.color('text-base-heading');
+  }
+}
+
+.users-bar {
+  display: flex;
+  gap: ms.spacing('gap-sm');
+  width: 100%;
+  height: 0.75rem;
+  border-radius: ms.radius('full');
+  overflow: hidden;
+
+  &__segment {
+    height: 100%;
+    border-radius: ms.radius('xl');
+    opacity: ms.opacity('8');
+
+    &--admins {
+      background: var(--color-admins);
     }
 
-    &__number {
-      @include ms.font('heading-h2');
-      color: ms.color('text-base-heading');
+    &--standards {
+      background: var(--color-standards);
     }
 
-    &__title {
-      @include ms.font('label-lg-medium');
-      color: ms.color('text-base-heading');
-      opacity: ms.opacity('9');
-    }
-
-    &__icon {
-      position: absolute;
-      top: 0.5rem;
-      right: 0.5rem;
-      font-size: 2rem;
-      color: ms.color('icon-neutral-default');
-      opacity: ms.opacity('2');
+    &--outsiders {
+      background: var(--color-outsiders);
     }
   }
 }
 
-.organization-users {
+.users-legend {
+  display: flex;
+  gap: ms.spacing('gap-sm');
   flex-direction: column;
-  gap: ms.spacing('gap-3xl');
 
-  .users-list {
+  &__item {
     display: flex;
-    justify-content: space-around;
+    align-items: center;
     gap: ms.spacing('gap-lg');
 
-    &-item {
-      display: flex;
-      gap: ms.spacing('gap-sm');
-      width: 100%;
-      flex-direction: column;
-      align-items: center;
+    &::before {
+      content: '';
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: ms.radius('full');
+      flex-shrink: 0;
+    }
 
-      &__title {
-        @include ms.font('heading-h3');
-        color: ms.color('text-brand-default');
-      }
+    &--admins::before {
+      background: var(--color-admins);
+    }
 
-      &__description {
-        @include ms.font('body-md-medium');
-        color: ms.color('text-base-description');
-      }
+    &--standards::before {
+      background: var(--color-standards);
+    }
+
+    &--outsiders::before {
+      background: var(--color-outsiders);
     }
   }
 
-  .user-active {
+  &__label {
+    @include ms.font('label-md-medium');
+    color: ms.color('text-base-label');
+  }
+
+  &__value {
+    @include ms.font('body-md-bold');
+    color: ms.color('text-base-label');
+  }
+}
+
+.other-profiles {
+  &__list {
     display: flex;
-    flex-direction: column;
-    width: 100%;
-    border-top: ms.border('thin') solid ms.color('border-neutral-default-subtle');
-    padding: ms.spacing('padding-4xl') ms.spacing('padding-none') ms.spacing('padding-3xl');
-    border-radius: ms.radius('md');
-    gap: ms.spacing('gap-3xl');
+    gap: ms.spacing('gap-lg');
+
+    @include ms.responsive-breakpoint('sm') {
+      flex-direction: column;
+    }
+  }
+
+  &__item {
+    display: flex;
+    flex: 1;
     align-items: center;
+    justify-content: space-between;
+    gap: ms.spacing('gap-lg');
+    padding: ms.spacing('padding-lg') ms.spacing('padding-3xl') ms.spacing('padding-lg') ms.spacing('padding-lg');
+    background: ms.color('surface-base-default-secondary');
+    border-radius: ms.radius('2xl');
+  }
 
-    &-list {
-      display: flex;
-      gap: ms.spacing('gap-sm');
-      width: 100%;
+  &__info {
+    display: flex;
+    align-items: center;
+    gap: ms.spacing('gap-2xl');
+  }
 
-      &-item {
-        width: 100%;
-        display: flex;
-        align-items: center;
-        flex-direction: column;
-        gap: ms.spacing('gap-sm');
+  &__icon {
+    display: flex;
+    align-items: center;
+    padding: ms.spacing('padding-md');
+    border-radius: ms.radius('lg');
 
-        &__value {
-          @include ms.font('heading-h5');
-        }
-      }
+    &--revoked {
+      background: ms.color('surface-error-default-subtle-pressed');
+      color: ms.color('icon-error-default');
     }
 
-    &__button {
-      width: 100%;
+    &--frozen {
+      color: ms.color('icon-neutral-default');
+      background: ms.color('surface-neutral-default-subtle-pressed');
     }
+  }
+
+  &__icon-image {
+    width: 1.125rem;
+    font-size: 1.125rem;
+  }
+
+  &__label {
+    @include ms.font('label-md-medium');
+    color: ms.color('text-base-label');
+  }
+
+  &__value {
+    @include ms.font('body-lg-bold');
+    color: ms.color('text-base-label');
   }
 }
 </style>
