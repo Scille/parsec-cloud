@@ -7,9 +7,8 @@ import httpx
 from parsec._parsec import (
     DateTime,
     DeviceID,
-    FileManifest,
-    FileManifestOrigin,
     OrganizationID,
+    RealmNameCertificate,
     VlobID,
 )
 from parsec.events import EVENT_VLOB_MAX_BLOB_SIZE, EventVlob
@@ -51,18 +50,12 @@ async def test_static_404(client: httpx.AsyncClient) -> None:
 # doing serialization !
 def test_serialization_uses_v0_format(minimalorg: MinimalorgRpcClients):
     now = DateTime.now()
-    data = FileManifest(
+    data = RealmNameCertificate(
         author=minimalorg.alice.device_id,
         timestamp=now,
-        id=VlobID.new(),
-        parent=VlobID.new(),
-        version=1,
-        created=now,
-        updated=now,
-        blocksize=512,
-        size=0,
-        blocks=(),
-        origin=FileManifestOrigin.DEFAULT,
+        realm_id=VlobID.new(),
+        key_index=1,
+        encrypted_name=b"foo",
     )
     signed = data.dump_and_sign(minimalorg.alice.signing_key)
     # In this test we don't care about the signature, so remove it...
