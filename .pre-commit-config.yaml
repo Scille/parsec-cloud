@@ -116,7 +116,7 @@ repos:
       - id: yamllint
 
   - repo: https://github.com/streetsidesoftware/cspell-cli
-    rev: f6467e1f1ebecf5020560405c7b26e01786a43c8 # v10.4.0
+    rev: d3550f5482c2ed73e13f59eb33d95db4678a9343 # v10.4.1
     hooks:
       - id: cspell
         stages:
