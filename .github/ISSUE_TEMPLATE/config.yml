@@ -1,4 +1,3 @@
-$schema: https://json.schemastore.org/github-issue-config.json
 blank_issues_enabled: true
 contact_links:
   - name: Read the docs
