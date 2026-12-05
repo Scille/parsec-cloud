@@ -1715,6 +1715,30 @@ impl fuser::Filesystem for Filesystem {
         reply.manual().ok();
     }
 
+    /// Explicitly reject `poll` requests with `ENOSYS` to silence `fuser`'s
+    /// default `[Not Implemented]` warning.
+    ///
+    /// Implementing `poll` is only useful for virtual streams, pipes, or device
+    /// files that require asynchronous I/O readiness notifications. Returning
+    /// `ENOSYS` tells the kernel that `poll` is unsupported for this mount;
+    /// the kernel then caches this behavior and handles `poll()`, `select()`,
+    /// and `epoll_wait()` internally by reporting files as immediately ready.
+    fn poll(
+        &self,
+        _req: &Request,
+        ino: INodeNo,
+        fh: fuser::FileHandle,
+        _ph: fuser::PollNotifier,
+        events: fuser::PollEvents,
+        flags: fuser::PollFlags,
+        reply: fuser::ReplyPoll,
+    ) {
+        log::debug!("[FUSE] poll(ino: {ino:#x?}, fh: {fh}, events: {events:?}, flags: {flags:?})");
+        // Inform the kernel that poll is not supported so it stops forwarding
+        // future poll/select/epoll requests for this mount.
+        reply.error(Errno::ENOSYS);
+    }
+
     // TODO: Fuser exposes a `lseek` method to support SEEK_HOLE & SEEK_DATA.
     //       This is an optimisation for filesystem that don't store zero blocks
     //       (which Parsec does !).
