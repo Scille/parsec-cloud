@@ -6,6 +6,7 @@ from typing import override
 
 from parsec._parsec import (
     DateTime,
+    DeviceID,
     OrganizationID,
     SequesterRevokedServiceCertificate,
     SequesterServiceCertificate,
@@ -20,6 +21,7 @@ from parsec.components.memory.datamodel import (
 from parsec.components.sequester import (
     BaseSequesterComponent,
     BaseSequesterService,
+    CheckFailed,
     SequesterCreateServiceStoreBadOutcome,
     SequesterCreateServiceValidateBadOutcome,
     SequesterGetOrganizationServicesBadOutcome,
@@ -246,3 +248,24 @@ class MemorySequesterComponent(BaseSequesterComponent):
             return SequesterGetOrganizationServicesBadOutcome.SEQUESTER_DISABLED
 
         return [_cook_service(service) for service in org.sequester_services.values()]
+
+    @override
+    async def check_author_allowed(
+        self, organization_id: OrganizationID, author: DeviceID, now: DateTime
+    ) -> CheckFailed | None:
+        try:
+            org = self._data.organizations[organization_id]
+        except KeyError:
+            return CheckFailed.ORGANIZATION_NOT_FOUND
+        if org.is_expired(now):
+            return CheckFailed.ORGANIZATION_EXPIRED
+
+        try:
+            device = org.devices[author]
+            author_user_id = device.cooked.user_id
+            user = org.users[author_user_id]
+        except KeyError:
+            return CheckFailed.AUTHOR_NOT_FOUND
+
+        if user.is_revoked:
+            return CheckFailed.AUTHOR_REVOKED

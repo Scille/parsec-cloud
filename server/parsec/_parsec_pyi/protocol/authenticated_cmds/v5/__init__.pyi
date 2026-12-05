@@ -35,6 +35,7 @@ from . import (
     realm_share,
     realm_unshare,
     realm_update_archiving,
+    sequester_info,
     shamir_recovery_delete,
     shamir_recovery_setup,
     totp_create_opaque_key,
@@ -85,6 +86,7 @@ class AnyCmdReq:
         | realm_share.Req
         | realm_unshare.Req
         | realm_update_archiving.Req
+        | sequester_info.Req
         | shamir_recovery_delete.Req
         | shamir_recovery_setup.Req
         | totp_create_opaque_key.Req
@@ -132,6 +134,7 @@ __all__ = [
     "realm_share",
     "realm_unshare",
     "realm_update_archiving",
+    "sequester_info",
     "shamir_recovery_delete",
     "shamir_recovery_setup",
     "totp_create_opaque_key",
