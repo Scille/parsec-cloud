@@ -35,6 +35,12 @@ export enum DevicePurpose {
     Standard = 'DevicePurposeStandard',
 }
 
+export enum EditicsPersistDocumentOutcome {
+    Confined = 'EditicsPersistDocumentOutcomeConfined',
+    Done = 'EditicsPersistDocumentOutcomeDone',
+    Unreachable = 'EditicsPersistDocumentOutcomeUnreachable',
+}
+
 export enum GreeterOrClaimer {
     Claimer = 'GreeterOrClaimerClaimer',
     Greeter = 'GreeterOrClaimerGreeter',
@@ -5526,6 +5532,102 @@ export type WorkspaceEditicsGenerateAuthTokenError =
   | WorkspaceEditicsGenerateAuthTokenErrorInternal
   | WorkspaceEditicsGenerateAuthTokenErrorStopped
 
+// WorkspaceEditicsPersistDocumentError
+export enum WorkspaceEditicsPersistDocumentErrorTag {
+    Internal = 'WorkspaceEditicsPersistDocumentErrorInternal',
+    InvalidBlockAccess = 'WorkspaceEditicsPersistDocumentErrorInvalidBlockAccess',
+    InvalidCertificate = 'WorkspaceEditicsPersistDocumentErrorInvalidCertificate',
+    InvalidKeysBundle = 'WorkspaceEditicsPersistDocumentErrorInvalidKeysBundle',
+    InvalidManifest = 'WorkspaceEditicsPersistDocumentErrorInvalidManifest',
+    NoKey = 'WorkspaceEditicsPersistDocumentErrorNoKey',
+    NoRealm = 'WorkspaceEditicsPersistDocumentErrorNoRealm',
+    NoRealmAccess = 'WorkspaceEditicsPersistDocumentErrorNoRealmAccess',
+    Offline = 'WorkspaceEditicsPersistDocumentErrorOffline',
+    ReadOnlyRealm = 'WorkspaceEditicsPersistDocumentErrorReadOnlyRealm',
+    RealmArchived = 'WorkspaceEditicsPersistDocumentErrorRealmArchived',
+    RealmDeleted = 'WorkspaceEditicsPersistDocumentErrorRealmDeleted',
+    ServerBlockstoreUnavailable = 'WorkspaceEditicsPersistDocumentErrorServerBlockstoreUnavailable',
+    Stopped = 'WorkspaceEditicsPersistDocumentErrorStopped',
+    TimestampOutOfBallpark = 'WorkspaceEditicsPersistDocumentErrorTimestampOutOfBallpark',
+}
+
+export interface WorkspaceEditicsPersistDocumentErrorInternal {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.Internal
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorInvalidBlockAccess {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.InvalidBlockAccess
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorInvalidCertificate {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.InvalidCertificate
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorInvalidKeysBundle {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.InvalidKeysBundle
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorInvalidManifest {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.InvalidManifest
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorNoKey {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.NoKey
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorNoRealm {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.NoRealm
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorNoRealmAccess {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.NoRealmAccess
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorOffline {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.Offline
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorReadOnlyRealm {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.ReadOnlyRealm
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorRealmArchived {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.RealmArchived
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorRealmDeleted {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.RealmDeleted
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorServerBlockstoreUnavailable {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.ServerBlockstoreUnavailable
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorStopped {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.Stopped
+    error: string
+}
+export interface WorkspaceEditicsPersistDocumentErrorTimestampOutOfBallpark {
+    tag: WorkspaceEditicsPersistDocumentErrorTag.TimestampOutOfBallpark
+    error: string
+}
+export type WorkspaceEditicsPersistDocumentError =
+  | WorkspaceEditicsPersistDocumentErrorInternal
+  | WorkspaceEditicsPersistDocumentErrorInvalidBlockAccess
+  | WorkspaceEditicsPersistDocumentErrorInvalidCertificate
+  | WorkspaceEditicsPersistDocumentErrorInvalidKeysBundle
+  | WorkspaceEditicsPersistDocumentErrorInvalidManifest
+  | WorkspaceEditicsPersistDocumentErrorNoKey
+  | WorkspaceEditicsPersistDocumentErrorNoRealm
+  | WorkspaceEditicsPersistDocumentErrorNoRealmAccess
+  | WorkspaceEditicsPersistDocumentErrorOffline
+  | WorkspaceEditicsPersistDocumentErrorReadOnlyRealm
+  | WorkspaceEditicsPersistDocumentErrorRealmArchived
+  | WorkspaceEditicsPersistDocumentErrorRealmDeleted
+  | WorkspaceEditicsPersistDocumentErrorServerBlockstoreUnavailable
+  | WorkspaceEditicsPersistDocumentErrorStopped
+  | WorkspaceEditicsPersistDocumentErrorTimestampOutOfBallpark
+
 // WorkspaceEditicsPreparedDocumentSessionError
 export enum WorkspaceEditicsPreparedDocumentSessionErrorTag {
     EntryNotFound = 'WorkspaceEditicsPreparedDocumentSessionErrorEntryNotFound',
@@ -6834,114 +6936,6 @@ export type WorkspaceRemoveEntryError =
   | WorkspaceRemoveEntryErrorRealmDeleted
   | WorkspaceRemoveEntryErrorStopped
 
-// WorkspaceSaveAndSyncFileWithCryptpadError
-export enum WorkspaceSaveAndSyncFileWithCryptpadErrorTag {
-    EntryNotAFile = 'WorkspaceSaveAndSyncFileWithCryptpadErrorEntryNotAFile',
-    EntryNotFound = 'WorkspaceSaveAndSyncFileWithCryptpadErrorEntryNotFound',
-    Internal = 'WorkspaceSaveAndSyncFileWithCryptpadErrorInternal',
-    InvalidBlockAccess = 'WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidBlockAccess',
-    InvalidCertificate = 'WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidCertificate',
-    InvalidKeysBundle = 'WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidKeysBundle',
-    InvalidManifest = 'WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidManifest',
-    NoKey = 'WorkspaceSaveAndSyncFileWithCryptpadErrorNoKey',
-    NoRealm = 'WorkspaceSaveAndSyncFileWithCryptpadErrorNoRealm',
-    NoRealmAccess = 'WorkspaceSaveAndSyncFileWithCryptpadErrorNoRealmAccess',
-    Offline = 'WorkspaceSaveAndSyncFileWithCryptpadErrorOffline',
-    ReadOnlyRealm = 'WorkspaceSaveAndSyncFileWithCryptpadErrorReadOnlyRealm',
-    RealmArchived = 'WorkspaceSaveAndSyncFileWithCryptpadErrorRealmArchived',
-    RealmDeleted = 'WorkspaceSaveAndSyncFileWithCryptpadErrorRealmDeleted',
-    ServerBlockstoreUnavailable = 'WorkspaceSaveAndSyncFileWithCryptpadErrorServerBlockstoreUnavailable',
-    Stopped = 'WorkspaceSaveAndSyncFileWithCryptpadErrorStopped',
-    TimestampOutOfBallpark = 'WorkspaceSaveAndSyncFileWithCryptpadErrorTimestampOutOfBallpark',
-}
-
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorEntryNotAFile {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.EntryNotAFile
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorEntryNotFound {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.EntryNotFound
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorInternal {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.Internal
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidBlockAccess {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.InvalidBlockAccess
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidCertificate {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.InvalidCertificate
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidKeysBundle {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.InvalidKeysBundle
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidManifest {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.InvalidManifest
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorNoKey {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.NoKey
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorNoRealm {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.NoRealm
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorNoRealmAccess {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.NoRealmAccess
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorOffline {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.Offline
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorReadOnlyRealm {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.ReadOnlyRealm
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorRealmArchived {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.RealmArchived
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorRealmDeleted {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.RealmDeleted
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorServerBlockstoreUnavailable {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.ServerBlockstoreUnavailable
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorStopped {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.Stopped
-    error: string
-}
-export interface WorkspaceSaveAndSyncFileWithCryptpadErrorTimestampOutOfBallpark {
-    tag: WorkspaceSaveAndSyncFileWithCryptpadErrorTag.TimestampOutOfBallpark
-    error: string
-}
-export type WorkspaceSaveAndSyncFileWithCryptpadError =
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorEntryNotAFile
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorEntryNotFound
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorInternal
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidBlockAccess
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidCertificate
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidKeysBundle
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidManifest
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorNoKey
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorNoRealm
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorNoRealmAccess
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorOffline
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorReadOnlyRealm
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorRealmArchived
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorRealmDeleted
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorServerBlockstoreUnavailable
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorStopped
-  | WorkspaceSaveAndSyncFileWithCryptpadErrorTimestampOutOfBallpark
-
 // WorkspaceStatEntryError
 export enum WorkspaceStatEntryErrorTag {
     EntryNotFound = 'WorkspaceStatEntryErrorEntryNotFound',
@@ -7900,6 +7894,12 @@ export interface LibParsecPlugin {
         workspace: Handle,
         document: VlobID
     ): Promise<Result<string, WorkspaceEditicsGenerateAuthTokenError>>
+    workspaceEditicsPersistDocument(
+        workspace: Handle,
+        entry_id: VlobID,
+        persist_time: DateTime,
+        content: Uint8Array
+    ): Promise<Result<EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError>>
     workspaceEditicsPrepareDocumentSession(
         workspace: Handle,
         path: FsPath
@@ -8072,13 +8072,6 @@ export interface LibParsecPlugin {
         dst_name: EntryName,
         mode: MoveEntryMode
     ): Promise<Result<null, WorkspaceMoveEntryError>>
-    workspaceSaveAndSyncFileWithCryptpad(
-        workspace: Handle,
-        entry_id: VlobID,
-        cryptpad_session_channel_id: string,
-        cryptpad_session_timestamp: DateTime,
-        content: Uint8Array
-    ): Promise<Result<null, WorkspaceSaveAndSyncFileWithCryptpadError>>
     workspaceStatEntry(
         workspace: Handle,
         path: FsPath
