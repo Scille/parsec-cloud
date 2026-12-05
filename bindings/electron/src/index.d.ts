@@ -307,6 +307,14 @@ export interface FileStat {
 }
 
 
+export interface FileTimelineMove {
+    previousParent: string
+    previousParentName: string | null
+    parent: string
+    parentName: string | null
+}
+
+
 export interface HumanHandle {
     email: string
     label: string
@@ -3051,6 +3059,44 @@ export type EntryStat =
   | EntryStatFolder
 
 
+// FileTimelineEntry
+export interface FileTimelineEntryCreated {
+    tag: "FileTimelineEntryCreated"
+    timestamp: number
+    author: string
+    entry_id: string
+    version: number
+    occurred_at: number
+    size: number
+}
+export interface FileTimelineEntryModified {
+    tag: "FileTimelineEntryModified"
+    timestamp: number
+    author: string
+    entry_id: string
+    version: number
+    occurred_at: number
+    size: number
+    previous_size: number | null
+    moved: FileTimelineMove | null
+}
+export interface FileTimelineEntryReplaced {
+    tag: "FileTimelineEntryReplaced"
+    timestamp: number
+    author: string
+    entry_id: string
+    version: number
+    occurred_at: number
+    size: number
+    previous_entry_id: string
+    previous_size: number
+}
+export type FileTimelineEntry =
+  | FileTimelineEntryCreated
+  | FileTimelineEntryModified
+  | FileTimelineEntryReplaced
+
+
 // GetServerConfigError
 export interface GetServerConfigErrorInternal {
     tag: "GetServerConfigErrorInternal"
@@ -5377,6 +5423,60 @@ export type WorkspaceIsFileContentLocalError =
   | WorkspaceIsFileContentLocalErrorStopped
 
 
+// WorkspaceListFileTimelineError
+export interface WorkspaceListFileTimelineErrorEntryIsFolder {
+    tag: "WorkspaceListFileTimelineErrorEntryIsFolder"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorEntryNotFound {
+    tag: "WorkspaceListFileTimelineErrorEntryNotFound"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorInternal {
+    tag: "WorkspaceListFileTimelineErrorInternal"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorInvalidCertificate {
+    tag: "WorkspaceListFileTimelineErrorInvalidCertificate"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorInvalidKeysBundle {
+    tag: "WorkspaceListFileTimelineErrorInvalidKeysBundle"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorInvalidManifest {
+    tag: "WorkspaceListFileTimelineErrorInvalidManifest"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorNoRealmAccess {
+    tag: "WorkspaceListFileTimelineErrorNoRealmAccess"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorOffline {
+    tag: "WorkspaceListFileTimelineErrorOffline"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorRealmDeleted {
+    tag: "WorkspaceListFileTimelineErrorRealmDeleted"
+    error: string
+}
+export interface WorkspaceListFileTimelineErrorStopped {
+    tag: "WorkspaceListFileTimelineErrorStopped"
+    error: string
+}
+export type WorkspaceListFileTimelineError =
+  | WorkspaceListFileTimelineErrorEntryIsFolder
+  | WorkspaceListFileTimelineErrorEntryNotFound
+  | WorkspaceListFileTimelineErrorInternal
+  | WorkspaceListFileTimelineErrorInvalidCertificate
+  | WorkspaceListFileTimelineErrorInvalidKeysBundle
+  | WorkspaceListFileTimelineErrorInvalidManifest
+  | WorkspaceListFileTimelineErrorNoRealmAccess
+  | WorkspaceListFileTimelineErrorOffline
+  | WorkspaceListFileTimelineErrorRealmDeleted
+  | WorkspaceListFileTimelineErrorStopped
+
+
 // WorkspaceMountError
 export interface WorkspaceMountErrorDisabled {
     tag: "WorkspaceMountErrorDisabled"
@@ -6773,6 +6873,10 @@ export function workspaceIsFileContentLocal(
     workspace: number,
     path: string
 ): Promise<Result<boolean, WorkspaceIsFileContentLocalError>>
+export function workspaceListFileTimeline(
+    workspace: number,
+    entry_id: string
+): Promise<Result<Array<FileTimelineEntry>, WorkspaceListFileTimelineError>>
 export function workspaceMount(
     workspace: number
 ): Promise<Result<[number, string], WorkspaceMountError>>
