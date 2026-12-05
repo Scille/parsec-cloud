@@ -12,10 +12,10 @@
       <div class="info-list">
         <!-- Workspace deletion delay -->
         <div class="info-list-item">
-          <ion-label class="info-list-item__title">
+          <ion-text class="info-list-item__title">
             {{ $msTranslate('OrganizationPage.configuration.workspaceDeletionDelay') }}
-          </ion-label>
-          <div class="info-list-item__value info-list-item__badge info">
+          </ion-text>
+          <ion-text class="info-list-item__value">
             {{
               $msTranslate(
                 orgInfo.workspaceDeletionDelay === 0
@@ -23,13 +23,13 @@
                   : formatWorkspaceDeletionDelay(orgInfo.workspaceDeletionDelay),
               )
             }}
-          </div>
+          </ion-text>
         </div>
         <!-- Outsider profile -->
         <div class="info-list-item">
-          <ion-label class="info-list-item__title">
+          <ion-text class="info-list-item__title">
             {{ $msTranslate('OrganizationPage.configuration.outsidersAllowed') }}
-          </ion-label>
+          </ion-text>
           <div
             class="info-list-item__value info-list-item__badge"
             :class="orgInfo.clientInfo.serverOrganizationConfig.userProfileOutsiderAllowed ? 'success' : 'warning'"
@@ -46,43 +46,22 @@
           <ion-text class="info-list-item__title">
             {{ $msTranslate('OrganizationPage.configuration.userLimit') }}
           </ion-text>
-          <div
-            class="info-list-item__value info-list-item__badge"
-            :class="orgInfo.userLimit !== undefined ? 'warning' : 'success'"
-          >
+          <ion-text class="info-list-item__value">
             {{ orgInfo.userLimit !== undefined ? orgInfo.userLimit : $msTranslate('OrganizationPage.configuration.unlimited') }}
-          </div>
-        </div>
-        <!-- Server addr -->
-        <div class="info-list-item server-address">
-          <ion-text class="info-list-item__title server-address__title">
-            {{ $msTranslate('OrganizationPage.configuration.serverAddress') }}
           </ion-text>
-          <div class="server-address-value">
-            <ion-text class="server-address-value__text">
-              {{ orgInfo.clientInfo.organizationAddr }}
-            </ion-text>
-            <ion-button
-              fill="clear"
-              size="small"
-              id="copy-link-btn"
-              slot="icon-only"
-              @click="copyAddress(orgInfo.clientInfo.organizationAddr)"
-              v-if="!addressCopiedToClipboard"
-            >
-              <ion-icon
-                class="icon-copy"
-                :icon="copy"
-              />
-            </ion-button>
-            <ion-text
-              v-if="addressCopiedToClipboard"
-              class="server-address-value__copied copied"
-            >
-              {{ $msTranslate('OrganizationPage.configuration.copyPath') }}
-            </ion-text>
-          </div>
         </div>
+      </div>
+
+      <div class="card-divider" />
+
+      <div class="card-header">
+        <ion-title class="card-header__title">
+          {{ $msTranslate('OrganizationPage.configuration.serverInformation') }}
+        </ion-title>
+      </div>
+
+      <div class="info-list">
+        <!-- Server version -->
         <div class="info-list-item">
           <ion-label class="info-list-item__title">
             {{ $msTranslate('OrganizationPage.configuration.serverVersion') }}
@@ -102,6 +81,49 @@
             {{ $msTranslate('OrganizationPage.size.unavailable') }}
           </div>
         </div>
+        <!-- Server addr -->
+        <div class="info-list-item">
+          <ion-text class="info-list-item__title">
+            {{ $msTranslate('OrganizationPage.configuration.serverAddress') }}
+          </ion-text>
+          <ion-text
+            class="info-list-item__value"
+            id="server-address"
+          >
+            {{ serverHostname }}
+          </ion-text>
+        </div>
+        <!-- Organization addr -->
+        <div class="info-list-item organization-address">
+          <ion-text class="info-list-item__title organization-address__title">
+            {{ $msTranslate('OrganizationPage.configuration.organizationAddress') }}
+          </ion-text>
+          <div class="organization-address-value">
+            <ion-text class="organization-address-value__text">
+              {{ orgInfo.clientInfo.organizationAddr }}
+            </ion-text>
+            <ion-button
+              fill="clear"
+              size="small"
+              id="copy-link-btn"
+              class="color-secondary"
+              slot="icon-only"
+              @click="copyAddress(orgInfo.clientInfo.organizationAddr)"
+              v-if="!addressCopiedToClipboard"
+            >
+              <ion-icon
+                class="icon-copy"
+                :icon="copy"
+              />
+            </ion-button>
+            <ion-text
+              v-if="addressCopiedToClipboard"
+              class="organization-address-value__copied copied"
+            >
+              {{ $msTranslate('OrganizationPage.configuration.copyPath') }}
+            </ion-text>
+          </div>
+        </div>
       </div>
     </div>
   </div>
@@ -109,20 +131,28 @@
 
 <script setup lang="ts">
 import { formatWorkspaceDeletionDelay } from '@/components/workspaces/utils';
-import { OrganizationInfo, ServerConfig } from '@/parsec';
+import { OrganizationInfo, parseParsecAddr, ServerConfig } from '@/parsec';
 import { Information, InformationLevel, InformationManager, InformationManagerKey, PresentationMode } from '@/services/informationManager';
 import { IonButton, IonIcon, IonLabel, IonText, IonTitle } from '@ionic/vue';
 import { copy } from 'ionicons/icons';
 import { Clipboard } from 'megashark-lib';
-import { inject, Ref, ref } from 'vue';
+import { inject, onMounted, Ref, ref } from 'vue';
 
 const informationManager: Ref<InformationManager> = inject(InformationManagerKey)!;
 const addressCopiedToClipboard = ref(false);
+const serverHostname = ref('');
 
-defineProps<{
+const props = defineProps<{
   orgInfo: OrganizationInfo;
   serverConfig: ServerConfig | null;
 }>();
+
+onMounted(async () => {
+  const result = await parseParsecAddr(props.orgInfo.clientInfo.organizationAddr);
+  if (result.ok) {
+    serverHostname.value = result.value.hostname;
+  }
+});
 
 async function copyAddress(address: string): Promise<void> {
   const result = await Clipboard.writeText(address);
@@ -148,14 +178,11 @@ async function copyAddress(address: string): Promise<void> {
   display: flex;
   flex-direction: column;
   background: ms.color('surface-base-default');
-  align-items: center;
   gap: ms.spacing('gap-3xl');
   width: 100%;
-  max-width: 30rem;
-  border-radius: ms.radius('2xl');
-  height: fit-content;
+  border-radius: ms.radius('4xl');
   box-shadow: ms.shadow('elevation-sm');
-  padding: ms.spacing('padding-4xl');
+  padding: ms.spacing('padding-5xl') ms.spacing('padding-4xl') ms.spacing('padding-4xl');
 
   .card-header {
     display: flex;
@@ -164,8 +191,15 @@ async function copyAddress(address: string): Promise<void> {
 
     &__title {
       @include ms.font('heading-h4');
-      color: ms.color('text-base-body');
+      color: ms.color('text-base-heading');
+      padding: ms.spacing('padding-none');
     }
+  }
+
+  .card-divider {
+    width: 100%;
+    height: ms.border('thin');
+    background: ms.color('border-base-default');
   }
 
   .card-content {
@@ -189,63 +223,62 @@ async function copyAddress(address: string): Promise<void> {
 
       &__title {
         @include ms.font('body-md-regular');
-        color: ms.color('text-base-description');
+        color: ms.color('text-base-label');
+      }
+
+      &__value {
+        @include ms.font('body-md-bold');
+        color: ms.color('text-base-label');
+        flex-shrink: 0;
       }
 
       &__badge {
-        @include ms.font('label-xs-emphasis');
-        padding: ms.spacing('padding-xs') ms.spacing('padding-lg');
-        border-radius: ms.radius('6xl');
-      }
-
-      #server-version {
-        @include ms.font('heading-h6');
-        color: ms.color('text-base-body');
+        @include ms.font('label-sm-emphasis');
+        padding: ms.spacing('padding-sm') ms.spacing('padding-lg');
+        border-radius: ms.radius('2xl');
+        box-shadow: ms.shadow('elevation-xs');
       }
 
       .success {
         color: ms.color('text-success-default');
-        background: ms.color('surface-success-default-subtle-hover');
+        background: ms.color('surface-success-default-subtle');
       }
 
       .warning {
         color: ms.color('text-warning-default');
-        background: ms.color('surface-warning-default-subtle-hover');
-      }
-
-      .info {
-        color: ms.color('text-base-body');
-        background: ms.color('surface-base-page-secondary');
+        background: ms.color('surface-warning-default-subtle');
       }
     }
   }
 }
 
-.server-address {
+.organization-address {
   display: flex;
   flex-direction: column;
   gap: ms.spacing('gap-lg') !important;
   align-items: start;
 
   &__title {
+    @include ms.font('label-md-medium');
     width: 100%;
   }
 
   &-value {
-    color: ms.color('text-neutral-default');
-    background-color: ms.color('surface-base-default-secondary');
-    border: ms.border('thin') solid ms.color('border-neutral-default-subtle');
+    color: ms.color('text-disabled-on-color');
+    background-color: ms.color('surface-disabled-default');
+    border: ms.border('thin') solid ms.color('border-disabled-default');
     border-radius: ms.radius('lg');
-    padding: ms.spacing('padding-lg') ms.spacing('padding-lg') ms.spacing('padding-lg') ms.spacing('padding-3xl');
+    padding: ms.spacing('padding-lg') ms.spacing('padding-sm') ms.spacing('padding-lg') ms.spacing('padding-2xl');
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: ms.spacing('gap-lg');
     overflow: hidden;
     width: 100%;
+    height: ms.size('xl');
 
     &__text {
-      @include ms.font('body-md-regular');
+      @include ms.font('label-md-medium');
       white-space: nowrap;
       overflow-x: auto;
       overflow-y: hidden;
@@ -256,22 +289,6 @@ async function copyAddress(address: string): Promise<void> {
     &__copied {
       @include ms.font('body-md-regular');
       color: ms.color('text-success-default');
-    }
-  }
-
-  #copy-link-btn {
-    color: ms.color('icon-neutral-default');
-    margin: 0;
-    height: 2rem;
-    width: 2rem;
-
-    &::part(native) {
-      padding: ms.spacing('padding-md');
-      border-radius: ms.radius('md');
-    }
-
-    &:hover {
-      color: ms.color('icon-brand-default');
     }
   }
 }
