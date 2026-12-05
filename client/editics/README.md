@@ -65,12 +65,17 @@ origin depends on how the app is deployed (see `getEditicsIframeOrigin` in
 
 Electron uses a custom scheme for editics (`parsec-editics:`) as it ensures a high level of isolation automatically.
 
-In web release mode the host page is always fetched from the editics server
-hosting the document's collaborative session: the editics pages are served
-with a Content-Security-Policy only allowing them to connect to their own
-origin. Hence editics cannot be used at all in web release mode if no editics
-server is available (not even in offline mode), unlike on Electron where the
-app itself provides the editics pages.
+In web release mode the host page is always fetched from an editics server,
+since the editics pages are served with a Content-Security-Policy only allowing
+them to connect to their own origin:
+
+- In collaborative mode this is the editics server hosting the document's session.
+- In offline mode any editics server instance will do (as they all serve the same
+  static host pages, and no document session is involved at all).
+
+Hence editics cannot be used at all in web release mode if no editics server is
+available (not even in offline mode), unlike on Electron where the app itself
+provides the editics pages.
 
 ## Packaging (see `vite.config.ts`)
 
