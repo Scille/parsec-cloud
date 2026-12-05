@@ -1096,12 +1096,12 @@ async function onRecentFilesMenuVisibilityChanged(visible: boolean): Promise<voi
     display: flex;
     align-items: center;
     justify-content: center;
-    background: ms.color('surface-base-default');
-    border: ms.border('thin') solid ms.color('surface-base-default');
+    background: ms.color('icon-error-default');
+    border: ms.border('thin') solid ms.color('icon-on-color-label');
     box-shadow: ms.shadow('light');
     border-radius: ms.radius('2xl');
-    min-width: 0.5rem;
-    height: 0.5rem;
+    min-width: 0.75rem;
+    height: 0.75rem;
     margin-left: auto;
   }
 }
