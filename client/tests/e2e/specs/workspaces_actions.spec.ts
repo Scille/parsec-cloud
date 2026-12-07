@@ -295,6 +295,7 @@ for (const method of ['button', 'context']) {
     await home.locator('.sidebar').locator('#sidebar-all-workspaces').click();
     await expect(home).toBeWorkspacePage();
     const workspace = home.locator('.workspace-card-item', { hasText: 'BOB WORKSPACE' });
+    await expect(workspace).toBeVisible();
     await expect(workspace.locator('.missing-ownership-label')).toBeVisible();
     await expect(workspace.locator('.missing-ownership-label')).toHaveText('Missing ownership');
     if (method === 'button') {

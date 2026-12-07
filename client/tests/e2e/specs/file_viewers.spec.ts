@@ -47,7 +47,7 @@ msTest.describe(() => {
     await entry.locator('.ms-checkbox').click();
     await expect(entry).toContainClass('selected');
     const actionBar = documents.locator('#folders-ms-action-bar');
-    await expect(actionBar.locator('ion-button').nth(0)).toHaveText('Preview');
+    await expect(actionBar.locator('ion-button:visible').nth(0)).toHaveText('Preview');
     await actionBar.locator('ion-button').nth(0).click();
     await expect(documents).toBeViewerPage();
     await expect(documents.locator('.file-handler').locator('.file-handler-topbar').locator('ion-text')).toHaveText('image.png');

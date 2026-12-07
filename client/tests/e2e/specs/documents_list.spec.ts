@@ -203,19 +203,25 @@ msTest.describe(() => {
       if (displaySize === DisplaySize.Small) {
         await documents.setDisplaySize(DisplaySize.Small);
         const smallBreadcrumbsPopover = documents.locator('.breadcrumbs-popover');
+        const currentFolder = documents.locator('.breadcrumb-file-mobile__title');
 
         await expect(documents.locator('#connected-header').locator('.topbar-left').locator('ion-breadcrumbs')).toBeHidden();
         await expect(smallBreadcrumbsPopover).toBeHidden();
         await navigateDown();
+        await expect(currentFolder).toHaveText('Dir_Folder');
         await documents.locator('.topbar').locator('.breadcrumb-file-mobile').click();
         await expect(smallBreadcrumbsPopover).toBeVisible();
         await expect(smallBreadcrumbsPopover.locator('ion-text')).toHaveCount(1);
         await expect(smallBreadcrumbsPopover.locator('ion-text').nth(0)).toHaveText('wksp1');
+        // Go back up to workspace root
         await smallBreadcrumbsPopover.locator('.breadcrumb-item').nth(0).click();
         await navigateDown();
+        await expect(currentFolder).toHaveText('Dir_Folder');
         await expect(smallBreadcrumbsPopover).toBeHidden();
         await createFolder(documents, 'Subdir');
         await navigateDown();
+        await expect(currentFolder).toHaveText('Subdir');
+
         await documents.locator('.topbar').locator('.copy-path-button').click();
         expect(await getClipboardText(documents)).toContain('wksp1:/Dir_Folder/Subdir');
         await documents.locator('.topbar').locator('.breadcrumb-file-mobile').click();

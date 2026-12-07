@@ -19,7 +19,7 @@ msTest('Go through custom org creation process, auth SSO', async ({ home }) => {
   const orgNext = orgServerContainer.locator('.organization-name-and-server-page-footer').locator('ion-button').nth(1);
   await fillIonInput(orgServerContainer.locator('ion-input').nth(0), uniqueOrgName);
   await fillIonInput(orgServerContainer.locator('ion-input').nth(1), home.orgInfo.serverAddr);
-  await expect(orgNext).toNotHaveDisabledAttribute();
+  await expect(orgNext).toBeTrulyEnabled();
   await orgNext.click();
   await expect(orgServerContainer).toBeHidden();
 
@@ -29,7 +29,7 @@ msTest('Go through custom org creation process, auth SSO', async ({ home }) => {
   await expect(userInfoContainer.locator('.modal-header-title__text')).toHaveText('Enter your personal information');
   await fillIonInput(userInfoContainer.locator('ion-input').nth(0), DEFAULT_USER_INFORMATION.name);
   await fillIonInput(userInfoContainer.locator('ion-input').nth(1), DEFAULT_USER_INFORMATION.email);
-  await expect(userNext).toNotHaveDisabledAttribute();
+  await expect(userNext).toBeTrulyEnabled();
   await userNext.click();
 
   const authContainer = modal.locator('.authentication-page');
