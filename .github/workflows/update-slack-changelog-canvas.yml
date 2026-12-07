@@ -24,13 +24,15 @@ jobs:
       group: update-slack-changelog-canvas
       cancel-in-progress: false
     runs-on: ubuntu-slim
+    env:
+      PR_DATA: ${{ toJSON(github.event.pull_request) }}
     steps:
       - name: Checkout the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         timeout-minutes: 5
 
       - name: Debug event data
-        run: jq -n '${{ toJSON(github.event.pull_request) }}'
+        run: printenv PR_DATA | jq .
         timeout-minutes: 1
 
       - name: Install uv
@@ -46,4 +48,3 @@ jobs:
         env:
           SLACK_CHANGELOG_CANVAS_ID: ${{ secrets.SLACK_CHANGELOG_CANVAS_ID }}
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          PR_DATA: ${{ toJSON(github.event.pull_request) }}
