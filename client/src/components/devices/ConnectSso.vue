@@ -24,6 +24,15 @@
       :theme="MsReportTheme.Error"
     >
       {{ $msTranslate(error) }}
+      <a
+        v-if="failedProvider?.helpLink"
+        :href="failedProvider.helpLink"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="sso-help-link"
+      >
+        {{ $msTranslate('Authentication.sso.errors.needHelp') }}
+      </a>
     </ms-report-text>
   </div>
 </template>
@@ -31,13 +40,14 @@
 <script setup lang="ts">
 import SsoProviderCard from '@/components/devices/SsoProviderCard.vue';
 import { OpenBaoAuthConfig, ServerConfig } from '@/parsec';
-import { OpenBaoClient, openBaoConnect, OpenBaoError, OpenBaoErrorType } from '@/services/openBao';
+import { formatOpenBaoError, OpenBaoClient, openBaoConnect, OpenBaoError } from '@/services/openBao';
 import { MsReportText, MsReportTheme, MsSpinner, Translatable } from 'megashark-lib';
 import { ref } from 'vue';
 
 const openBaoClient = ref<OpenBaoClient | undefined>(undefined);
 const querying = ref(false);
 const error = ref<Translatable | undefined>(undefined);
+const failedProvider = ref<OpenBaoAuthConfig | undefined>(undefined);
 
 const props = defineProps<{
   serverConfig: ServerConfig;
@@ -66,7 +76,8 @@ async function onSSOLoginClicked(provider: OpenBaoAuthConfig): Promise<void> {
     return;
   }
   try {
-    error.value = '';
+    error.value = undefined;
+    failedProvider.value = undefined;
     querying.value = true;
     const result = await openBaoConnect(
       props.serverConfig.openbao.serverUrl,
@@ -76,12 +87,9 @@ async function onSSOLoginClicked(provider: OpenBaoAuthConfig): Promise<void> {
       props.serverConfig.openbao.transitMountPath,
     );
     if (!result.ok) {
-      if (result.error.type === OpenBaoErrorType.PopupFailed) {
-        error.value = 'Authentication.popupBlocked';
-      } else if (result.error.type !== OpenBaoErrorType.Closed) {
-        error.value = 'Authentication.invalidOpenBaoData';
-      }
-      window.nativeAPI.log('error', `Error while connecting with SSO: ${JSON.stringify(result.error)}`);
+      failedProvider.value = provider;
+      error.value = formatOpenBaoError(result.error, provider);
+      window.nativeAPI.log('error', `Error logging in via SSO: ${JSON.stringify(error.value)}`);
       emits('openBaoConnectError', result.error);
       return;
     }

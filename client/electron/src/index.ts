@@ -354,35 +354,94 @@ ipcMain.on(PageToWindowChannel.OpenPopup, async (_event, url: string) => {
     return { action: 'deny' };
   });
   let resultSent = false;
+
+  // Send SSOComplete event with the given result.
+  // See openBaoConnect in client/src/services/openbao.ts
+  // for the expected result type in the other side of the channel (receive)
+  const finishWithResult = (
+    result: { ok: true; value: { code: string; state: string } } | { ok: false; error: { error: string; description?: string } },
+  ): void => {
+    if (resultSent) return;
+    resultSent = true;
+    parsecApp.sendEvent(WindowToPageChannel.SSOComplete, result);
+    if (!popup.isDestroyed()) {
+      popup.hide();
+      popup.destroy();
+    }
+  };
+
+  const handleNavigation = (event: Electron.Event, targetUrl: string): void => {
+    try {
+      // When the redirect URL is called, check that it is the URL callback, and if so,
+      // close the popup and send the infos
+      const parsed = new URL(targetUrl);
+      // If the hostname changes, don't forget to also change it in the client
+      if (parsed.hostname === 'callback.parsec.cloud.invalid') {
+        event.preventDefault();
+        const params = parsed.searchParams;
+        const code = params.get('code');
+        const state = params.get('state');
+        if (code && state) {
+          finishWithResult({
+            ok: true,
+            value: { code: code, state: state },
+          });
+        } else {
+          finishWithResult({
+            ok: false,
+            error: {
+              error: params.get('error') ?? 'unknown',
+              description: params.get('error_description') ?? undefined,
+            },
+          });
+        }
+      }
+    } catch {
+      // Ignore malformed intermediate URLs
+    }
+  };
+
+  // Check both will-redirect and will-navigate, because IdPs that return an auto-submitting
+  // HTML form or JS redirect trigger will-navigate instead of will-redirect.
+  popup.webContents.on('will-redirect', handleNavigation);
+  popup.webContents.on('will-navigate', handleNavigation);
+  popup.webContents.on('did-fail-load', (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+    // Ignoring -3 (ERR_ABORTED), triggered intentionally by Electron when navigation is cancelled on redirect
+    if (!isMainFrame || errorCode === -3) return;
+    finishWithResult({
+      ok: false,
+      error: {
+        error: 'provider_unreachable',
+        description: `${errorDescription} (${errorCode})`,
+      },
+    });
+  });
+
   popup.on('close', (_event) => {
     if (!resultSent) {
+      resultSent = true;
       parsecApp.sendEvent(WindowToPageChannel.SSOComplete, {
         ok: false,
         error: { error: 'closed', description: 'pop-up was closed' },
       });
     }
   });
-  popup.webContents.on('will-redirect', (event, url) => {
-    // When the redirect URL is called, check that it is the URL callback, and if so,
-    // close the popup and send the infos
-    const parsed = new URL(url);
-    const params = parsed.searchParams;
-    // If the hostname changes, don't forget to also change it in the client
-    if (parsed.hostname === 'callback.parsec.cloud.invalid') {
-      if (params.get('code') && params.get('state')) {
-        parsecApp.sendEvent(WindowToPageChannel.SSOComplete, { ok: true, value: { code: params.get('code'), state: params.get('state') } });
-      } else {
-        parsecApp.sendEvent(WindowToPageChannel.SSOComplete, {
-          ok: false,
-          error: { error: params.get('error') ?? 'unknown', description: params.get('error_description') },
-        });
-      }
-      resultSent = true;
-      event.preventDefault();
-      popup.hide();
-      popup.destroy();
-    }
-  });
+
   popup.show();
-  await popup.loadURL(url);
+
+  // Wrap popup.loadURL(url) in try/catch so immediate navigation rejections send a clean error
+  // instead of hitting electron-unhandled.
+  try {
+    await popup.loadURL(url);
+  } catch (err: any) {
+    // Ignoring -3 (ERR_ABORTED), triggered intentionally by Electron when navigation is cancelled on redirect
+    if (err?.errno === -3 || err?.code === 'ERR_ABORTED') return;
+    finishWithResult({
+      ok: false,
+      error: {
+        error: 'provider_unreachable',
+        description: err?.message ?? 'Failed to load SSO URL',
+      },
+    });
+  }
 });

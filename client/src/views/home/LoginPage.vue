@@ -40,10 +40,19 @@
       <ion-footer class="login-card-footer">
         <ms-report-text
           :theme="MsReportTheme.Error"
-          v-if="errorMessage"
+          v-if="error"
           class="error"
         >
-          {{ $msTranslate(errorMessage) }}
+          {{ $msTranslate(error) }}
+          <a
+            v-if="failedProvider?.helpLink"
+            :href="failedProvider.helpLink"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="sso-help-link"
+          >
+            {{ $msTranslate('Authentication.sso.errors.needHelp') }}
+          </a>
         </ms-report-text>
         <div v-if="device.ty.tag === AvailableDeviceTypeTag.OpenBao">
           <div
@@ -106,9 +115,9 @@ import {
   PrimaryProtectionStrategy,
   ServerConfig,
 } from '@/parsec';
-import { openBaoConnect, OpenBaoErrorType } from '@/services/openBao';
+import { formatOpenBaoError, openBaoConnect } from '@/services/openBao';
 import { IonButton, IonCard, IonCardContent, IonFooter } from '@ionic/vue';
-import { MsInput, MsPasswordInput, MsReportText, MsReportTheme, MsSpinner } from 'megashark-lib';
+import { MsInput, MsPasswordInput, MsReportText, MsReportTheme, MsSpinner, Translatable } from 'megashark-lib';
 import { onMounted, ref, useTemplateRef } from 'vue';
 
 const props = defineProps<{
@@ -124,7 +133,8 @@ const emits = defineEmits<{
 const passwordInputRef = useTemplateRef<InstanceType<typeof MsPasswordInput>>('passwordInput');
 const password = ref('');
 const globalLoading = ref(true);
-const errorMessage = ref('');
+const error = ref<Translatable | undefined>(undefined);
+const failedProvider = ref<OpenBaoAuthConfig | undefined>(undefined);
 const passwordIsInvalid = ref(false);
 const email = props.device.humanHandle.email;
 const serverConfig = ref<ServerConfig | undefined>(undefined);
@@ -151,11 +161,12 @@ async function onLoginSSOClick(provider: OpenBaoAuthConfig): Promise<void> {
   if (props.loginInProgress || !serverConfig.value?.openbao || connectingToProvider.value) {
     return;
   }
-  errorMessage.value = '';
+  error.value = undefined;
+  failedProvider.value = undefined;
 
   try {
     connectingToProvider.value = provider.id;
-    const connResult = await openBaoConnect(
+    const result = await openBaoConnect(
       serverConfig.value.openbao.serverUrl,
       provider.id,
       provider.mountPath,
@@ -163,20 +174,17 @@ async function onLoginSSOClick(provider: OpenBaoAuthConfig): Promise<void> {
       serverConfig.value.openbao.transitMountPath,
     );
 
-    if (!connResult.ok) {
-      if (connResult.error.type === OpenBaoErrorType.PopupFailed) {
-        errorMessage.value = 'Authentication.popupBlocked';
-      } else if (connResult.error.type !== OpenBaoErrorType.Closed) {
-        errorMessage.value = 'Authentication.invalidOpenBaoData';
-      }
-      window.nativeAPI.log('error', `Failed to log in to openbao: ${JSON.stringify(connResult.error)}`);
+    if (!result.ok) {
+      failedProvider.value = provider;
+      error.value = formatOpenBaoError(result.error, provider);
+      window.nativeAPI.log('error', `Error logging in via SSO: ${JSON.stringify(error.value)}`);
       connectedToProvider.value = undefined;
     } else {
       connectedToProvider.value = provider.id;
       emits(
         'loginClick',
         props.device,
-        constructAccessStrategy(props.device, PrimaryProtectionStrategy.useOpenBao(connResult.value.getConnectionInfo())),
+        constructAccessStrategy(props.device, PrimaryProtectionStrategy.useOpenBao(result.value.getConnectionInfo())),
       );
     }
   } finally {
@@ -190,32 +198,32 @@ async function onLoginClick(): Promise<void> {
   }
 }
 
-async function setLoginError(error: ClientStartError): Promise<void> {
-  switch (error.tag) {
+async function setLoginError(clientStartError: ClientStartError): Promise<void> {
+  switch (clientStartError.tag) {
     case ClientStartErrorTag.LoadDeviceDecryptionFailed:
-      errorMessage.value = 'HomePage.organizationLogin.passwordError';
+      error.value = 'HomePage.organizationLogin.passwordError';
       break;
     case ClientStartErrorTag.LoadDeviceInvalidPath:
-      window.nativeAPI.log('warn', error.error);
-      errorMessage.value = 'HomePage.organizationLogin.deviceNotFound';
+      window.nativeAPI.log('warn', clientStartError.error);
+      error.value = 'HomePage.organizationLogin.deviceNotFound';
       break;
     case ClientStartErrorTag.LoadDeviceInvalidData:
-      window.nativeAPI.log('warn', error.error);
-      errorMessage.value = 'HomePage.organizationLogin.deviceInvalidData';
+      window.nativeAPI.log('warn', clientStartError.error);
+      error.value = 'HomePage.organizationLogin.deviceInvalidData';
       break;
     case ClientStartErrorTag.DeviceUsedByAnotherProcess:
-      errorMessage.value = 'HomePage.organizationLogin.deviceAlreadyUsed';
+      error.value = 'HomePage.organizationLogin.deviceAlreadyUsed';
       break;
     case ClientStartErrorTag.Internal:
-      window.nativeAPI.log('warn', error.error);
-      errorMessage.value = 'HomePage.organizationLogin.unknownError';
+      window.nativeAPI.log('warn', clientStartError.error);
+      error.value = 'HomePage.organizationLogin.unknownError';
       break;
     case ClientStartErrorTag.LoadDeviceRemoteOpaqueKeyFetchFailed:
     case ClientStartErrorTag.LoadDeviceRemoteOpaqueKeyFetchOffline:
-      errorMessage.value = 'HomePage.loginErrors.openBaoFailed';
+      error.value = 'HomePage.loginErrors.openBaoFailed';
       break;
     default:
-      errorMessage.value = 'HomePage.organizationLogin.unknownError';
+      error.value = 'HomePage.organizationLogin.unknownError';
       break;
   }
   connectedToProvider.value = undefined;
@@ -227,7 +235,7 @@ async function onPasswordChange(value: string): Promise<void> {
   if (value.length === 0) {
     passwordIsInvalid.value = false;
   }
-  errorMessage.value = '';
+  error.value = '';
 }
 
 defineExpose({

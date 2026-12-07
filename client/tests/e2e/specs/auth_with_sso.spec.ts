@@ -173,9 +173,19 @@ for (const error of ['timeout', '400', 'popup']) {
     await expect(authNext).toBeTrulyDisabled();
     await expect(formError).toBeVisible();
     if (error === 'popup') {
-      await expect(formError).toHaveText('Please make sure that your browser allows pop-ups for this website.');
+      await expect(formError).toHaveText(
+        // eslint-disable-next-line max-len
+        'Unable to open the sign-in window for ProConnect. Please make sure that your browser allows pop-ups for this website and try again. Need help?',
+      );
+    } else if (error === '400') {
+      await expect(formError).toHaveText(
+        'Unable to initialize sign-in with ProConnect. The provider may be unreachable or misconfigured on the server. Need help?',
+      );
     } else {
-      await expect(formError).toHaveText('The SSO configuration provided by the server is invalid. Please contact an administrator.');
+      await expect(formError).toHaveText(
+        // eslint-disable-next-line max-len
+        'Unable to reach the authentication server to start sign-in with ProConnect. Please check your Internet connection and try again. Need help?',
+      );
     }
   });
 }
