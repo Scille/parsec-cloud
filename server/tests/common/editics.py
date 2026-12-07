@@ -11,6 +11,7 @@ from struct import pack, unpack_from
 from typing import Any
 from uuid import uuid4
 
+import anyio
 import httpx_sse
 import py_mini_racer
 import pytest
@@ -19,13 +20,17 @@ from pydantic import BaseModel
 
 from parsec._parsec import VlobID
 from parsec.components.auth import AuthenticatedToken
+from parsec.components.editics import EditicsComponent
 from parsec.editics_protocol import (
     EDITICS_API_VERSION,
     EditicsClientEvent,
     EditicsParticipantSessionID,
     EditicsServerEvent,
     EditicsServerEventAdapter,
+    EditicsServerEventParsecAssignPersist,
     EditicsServerEventParsecInitialContentUploaded,
+    EditicsServerEventParsecPersisted,
+    EditicsTimestampMs,
 )
 from tests.common.backend import Backend
 from tests.common.client import AuthenticatedRpcClient, CoolorgRpcClients, RpcTransportError
@@ -599,7 +604,16 @@ class EditicsJSClient:
         # `parsecInitialContentUploaded` event is not supposed to get translated:
         # instead it should trigger a full reload of the OnlyOffice editor!
         # So just ignore it and look for the next received event.
-        if isinstance(event, EditicsServerEventParsecInitialContentUploaded):
+        #
+        # The persist events are handled at the editics session
+        # level (not translated into the OnlyOffice co-authoring protocol):
+        # just ignore them and look for the next received event.
+        if isinstance(
+            event,
+            EditicsServerEventParsecInitialContentUploaded
+            | EditicsServerEventParsecAssignPersist
+            | EditicsServerEventParsecPersisted,
+        ):
             return await self.listen_oo_server_event()
 
         oo_server_event = await self.js_runtime.async_eval(
@@ -641,3 +655,91 @@ async def bob_editics(coolorg: CoolorgRpcClients, backend: Backend) -> EditicsSe
         realm_id=coolorg.wksp1_id,
         document_id=EDITICS_DOCUMENT_ID,
     )
+
+
+class EditicsClock:
+    """
+    Deterministic replacement for the Editics component's clock:
+
+    - `_editics_now` is replaced by a constant this object controls (`set_now`
+      and `advance`), so the session timestamps and the monitor's decisions
+      no longer depend on the actual speed of the machine running the tests.
+    - `EditicsComponent._persist_monitor_sleep` is replaced by a sleep blocking
+      until `run_monitor_cycle` is called: instead of actively waiting for the
+      monitor's own polling to catch up, the tests run exactly the monitor
+      cycles they need, and wait for their completion.
+    """
+
+    def __init__(self) -> None:
+        # Base timestamp is arbitrary: everything is relative within a test
+        self._now_ms: EditicsTimestampMs = 0
+        # Set once the persist monitor has entered its (mocked) sleep
+        self._entered = anyio.Event()
+        # Set by `run_monitor_cycle` to release the sleeping monitor, rebuilt
+        # at each monitor cycle
+        self._wake: anyio.Event | None = None
+        # Set once the monitor cycle triggered by `run_monitor_cycle` has
+        # completed (i.e. the monitor went back to sleep), rebuilt at each
+        # monitor cycle
+        self._cycle_done: anyio.Event | None = None
+
+    def set_now(self, now_ms: EditicsTimestampMs) -> None:
+        self._now_ms = now_ms
+
+    def advance(self, ms: EditicsTimestampMs = 1_000) -> EditicsTimestampMs:
+        """Advance the mocked now by `ms` (by default: a 1s step) and return the new now."""
+        self._now_ms += ms
+        return self._now_ms
+
+    @property
+    def now(self) -> EditicsTimestampMs:
+        return self._now_ms
+
+    # Mocks set in place by the `editics_clock` fixture
+
+    def _editics_now(self) -> EditicsTimestampMs:
+        return self._now_ms
+
+    async def _persist_monitor_sleep(self) -> EditicsTimestampMs:
+        # Entering the sleep again means the previous monitor cycle is over
+        # (its body contains no await point)
+        if self._cycle_done is not None:
+            self._cycle_done.set()
+        self._cycle_done = anyio.Event()
+        self._wake = anyio.Event()
+        self._entered.set()
+        await self._wake.wait()
+        return self._now_ms
+
+    async def run_monitor_cycle(self, *, advance_ms: EditicsTimestampMs = 0) -> EditicsTimestampMs:
+        """
+        Advance the mocked now by `advance_ms` (by default: not at all), then
+        run a single persist monitor cycle and wait for its completion (the
+        cycle body contains no await point, so it is over once the monitor
+        goes back to sleep).
+
+        Returns the new now.
+        """
+        self._now_ms += advance_ms
+        with anyio.fail_after(5):
+            # The monitor task starts along with the backend, so it may not
+            # have reached its first sleep yet
+            await self._entered.wait()
+            assert self._wake is not None
+            self._wake.set()
+            assert self._cycle_done is not None
+            await self._cycle_done.wait()
+            return self._now_ms
+
+
+@pytest.fixture
+async def editics_clock(monkeypatch: pytest.MonkeyPatch) -> EditicsClock:
+    # Note this fixture must be set up *before* the `backend` fixture (i.e. come
+    # first in the test signature): the persist monitor task starts along
+    # with the backend, and patching earlier guarantees its very first sleep
+    # is already the mock (otherwise the already-started real sleep would
+    # deliver a stray cycle with the real current time, up to 1s later).
+    clock = EditicsClock()
+    monkeypatch.setattr("parsec.components.editics._editics_now", clock._editics_now)
+    monkeypatch.setattr(EditicsComponent, "_persist_monitor_sleep", clock._persist_monitor_sleep)
+    return clock

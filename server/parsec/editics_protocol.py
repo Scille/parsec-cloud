@@ -304,6 +304,48 @@ class EditicsClientEventClose(StrictBaseModel):
     type: Literal["close"] = "close"
 
 
+class EditicsClientEventParsecRequestPersist(StrictBaseModel):
+    """
+    The end-user explicitly ask for the session's document state to be persisted
+    into the workspace file.
+
+    This should lead the server to select an editor participant and send a
+    `parsecAssignPersist` event.
+    """
+
+    type: Literal["parsecRequestPersist"] = "parsecRequestPersist"
+
+
+class EditicsClientEventParsecPersistOutcome(StrictBaseModel):
+    """
+    The assignee reports how it handled a `parsecAssignPersist`:
+    - On success, the server broadcasts a `parsecPersisted` to all participants.
+    - On `notReady`, the server should select a new editor and send it a
+      `parsecAssignPersist` event.
+
+    Any other failure (e.g. the workspace file has been deleted or has become
+    confined, the synchronization failed due to role change or bug...) is not
+    reported: the assignee is expected to leave the document session instead (by
+    sending a `close` client event), and the server re-elects another editor when
+    it notices the departure.
+    """
+
+    type: Literal["parsecPersistOutcome"] = "parsecPersistOutcome"
+    # Echoes the `persistTime` of the assignment being reported on, so the
+    # server can match the outcome to the assignment (the late outcome of a
+    # re-elected assignee is simply ignored).
+    persistTime: EditicsTimestampMs
+    # - `success`:  written & synced
+    # - `notReady`:  the assignee cannot run the persist (e.g. its document is
+    #                still loading), but its session is otherwise fine
+    outcome: Literal[
+        "success",
+        "notReady",
+    ]
+    # Free-form details for logging only (never displayed to the end users).
+    details: str | None = None
+
+
 EditicsClientEvent = Annotated[
     EditicsClientEventAuth
     | EditicsClientEventAuthChangesAck
@@ -315,7 +357,9 @@ EditicsClientEvent = Annotated[
     | EditicsClientEventSaveChanges
     | EditicsClientEventUnSaveLock
     | EditicsClientEventUnLockDocument
-    | EditicsClientEventClose,
+    | EditicsClientEventClose
+    | EditicsClientEventParsecRequestPersist
+    | EditicsClientEventParsecPersistOutcome,
     Field(discriminator="type"),
 ]
 EditicsClientEventAdapter = TypeAdapter(EditicsClientEvent)
@@ -359,6 +403,9 @@ class EditicsServerEventAuth(StrictBaseModel):
     # editor: `false` means the participant must run x2t locally, (and upload
     # the result if it is an editor).
     initialContentUploaded: bool
+    # Equivalent to the `persistTime` value of the last `parsecPersisted` event
+    # (as a joining participant has likely missed it).
+    lastPersistedTime: EditicsTimestampMs
 
 
 class EditicsServerEventConnectState(StrictBaseModel):
@@ -451,6 +498,15 @@ class EditicsServerEventSaveChanges(StrictBaseModel):
     author: EditicsParticipantIdentity
     # One record per change fragment across all chunks of this save.
     changes: list[SaveChangeRecord]
+    # Timestamp of the session's most recent change or history truncation.
+    # Depending on the save operation, this represents either:
+    # - Changes: timestamp shared by all fragments in this save.
+    # - Truncation: timestamp of the truncation when `deleteIndex` cleared
+    #   the history without providing any fragments.
+    # Just as `unSaveLock` and `savePartChanges` replies allow the saver to
+    # track this timestamp, this value lets receivers continue tracking
+    # the session's latest change-or-truncate time.
+    time: EditicsTimestampMs
     # New save point after this save
     changesIndex: Annotated[NonNegativeInt, Strict()]
     # Always-advancing total
@@ -483,13 +539,38 @@ class EditicsServerEventSavePartChanges(StrictBaseModel):
     type: Literal["savePartChanges"] = "savePartChanges"
     changesIndex: int  # -1 except first non-truncating chunk
     syncChangesIndex: int  # always-advancing total
+    # The timestamp of the session's most recent change or history truncation.
+    # Depending on the chunk, this includes:
+    # - Changes: the modifications included in this chunk.
+    # - Truncation: the history truncation, if this is the first chunk of a
+    #   truncating save.
+    # Just like the `unSaveLock` reply, this allows the saver to track the
+    # session's latest modification even mid-save. This is required in case the
+    # save gets canceled, because:
+    # - The final `unSaveLock` reply (which would normally transmit the new
+    #   timestamp) is never sent.
+    # - Any undo operation is not canceled, as the server applies it immediately
+    #   without delay (undo is optional and only allowed in the first
+    #   `saveChange`, where `startSaveChanges=true`).
+    time: EditicsTimestampMs
 
 
 class EditicsServerEventUnSaveLock(StrictBaseModel):
     type: Literal["unSaveLock"] = "unSaveLock"
-    index: Annotated[NonNegativeInt, Strict()] | None  # save point, or None on cancel
-    time: EditicsTimestampMs | None  # last change time, or None on cancel
-    syncChangesIndex: Annotated[NonNegativeInt, Strict()] | None  # new total, or None on cancel
+    # Save point established by the completed save, or None when there is
+    # none (i.e. the save was canceled - `unLockDocument{isSave:true}` - or
+    # the reply acknowledges an `unLockDocument{deleteIndex}` truncation).
+    index: Annotated[NonNegativeInt, Strict()] | None
+    # Timestamp of the session's last change or history truncation (hence
+    # including the change/truncation of the save this reply completes, and
+    # the one of the truncation when this is a truncation acknowledgement):
+    # unlike the `saveChanges` broadcast, the reply also lets the saver track
+    # when its *own* changes and undo mutate the session.
+    # None only for a pure cancellation: a canceled save mutates nothing, so
+    # any stored change kept the timestamp echoed when it was stored.
+    time: EditicsTimestampMs | None
+    # The change count of the current history, or None on cancellation.
+    syncChangesIndex: Annotated[NonNegativeInt, Strict()] | None
 
 
 class EditicsServerEventDisconnectReason(StrictBaseModel):
@@ -568,6 +649,72 @@ class EditicsServerEventParsecInitialContentUploaded(StrictBaseModel):
     type: Literal["parsecInitialContentUploaded"] = "parsecInitialContentUploaded"
 
 
+type EditicsServerEventParsecAssignPersistReason = Literal[
+    # Server's internal auto-save logic
+    "autoSave",
+    # `parsecRequestPersist` has been issued
+    "participantRequest",
+]
+
+
+class EditicsServerEventParsecAssignPersist(StrictBaseModel):
+    """
+    The server assigns this participant the responsibility of persisting
+    the session's document state into the workspace file.
+
+    Only ever pushed on the assignee's SSE stream, never returned as an HTTP
+    reply (same invariant as the `auth` event): the SSE stream is FIFO, so the
+    assignee is guaranteed to have received every event broadcast before this
+    one, and its export therefore covers at least the session state as of
+    `persistTime` (i.e. every change and history truncation with a timestamp
+    smaller than it), provided it is caught up (see `lastChangeTime`).
+
+    The assignee must reply with a `parsecPersistOutcome` (be it success or
+    failure) in a timely manner; the server re-elects another editor if it
+    doesn't (the late outcome of a re-elected assignee is then matched through
+    `persistTime` and ignored).
+    """
+
+    type: Literal["parsecAssignPersist"] = "parsecAssignPersist"
+    # Monotonic server timestamp identifying this assignment: it must be
+    # embedded as-is in the `FileContentOrigin::Editics` of the manifest
+    # version produced by the persist, and echoed in the outcome.
+    persistTime: EditicsTimestampMs
+    # Timestamp of the session's last change or history truncation at
+    # assignment time: lets the assignee sanity-check it is caught up before
+    # exporting (a stale export would poison the workspace file, given the
+    # editics-originated manifests always win the merge) and bail out instead
+    # of persisting a stale document.
+    lastChangeTime: EditicsTimestampMs
+    reason: EditicsServerEventParsecAssignPersistReason
+
+
+class EditicsServerEventParsecPersisted(StrictBaseModel):
+    """
+    Broadcast to all the connected participants (the assignee included): the
+    session's document state has been persisted into the workspace file.
+    """
+
+    type: Literal["parsecPersisted"] = "parsecPersisted"
+    author: EditicsParticipantIdentity
+    # Identifies the completed assignment (matches the `persistTime` of the
+    # `parsecAssignPersist` it answers): the persisted document covers *at least*
+    # the session state as of this timestamp (i.e. every change and history
+    # truncation with a timestamp smaller than it).
+    #
+    # A receiving client may switch its save indicator to "saved" if it has
+    # integrated every session event up to this timestamp and has no changes
+    # of its own not yet flushed to the session, otherwise it stays "unsaved"
+    # (it has live changes not yet in the file).
+    #
+    # Note the persisted document may cover more than the session state: the
+    # assignee's export also embeds its own editor state (including changes
+    # not yet flushed to the session). In such case the workspace file is
+    # transiently *ahead* of the session, and the server triggers a new persist
+    # round once those changes are flushed that ends up in a noop.
+    persistTime: EditicsTimestampMs
+
+
 EditicsServerEvent = Annotated[
     EditicsServerEventAuth
     | EditicsServerEventConnectState
@@ -585,7 +732,9 @@ EditicsServerEvent = Annotated[
     | EditicsServerEventDrop
     | EditicsServerEventWarning
     | EditicsServerEventError
-    | EditicsServerEventParsecInitialContentUploaded,
+    | EditicsServerEventParsecInitialContentUploaded
+    | EditicsServerEventParsecAssignPersist
+    | EditicsServerEventParsecPersisted,
     Field(discriminator="type"),
 ]
 EditicsServerEventAdapter = TypeAdapter(EditicsServerEvent)
