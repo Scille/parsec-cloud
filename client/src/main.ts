@@ -332,20 +332,6 @@ async function setupApp(): Promise<void> {
     }
     GUILogger.setThreshold(logThreshold);
 
-    if (browser === 'Safari') {
-      const modal = await modalController.create({
-        component: IncompatibleEnvironmentModal,
-        cssClass: 'incompatible-environment-modal',
-        componentProps: {
-          message: 'globalErrors.incompatibleWithSafari',
-        },
-        backdropDismiss: false,
-        showBackdrop: true,
-        canDismiss: false,
-      });
-      await modal.present();
-    }
-
     // Libparsec initialization
 
     await libparsec.libparsecInitSetOnEventCallback(parsecEventCallback);
