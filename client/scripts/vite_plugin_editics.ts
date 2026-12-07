@@ -294,18 +294,23 @@ function loadEditicsCspTemplate(): string[] {
   return fragments;
 }
 
+// The collaborative sessions are not hosted on the testbed server's own origin
+// but on its editics domains, hence the wildcard sub-domain source.
+// Note `127.0.0.1` cannot have sub-domains, so the testbed server falls back
+// to `localhost` for its editics domains in that case.
 function getTestbedServerOrigin(): string | null {
   const testbedServer = process.env.PARSEC_APP_TESTBED_SERVER; // Also handles `TESTBED_SERVER`, see `vite.config.ts`
   if (!testbedServer) {
     return null;
   }
-  const { host, searchParams } = new URL(testbedServer);
-  const protocol = searchParams.get('no_ssl') === 'true' ? 'http' : 'https';
-  return `${protocol}://${host}`;
+  const { host, hostname, port, searchParams } = new URL(testbedServer);
+  const protocol = searchParams.get('no_ssl')?.toLowerCase() === 'true' ? 'http' : 'https';
+  const editicsHost = hostname === '127.0.0.1' ? `localhost${port ? `:${port}` : ''}` : host;
+  return `${protocol}://${host} ${protocol}://*.${editicsHost}`;
 }
 
 // Dev policy = the release one (parsed above) plus:
-// - `connect-src` extended to also allow the testbed server
+// - `connect-src` extended to also allow the testbed server (and its editics domains)
 // - a report endpoint, so violations show up in the Vite terminal instead of being blocked
 function buildEditicsDevCsp(parentOrigin: string): string {
   const testbedOrigin = getTestbedServerOrigin();
