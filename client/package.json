@@ -42,7 +42,7 @@
         "@ionic/storage": "^4.0.0",
         "@ionic/vue": "^9.0.5",
         "@ionic/vue-router": "^9.0.5",
-        "@sentry/vue": "^11.17.0",
+        "@sentry/vue": "^11.19.0",
         "axios": "^1.21.1",
         "dompurify": "^3.5.0",
         "fast-fuzzy": "^1.12.0",
@@ -59,7 +59,7 @@
         "tslib": "^2.9.1",
         "uuid": "^14.0.3",
         "vue": "^3.5.46",
-        "vue-router": "^5.5.1"
+        "vue-router": "^5.5.3"
     },
     "//": "⚠️ Updating ViteJS requires to also update `build.target` config in `client/vite.config.ts`",
     "devDependencies": {
