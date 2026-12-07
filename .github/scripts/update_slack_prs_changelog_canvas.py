@@ -102,31 +102,22 @@ class GitHubUser(BaseModel):
 
 def build_canvas_markdown(existing_markdown: str, data: PRData) -> str:
     """
-    Build the new canvas markdown:
-    - keep the existing PR lines as-is (in particular their checked state),
-    - append the merged PR if it is not on the canvas yet (prefixed with
-      `→ <PR_TARGET>` when the PR was merged into a `releases/*` branch),
-    - keep the changelog section untouched.
+    Build a new text block to be append in the document.
 
-    Any other content on the canvas (text outside the two sections, or
-    non-checkbox lines inside the `## PRs` section) is dropped.
+    Then block is empty if the PR link is already in the document.
     """
-
-    lines = existing_markdown.splitlines()[
-        2:
-    ]  # Skip the first 2 lines that are the canvas title repeated 2 times
 
     if data.html_url not in existing_markdown:
         # Escape brackets so that a PR title cannot break out of the link
         # syntax and inject arbitrary markdown into the canvas.
         escaped_title = data.title.replace("\\", "\\\\").replace("[", "\\[").replace("]", "\\]")
         prefix = "" if data.base.ref == "master" else f"→`{data.base.ref}` "
-        lines.append(
+        return (
             f"- [ ] {prefix}[{escaped_title}]({data.html_url}) by [{data.user.name or data.user.login}]({data.user.html_url})\n"
             f"    (`{data.additions:+4},{-data.deletions:+4}`, commits: `{data.commits}`, files: `{data.changed_files}`)"
         )
 
-    return "\n".join(lines)
+    return ""
 
 
 # ----------------------------------------------------------------------------- #
@@ -170,7 +161,7 @@ def get_canvas_markdown(token: str, canvas_id: str, dry_run: bool) -> str:
     return data.get("content", "")
 
 
-def replace_canvas_markdown(token: str, canvas_id: str, markdown: str, dry_run: bool) -> None:
+def insert_at_end(token: str, canvas_id: str, markdown: str, dry_run: bool) -> None:
     """
     Replace the whole canvas content with `markdown`.
 
@@ -178,7 +169,10 @@ def replace_canvas_markdown(token: str, canvas_id: str, markdown: str, dry_run: 
     (see https://api.slack.com/methods/canvases.edit).
     """
     changes = [
-        {"operation": "replace", "document_content": {"type": "markdown", "markdown": markdown}}
+        {
+            "operation": "insert_at_end",
+            "document_content": {"type": "markdown", "markdown": markdown},
+        }
     ]
     _slack_api("canvases.edit", token, canvas_id=canvas_id, changes=changes, dry_run=dry_run)
 
@@ -206,15 +200,14 @@ def main() -> int:
 
     slack_token = _required_env("SLACK_BOT_TOKEN") if not args.dry_run else "<dummy token>"
     existing_markdown = get_canvas_markdown(slack_token, canvas_id, dry_run=args.dry_run)
-
-    new_markdown = build_canvas_markdown(existing_markdown, pr_data)
-
     print("existing_markdown", repr(existing_markdown))
-    print("new_markdown", repr(new_markdown))
 
-    replace_canvas_markdown(slack_token, canvas_id, new_markdown, dry_run=args.dry_run)
+    to_append = build_canvas_markdown(existing_markdown, pr_data)
+    print("to append", repr(to_append))
+
+    insert_at_end(slack_token, canvas_id, to_append, dry_run=args.dry_run)
     print(f"Canvas {canvas_id} updated.\n\n--- New canvas markdown ---")
-    print(new_markdown)
+    print(existing_markdown + "\n" + to_append)
 
     return 0
 
