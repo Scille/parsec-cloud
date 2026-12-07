@@ -1,27 +1,82 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
-import { getServerConfig, isElectron, Result } from '@/parsec';
+import { getServerConfig, isElectron, OpenBaoAuthConfig, Result } from '@/parsec';
 import { getRouter } from '@/router';
 import axios, { AxiosInstance } from 'axios';
+import { Translatable } from 'megashark-lib';
+
+// cspell:words AADSTS
 
 enum OpenBaoErrorType {
+  /** User manually closed the SSO login popup window before completing authentication. */
   Closed = 'closed',
-  HTTPError = 'http-error',
-  NetworkError = 'network-error',
-  InitError = 'init-error',
-  NotAvailable = 'not-available',
-  PopupFailed = 'popup-failed',
+
+  /** OpenBao returned an HTTP 2xx response, but expected fields (e.g., `auth_url` or `client_token`) were missing or malformed. */
   DataError = 'invalid-data',
+
+  /** OpenBao server was reached, processed the request and rejected it with a non-2xx HTTP status
+   * (e.g., invalid mountPath/role config, rejected code, or OpenBao failed to reach the IdP).
+   */
+  HTTPError = 'http-error',
+
+  /** Unexpected failure while initializing or awaiting the SSO popup flow that does not match a known error category. */
+  InitError = 'init-error',
+
+  /** Client could not reach the OpenBao server due to a network failure
+   * (e.g., offline, DNS failure, VPN/Firewall block, timeout, or TLS error).
+   */
+  NetworkError = 'network-error',
+
+  /** OpenBao is not enabled or configured on the Parsec server. */
+  NotAvailable = 'not-available',
+
+  /** Browser or Electron failed to open the SSO login window (e.g., blocked by a browser popup blocker). */
+  PopupFailed = 'popup-failed',
+
+  /** Identity provider redirected back with an OAuth/OIDC `error` parameter (e.g., `access_denied`, `server_error`). */
+  ProviderError = 'provider-error',
+
+  /** Popup window failed to load the identity provider's login page (e.g., IdP is offline, DNS failed, or blocked by firewall). */
+  ProviderUnreachable = 'provider-unreachable',
+
+  /** User did not complete the SSO login flow within the allotted time limit. */
+  Timeout = 'timeout',
+}
+
+enum OpenBaoErrorAuthStage {
+  /** Requesting the OIDC authorization URL from OpenBao (`/oidc/auth_url`) before opening the login window. */
+  InitURL = 'init-url',
+  /** User interacting with the identity provider's login page inside the popup/external window. */
+  IdpPopup = 'idp-popup',
+  /** Exchanging the authorization `code` and `state` for an OpenBao client token (`/oidc/callback`). */
+  TokenExchange = 'token-exchange',
 }
 
 interface OpenBaoError {
-  httpStatus?: number;
+  /** High-level category of the failure, used to determine UI behavior and user messaging. */
   type: OpenBaoErrorType;
+
+  /** Pipeline stage where the failure occurred, used to disambiguate pre-login vs. post-login errors. */
+  stage?: OpenBaoErrorAuthStage;
+
+  /** Standardized OAuth 2.0 / OIDC (RFC 6749) error code returned by the identity provider (e.g., `access_denied`, `server_error`).
+   * It can be reliably mapped to translated user-friendly messages
+   */
+  code?: string;
+
+  /** Additional human-readable context such as the IdP's `error_description`, popup load error, or OpenBao error message.
+   *
+   * This is an arbitrary, provider-written string
+   * (usually in English, e.g., "AADSTS50105: Your administrator has configured the application...").
+   * It cannot be translated or reliably parsed it, so it should be displayed as secondary technical context or write it to logs.
+   */
   detail?: string;
-  errors?: Array<string>;
+
+  /** HTTP status code returned by OpenBao when `type` is `HTTPError` or `DataError` (useful for 4xx vs 5xx). */
+  httpStatus?: number;
 }
 
-export interface OpenBaoConnectionInfo {
+interface OpenBaoConnectionInfo {
   userId: string;
   token: string;
   server: string;
@@ -32,7 +87,7 @@ export interface OpenBaoConnectionInfo {
 
 type OpenBaoResult<T> = { ok: true; value: T } | { ok: false; error: OpenBaoError };
 
-export class OpenBaoClient {
+class OpenBaoClient {
   _client: AxiosInstance;
   _userId: string;
   _token: string;
@@ -96,15 +151,28 @@ async function getConnectionUrl(openBaoServer: string, mountpoint: string): Prom
     if (!resp.data.data.auth_url) {
       return {
         ok: false,
-        error: { type: OpenBaoErrorType.DataError, httpStatus: resp.status, errors: ['Missing `auth_url` in response'] },
+        error: {
+          type: OpenBaoErrorType.DataError,
+          stage: OpenBaoErrorAuthStage.InitURL,
+          httpStatus: resp.status,
+          detail: 'Missing `auth_url` in response',
+        },
       };
     }
     return { ok: true, value: resp.data.data.auth_url };
   } catch (err: any) {
     if (err.response) {
-      return { ok: false, error: { type: OpenBaoErrorType.HTTPError, httpStatus: err.response.status, errors: err.response.data.errors } };
+      return {
+        ok: false,
+        error: {
+          type: OpenBaoErrorType.HTTPError,
+          stage: OpenBaoErrorAuthStage.InitURL,
+          httpStatus: err.response.status,
+          detail: err.response.data.errors?.join('; '),
+        },
+      };
     } else {
-      return { ok: false, error: { type: OpenBaoErrorType.NetworkError, detail: err.toString() } };
+      return { ok: false, error: { type: OpenBaoErrorType.NetworkError, stage: OpenBaoErrorAuthStage.InitURL, detail: err.toString() } };
     }
   }
 }
@@ -121,15 +189,31 @@ async function getToken(
     if (!resp.data.auth.client_token || !resp.data.auth.entity_id) {
       return {
         ok: false,
-        error: { type: OpenBaoErrorType.DataError, httpStatus: resp.status, errors: ['Missing `client_token` or `entity_id` in response'] },
+        error: {
+          type: OpenBaoErrorType.DataError,
+          stage: OpenBaoErrorAuthStage.TokenExchange,
+          httpStatus: resp.status,
+          detail: 'Missing `client_token` or `entity_id` in response',
+        },
       };
     }
     return { ok: true, value: { token: resp.data.auth.client_token, id: resp.data.auth.entity_id } };
   } catch (err: any) {
     if (err.response) {
-      return { ok: false, error: { type: OpenBaoErrorType.HTTPError, httpStatus: err.response.status, errors: err.response.data.errors } };
+      return {
+        ok: false,
+        error: {
+          type: OpenBaoErrorType.HTTPError,
+          stage: OpenBaoErrorAuthStage.TokenExchange,
+          httpStatus: err.response.status,
+          detail: err.response.data.errors?.join('; '),
+        },
+      };
     } else {
-      return { ok: false, error: { type: OpenBaoErrorType.NetworkError, detail: err.toString() } };
+      return {
+        ok: false,
+        error: { type: OpenBaoErrorType.NetworkError, stage: OpenBaoErrorAuthStage.TokenExchange, detail: err.toString() },
+      };
     }
   }
 }
@@ -221,11 +305,96 @@ async function openBaoConnect(
     return { ok: true, value: client };
   } catch (err: any) {
     window.nativeAPI.log('error', `Error when connecting to SSO: ${err.error} (${err.description})`);
+
     if (err.error === 'closed') {
-      return { ok: false, error: { type: OpenBaoErrorType.Closed, detail: err.description } };
+      return { ok: false, error: { type: OpenBaoErrorType.Closed, stage: OpenBaoErrorAuthStage.IdpPopup, detail: err.description } };
     }
-    return { ok: false, error: { type: OpenBaoErrorType.InitError, detail: err.error ?? err.toString() } };
+    if (err.error === 'timeout') {
+      return { ok: false, error: { type: OpenBaoErrorType.Timeout, stage: OpenBaoErrorAuthStage.IdpPopup } };
+    }
+    if (err.error === 'provider_unreachable') {
+      return {
+        ok: false,
+        error: { type: OpenBaoErrorType.ProviderUnreachable, stage: OpenBaoErrorAuthStage.IdpPopup, detail: err.description },
+      };
+    }
+    if (err.error) {
+      return {
+        ok: false,
+        error: {
+          type: OpenBaoErrorType.ProviderError,
+          stage: OpenBaoErrorAuthStage.IdpPopup,
+          code: err.error,
+          detail: err.description,
+        },
+      };
+    }
+
+    return { ok: false, error: { type: OpenBaoErrorType.InitError, stage: OpenBaoErrorAuthStage.IdpPopup, detail: err.toString() } };
   }
 }
 
-export { isOpenBaoAvailable, openBaoConnect, OpenBaoError, OpenBaoErrorType, OpenBaoResult };
+// Helper mapping an OpenBAO error to a Translatable message
+// This avoids repeating the same block on components and views
+function formatOpenBaoError(error: OpenBaoError, provider: OpenBaoAuthConfig): Translatable | undefined {
+  if (error.type === OpenBaoErrorType.Closed) {
+    return undefined;
+  }
+
+  const data = { provider: provider.name };
+
+  switch (error.type) {
+    case OpenBaoErrorType.PopupFailed:
+      return { key: 'Authentication.sso.errors.popupBlocked', data };
+
+    case OpenBaoErrorType.Timeout:
+      return { key: 'Authentication.sso.errors.timeout', data };
+
+    case OpenBaoErrorType.ProviderUnreachable:
+      return { key: 'Authentication.sso.errors.providerUnreachable', data };
+
+    case OpenBaoErrorType.ProviderError:
+      if (error.code === 'access_denied') {
+        return { key: 'Authentication.sso.errors.accessDenied', data };
+      }
+      if (error.code === 'temporarily_unavailable' || error.code === 'server_error') {
+        return { key: 'Authentication.sso.errors.providerUnavailable', data };
+      }
+      return {
+        key: 'Authentication.sso.errors.providerGeneric',
+        data: { provider: provider.name, detail: error.detail ?? error.code ?? '' },
+      };
+
+    case OpenBaoErrorType.NetworkError:
+      if (error.stage === OpenBaoErrorAuthStage.TokenExchange) {
+        // IdP verified user identity, but the connection to OpenBao was lost before sign-in could complete.
+        return { key: 'Authentication.sso.errors.tokenExchangeNetworkError', data };
+      }
+      return { key: 'Authentication.sso.errors.initNetworkError', data };
+
+    case OpenBaoErrorType.HTTPError:
+      if (error.stage === OpenBaoErrorAuthStage.InitURL) {
+        // OpenBao could not reach IdP .well-known config or mountPath is misconfigured
+        return { key: 'Authentication.sso.errors.initFailed', data };
+      }
+      if (error.stage === OpenBaoErrorAuthStage.TokenExchange) {
+        // User logged in at IdP, but OpenBao failed to exchange code for token
+        return { key: 'Authentication.sso.errors.tokenExchangeFailed', data };
+      }
+      return { key: 'Authentication.sso.errors.invalidOpenBaoConfig', data };
+
+    default:
+      return 'Authentication.sso.errors.invalidOpenBaoConfig';
+  }
+}
+
+export {
+  formatOpenBaoError,
+  isOpenBaoAvailable,
+  OpenBaoClient,
+  openBaoConnect,
+  OpenBaoConnectionInfo,
+  OpenBaoError,
+  OpenBaoErrorType,
+  OpenBaoResult,
+};

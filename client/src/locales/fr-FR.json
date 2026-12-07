@@ -1370,9 +1370,23 @@
         "label": "Méthode d'authentification",
         "keyringUnavailableOnSystem": "Indisponible sur votre système",
         "keyringUnavailableOnWeb": "Indisponible sur le web",
-        "openBaoUnavailable": "L'authentification unique (SSO) n'est pas disponible sur ce serveur.",
-        "invalidOpenBaoData": "La configuration SSO fournie par le serveur est invalide. Veuillez contacter un administrateur.",
-        "popupBlocked": "Veuillez vous assurer que votre navigateur autorise les pop-ups pour ce site.",
+        "sso": {
+            "errors": {
+                "accessDenied": "L'accès a été refusé par {provider}. Vérifiez que votre compte est autorisé à utiliser cette application.",
+                "initFailed": "Impossible d'initialiser la connexion avec {provider}. Le fournisseur est peut-être inaccessible ou mal configuré sur le serveur.",
+                "initNetworkError": "Impossible de joindre le serveur d'authentification pour démarrer la connexion avec {provider}. Veuillez vérifier votre connexion Internet et réessayer.",
+                "invalidOpenBaoConfig": "La configuration SSO est invalide ou le service n'est pas disponible. Veuillez contacter un administrateur.",
+                "needHelp": "Besoin d'aide ?",
+                "openBaoUnavailable": "L'authentification unique (SSO) n'est pas disponible sur ce serveur.",
+                "popupBlocked": "Impossible d'ouvrir la fenêtre de connexion pour {provider}. Veuillez vous assurer que votre navigateur autorise les pop-ups pour ce site et réessayez.",
+                "providerGeneric": "Échec de l'authentification auprès de {provider} : {detail}",
+                "providerUnavailable": "{provider} est temporairement indisponible. Veuillez réessayer dans quelques minutes.",
+                "providerUnreachable": "Impossible de joindre la page de connexion de {provider}. Le fournisseur d'identité est peut-être hors ligne ou bloqué par votre réseau.",
+                "timeout": "La connexion avec {provider} a expiré. Veuillez réessayer.",
+                "tokenExchangeFailed": "{provider} a vérifié votre identité, mais le serveur n'a pas pu finaliser la validation du jeton. Veuillez contacter votre administrateur.",
+                "tokenExchangeNetworkError": "{provider} a vérifié votre identité, mais la connexion au serveur d'authentification a été perdue avant la fin de la connexion. Veuillez vérifier votre réseau et réessayer."
+            }
+        },
         "mfa": {
             "title": "Authentification multifacteur (MFA)",
             "description": "Ajoutez une couche de sécurité lors de la connexion à cette organisation depuis votre appareil.",
