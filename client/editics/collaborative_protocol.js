@@ -727,9 +727,10 @@ class EditicsTranslator {
           ok: true,
           value: {
             type: 'unSaveLock',
-            // `index`/`time`/`syncChangesIndex` fields gets the `-1` sentinel
-            // value if the save have been canceled or did not establish a new
-            // save point.
+            // OnlyOffice uses `-1` as the "no value" sentinel for all three
+            // fields (no save point established, and - for a cancellation -
+            // no time/count either): the editics protocol uses `null` the
+            // exact same way, so the mapping is a plain per-field conversion.
             index: editics.index ?? -1,
             time: editics.time ?? -1,
             syncChangesIndex: editics.syncChangesIndex ?? -1,
@@ -1320,7 +1321,16 @@ export const EDITICS_API_VERSION = '1.0';
  * @typedef {Object} EditicsClientEventClose
  * @property {'close'} type
  *
- * @typedef {EditicsClientEventAuth|EditicsClientEventAuthChangesAck|EditicsClientEventMessage|EditicsClientEventGetMessages|EditicsClientEventCursor|EditicsClientEventGetLock|EditicsClientEventIsSaveLock|EditicsClientEventSaveChanges|EditicsClientEventUnSaveLock|EditicsClientEventUnLockDocument|EditicsClientEventClose} EditicsClientEvent
+ * @typedef {Object} EditicsClientEventParsecRequestPersist
+ * @property {'parsecRequestPersist'} type
+ *
+ * @typedef {Object} EditicsClientEventParsecPersistOutcome
+ * @property {'parsecPersistOutcome'} type
+ * @property {EditicsTimestampMs} persistTime
+ * @property {'success'|'notReady'} outcome
+ * @property {string|null} [details]
+ *
+ * @typedef {EditicsClientEventAuth|EditicsClientEventAuthChangesAck|EditicsClientEventMessage|EditicsClientEventGetMessages|EditicsClientEventCursor|EditicsClientEventGetLock|EditicsClientEventIsSaveLock|EditicsClientEventSaveChanges|EditicsClientEventUnSaveLock|EditicsClientEventUnLockDocument|EditicsClientEventClose|EditicsClientEventParsecRequestPersist|EditicsClientEventParsecPersistOutcome} EditicsClientEvent
  *
  * @typedef {Object} EditicsServerEventAuth
  * @property {'auth'} type
@@ -1332,6 +1342,7 @@ export const EDITICS_API_VERSION = '1.0';
  * @property {Array<{time:EditicsTimestampMs, holder:EditicsParticipantIdentity, block:EditicsBlock}>} locks
  * @property {Array<{time:EditicsTimestampMs, author:EditicsParticipantIdentity, encryptedMessage:EditicsEncryptedContent}>} messages
  * @property {boolean} initialContentUploaded
+ * @property {EditicsTimestampMs} lastPersistedTime
  *
  * @typedef {Object} EditicsServerEventConnectState
  * @property {'connectState'} type
@@ -1373,6 +1384,7 @@ export const EDITICS_API_VERSION = '1.0';
  * @property {'saveChanges'} type
  * @property {EditicsParticipantIdentity} author
  * @property {Array<{time:EditicsTimestampMs, encryptedChange:EditicsEncryptedContent}>} changes
+ * @property {EditicsTimestampMs} time
  * @property {number} changesIndex
  * @property {number} syncChangesIndex
  * @property {boolean} endSaveChanges
@@ -1385,6 +1397,7 @@ export const EDITICS_API_VERSION = '1.0';
  * @property {'savePartChanges'} type
  * @property {number} changesIndex
  * @property {number} syncChangesIndex
+ * @property {EditicsTimestampMs} time
  *
  * @typedef {Object} EditicsServerEventUnSaveLock
  * @property {'unSaveLock'} type
@@ -1414,7 +1427,20 @@ export const EDITICS_API_VERSION = '1.0';
  * @typedef {Object} EditicsServerEventParsecInitialContentUploaded
  * @property {'parsecInitialContentUploaded'} type
  *
- * @typedef {EditicsServerEventAuth|EditicsServerEventConnectState|EditicsServerEventAuthChanges|EditicsServerEventWaitAuth|EditicsServerEventMessage|EditicsServerEventCursor|EditicsServerEventGetLock|EditicsServerEventReleaseLock|EditicsServerEventSaveLock|EditicsServerEventSaveChanges|EditicsServerEventSavePartChanges|EditicsServerEventUnSaveLock|EditicsServerEventDisconnectReason|EditicsServerEventDrop|EditicsServerEventWarning|EditicsServerEventError|EditicsServerEventParsecInitialContentUploaded} EditicsServerEvent
+ * @typedef {'autoSave'|'participantRequest'} EditicsServerEventParsecAssignPersistReason
+ *
+ * @typedef {Object} EditicsServerEventParsecAssignPersist
+ * @property {'parsecAssignPersist'} type
+ * @property {EditicsTimestampMs} persistTime
+ * @property {EditicsTimestampMs} lastChangeTime
+ * @property {EditicsServerEventParsecAssignPersistReason} reason
+ *
+ * @typedef {Object} EditicsServerEventParsecPersisted
+ * @property {'parsecPersisted'} type
+ * @property {EditicsParticipantIdentity} author
+ * @property {EditicsTimestampMs} persistTime
+ *
+ * @typedef {EditicsServerEventAuth|EditicsServerEventConnectState|EditicsServerEventAuthChanges|EditicsServerEventWaitAuth|EditicsServerEventMessage|EditicsServerEventCursor|EditicsServerEventGetLock|EditicsServerEventReleaseLock|EditicsServerEventSaveLock|EditicsServerEventSaveChanges|EditicsServerEventSavePartChanges|EditicsServerEventUnSaveLock|EditicsServerEventDisconnectReason|EditicsServerEventDrop|EditicsServerEventWarning|EditicsServerEventError|EditicsServerEventParsecInitialContentUploaded|EditicsServerEventParsecAssignPersist|EditicsServerEventParsecPersisted} EditicsServerEvent
  */
 
 /* eslint-enable max-len */
