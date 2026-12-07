@@ -132,6 +132,16 @@ class OpenBaoClient {
   }
 }
 
+function extractHttpErrorDetail(response: any): string | undefined {
+  // If a reverse proxy (e.g., Nginx/Traefik) returns a 502/504 HTML string or null body instead of
+  // OpenBao's JSON payload, response.data.errors would not contain an error array.
+  const errors = response?.data?.errors;
+  if (Array.isArray(errors) && errors.length > 0) {
+    return errors.join('; ');
+  }
+  return response?.statusText || undefined;
+}
+
 async function getConnectionUrl(openBaoServer: string, mountpoint: string): Promise<OpenBaoResult<string>> {
   try {
     const callbackPath = getRouter().resolve('/oidc/callback').href;
@@ -148,7 +158,8 @@ async function getConnectionUrl(openBaoServer: string, mountpoint: string): Prom
     const client = axios.create({ baseURL: openBaoServer, timeout: 5000 });
     // eslint-disable-next-line camelcase
     const resp = await client.post(`/v1/${mountpoint}/oidc/auth_url`, { role: 'default', redirect_uri: redirect.toString() });
-    if (!resp.data.data.auth_url) {
+    const authUrl = resp.data?.data?.auth_url;
+    if (!authUrl || typeof authUrl !== 'string') {
       return {
         ok: false,
         error: {
@@ -159,7 +170,7 @@ async function getConnectionUrl(openBaoServer: string, mountpoint: string): Prom
         },
       };
     }
-    return { ok: true, value: resp.data.data.auth_url };
+    return { ok: true, value: authUrl };
   } catch (err: any) {
     if (err.response) {
       return {
@@ -168,7 +179,7 @@ async function getConnectionUrl(openBaoServer: string, mountpoint: string): Prom
           type: OpenBaoErrorType.HTTPError,
           stage: OpenBaoErrorAuthStage.InitURL,
           httpStatus: err.response.status,
-          detail: err.response.data.errors?.join('; '),
+          detail: extractHttpErrorDetail(err.response),
         },
       };
     } else {
@@ -186,7 +197,10 @@ async function getToken(
   try {
     const client = axios.create({ baseURL: openBaoServer, timeout: 5000 });
     const resp = await client.get(`/v1/${mountpoint}/oidc/callback`, { params: { code: code, state: state } });
-    if (!resp.data.auth.client_token || !resp.data.auth.entity_id) {
+    // Defensive parsing: `data` or `auth` may be missing causing `DataError` responses to be misclassified as `NetworkError`
+    const clientToken = resp.data?.auth?.client_token;
+    const entityId = resp.data?.auth?.entity_id;
+    if (!clientToken || !entityId) {
       return {
         ok: false,
         error: {
@@ -197,7 +211,7 @@ async function getToken(
         },
       };
     }
-    return { ok: true, value: { token: resp.data.auth.client_token, id: resp.data.auth.entity_id } };
+    return { ok: true, value: { token: clientToken, id: entityId } };
   } catch (err: any) {
     if (err.response) {
       return {
@@ -206,7 +220,7 @@ async function getToken(
           type: OpenBaoErrorType.HTTPError,
           stage: OpenBaoErrorAuthStage.TokenExchange,
           httpStatus: err.response.status,
-          detail: err.response.data.errors?.join('; '),
+          detail: extractHttpErrorDetail(err.response),
         },
       };
     } else {
