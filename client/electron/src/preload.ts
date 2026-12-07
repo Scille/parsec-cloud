@@ -25,8 +25,18 @@ process.once('loaded', async () => {
     sendConfig: (config: any) => {
       ipcRenderer.send(PageToWindowChannel.ConfigUpdate, config);
     },
-    receive: (channel: string, f: (...args: any[]) => Promise<void>) => {
-      ipcRenderer.on(channel, async (event, ...args) => await f(...args));
+    receive: (channel: string, f: (...args: any[]) => void | Promise<void>) => {
+      const listener = (_event: Electron.IpcRendererEvent, ...args: any[]) => {
+        void f(...args);
+      };
+      ipcRenderer.on(channel, listener);
+      // return a cleanup handle to avoid adding permanent listener on every SSO attempt.
+      // contextBridge automatically proxies functions returned by exposed methods,
+      // so unsubscribeNative() in the renderer will invoke ipcRenderer.removeListener
+      // in the preload context.
+      return () => {
+        ipcRenderer.removeListener(channel, listener);
+      };
     },
     closeApp: () => {
       ipcRenderer.send(PageToWindowChannel.CloseApp);
