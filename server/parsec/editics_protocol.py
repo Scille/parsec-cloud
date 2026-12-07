@@ -498,9 +498,6 @@ class EditicsServerEventDisconnectReason(StrictBaseModel):
     """
 
     type: Literal["disconnectReason"] = "disconnectReason"
-    # OnlyOffice ACCESS_DENIED_CODE constant.
-    # 4001 shutdown, 4002 idle, 4003 absolute, 4004 access denied, 4006 jwt error.
-
     # OnlyOffice protocol codes:
     # - 4004: ACCESS_DENIED_CODE, reason='access deny'
     # - 4001: SHUTDOWN_CODE, reason='server shutdown'
