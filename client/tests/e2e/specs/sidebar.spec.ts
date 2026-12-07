@@ -115,6 +115,7 @@ msTest('Sidebar recommendations checklist in large display', async ({ workspaces
   await workspaceSharingModal.locator('.user-member-item').nth(1).locator('.dropdown-button').click();
   workspaces.locator('.dropdown-popover').getByRole('listitem').nth(0).click();
   await workspaceSharingModal.locator('.closeBtn').click();
+  await expect(workspaceSharingModal).toBeHidden();
 
   await expect(checklist.locator('.checklist-text__title')).toHaveText('Security recommendations');
   await expect(checklist.locator('.checklist-text__description')).toHaveText('1 remaining task');

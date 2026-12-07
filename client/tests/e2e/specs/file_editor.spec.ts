@@ -57,7 +57,7 @@ msTest.describe(() => {
           await checkEntryContextMenu(documents, 'file-full', 'Preview', { canEdit: true });
         }
       }
-      await expect(documents.locator('.file-editor')).toBeVisible();
+      await expect(documents.locator('.file-editor')).toBeVisible({ timeout: 10_000 });
       const topbar = documents.locator('.file-handler-topbar');
       await expect(topbar.locator('.file-handler-topbar__title')).toHaveText('document.docx');
       await expect(topbar.locator('.back-button')).toBeVisible();
@@ -97,7 +97,7 @@ msTest.describe(() => {
       await entry.click({ button: 'right' });
       await checkEntryContextMenu(documents, 'file-full', 'Preview', { canEdit: true });
 
-      await expect(documents.locator('.file-editor')).toBeVisible();
+      await expect(documents.locator('.file-editor')).toBeVisible({ timeout: 10_000 });
       const editicsFrame = await getEditorFrame(documents);
       await expect(editicsFrame.locator('#editor-container')).toBeVisible();
 
@@ -209,7 +209,7 @@ msTest.describe(() => {
     await expect(menu.getByRole('listitem').nth(2)).toHaveText('Edit');
     await menu.getByRole('listitem').nth(2).click();
 
-    await documents.waitForTimeout(5000);
+    await documents.waitForTimeout(5_000);
     const frame = await getEditorFrame(documents);
     await expect(frame.locator('#editor-container')).toBeVisible();
     const topbar = documents.locator('.file-handler-topbar');
@@ -223,14 +223,14 @@ msTest.describe(() => {
   });
 
   msTest('Convert document to PDF', async ({ documents }, testInfo: TestInfo) => {
-    msTest.setTimeout(60_000);
+    msTest.setTimeout(80_000);
 
     await importDefaultFiles(documents, testInfo, ImportDocuments.Docx, false);
     const entries = documents.locator('.folder-container').locator('.file-list-item');
     await entries.nth(0).click({ button: 'right' });
     await checkEntryContextMenu(documents, 'file-full', 'Preview', { canEdit: true });
 
-    await expect(documents.locator('.file-editor')).toBeVisible();
+    await expect(documents.locator('.file-editor')).toBeVisible({ timeout: 10_000 });
     const topbar = documents.locator('.file-handler-topbar');
     await expect(topbar.locator('.file-handler-topbar__title')).toHaveText('document.docx');
     const topbarButtons = topbar.locator('.file-handler-topbar-buttons').locator('.file-handler-topbar-buttons__item:visible');

@@ -179,7 +179,6 @@ export async function mockEditicsRequest(context: BrowserContext, error?: '404' 
   await context.route(
     (url) => url.hostname.startsWith('editics.') && /^\/editics\/index(-[0-9a-f]+)?\.html$/.test(url.pathname),
     async (route) => {
-      console.log('MATCHING ROUTE');
       if (error === '404') {
         await route.fulfill({
           status: 404,

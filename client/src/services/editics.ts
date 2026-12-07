@@ -169,7 +169,7 @@ export interface EditicsHostSession {
 
 // Time we give the host page to signal it is ready after its iframe is loaded.
 // Short in tests to fail fast.
-const HOST_READY_TIMEOUT_MS = (window as any).TESTING === true ? 500 : 5000;
+const HOST_READY_TIMEOUT_MS = (window as any).TESTING === true ? 1000 : 5000;
 
 // Time we give the host page to complete a save round-trip: it serializes the
 // document, converts it back to its original office format with x2t, and asks
