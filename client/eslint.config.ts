@@ -30,6 +30,7 @@ export default defineConfig([
       'merge-playwright.ts',
       'src/parsec/mock_files/**',
       'src/vite-env.d.ts',
+      'playwright-report/**',
     ],
   },
   {
