@@ -25,7 +25,9 @@ from parsec.editics_protocol import (
     EditicsParticipantSessionID,
     EditicsServerEvent,
     EditicsServerEventAdapter,
+    EditicsServerEventParsecAssignWorkspacePersist,
     EditicsServerEventParsecInitialContentUploaded,
+    EditicsServerEventParsecWorkspacePersisted,
 )
 from tests.common.backend import Backend
 from tests.common.client import AuthenticatedRpcClient, CoolorgRpcClients, RpcTransportError
@@ -599,7 +601,16 @@ class EditicsJSClient:
         # `parsecInitialContentUploaded` event is not supposed to get translated:
         # instead it should trigger a full reload of the OnlyOffice editor!
         # So just ignore it and look for the next received event.
-        if isinstance(event, EditicsServerEventParsecInitialContentUploaded):
+        #
+        # The workspace persist events are handled at the editics session
+        # level (not translated into the OnlyOffice co-authoring protocol):
+        # just ignore them and look for the next received event.
+        if isinstance(
+            event,
+            EditicsServerEventParsecInitialContentUploaded
+            | EditicsServerEventParsecAssignWorkspacePersist
+            | EditicsServerEventParsecWorkspacePersisted,
+        ):
             return await self.listen_oo_server_event()
 
         oo_server_event = await self.js_runtime.async_eval(

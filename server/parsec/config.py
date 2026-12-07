@@ -21,6 +21,7 @@ from parsec._parsec import (
     SecretKey,
     X509TrustAnchor,
 )
+from parsec.editics_protocol import EditicsTimestampMs
 from parsec.email_rate_limit import EmailRateLimit
 from parsec.templates import get_environment
 
@@ -324,6 +325,19 @@ class BackendConfig:
     # This limit is used both in the initial content upload and in the send
     # event routes.
     editics_max_part_size: int = 25 * 1024**2  # 25Mo
+    # In collaborative editics, the server drives the persist operations (i.e. when
+    # and which participant should write the document back in the workspace and do
+    # an outbound sync).
+    #
+    # Amount of time (in milliseconds) before the persist is triggered if no new
+    # modification arrives in the meantime.
+    editics_persist_min_wait: EditicsTimestampMs = 10_000
+    # Hard limit (in milliseconds) before the persist is forced even though
+    # modifications keep coming.
+    editics_persist_max_wait: EditicsTimestampMs = 300_000
+    # Amount of time (in milliseconds) before the server considers a pending persist
+    # operation has failed and assign another participant on it.
+    editics_persist_attempt_timeout: EditicsTimestampMs = 60_000
 
     # Bearer token used to authenticate the administration API
     administration_token: str
