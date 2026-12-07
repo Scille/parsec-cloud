@@ -237,6 +237,91 @@ async function isOpenBaoAvailable(parsecServer: string): Promise<boolean> {
   return config.ok && config.value.openbao !== null;
 }
 
+// Return promise and its cleanup handle
+function awaitPopupCallback(authUrl: string): {
+  promise: Promise<{ code: string; state: string }>;
+  cleanup: () => void;
+} {
+  let expectedState: string | null = null;
+  try {
+    expectedState = new URL(authUrl).searchParams.get('state');
+  } catch {
+    // Ignore if authUrl is not a standard URL
+  }
+
+  let settled = false;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  let bc: BroadcastChannel | undefined;
+  let unsubscribeNative: (() => void) | void;
+
+  const cleanup = () => {
+    settled = true;
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+      timeoutId = undefined;
+    }
+    if (bc) {
+      bc.close();
+      bc = undefined;
+    }
+    if (typeof unsubscribeNative === 'function') {
+      unsubscribeNative();
+      unsubscribeNative = undefined;
+    }
+  };
+
+  const promise = new Promise<{ code: string; state: string }>((resolve, reject) => {
+    const finishResolve = (value: { code: string; state: string }) => {
+      if (settled) return;
+      cleanup();
+      resolve(value);
+    };
+
+    const finishReject = (err: { error: string; description?: string }) => {
+      if (settled) return;
+      cleanup();
+      reject(err);
+    };
+
+    // Set a 5min timeout
+    timeoutId = setTimeout(
+      () => {
+        finishReject({ error: 'timeout' });
+      },
+      5 * 60 * 1000,
+    );
+
+    if (isElectron()) {
+      unsubscribeNative = window.nativeAPI.receive(
+        'parsec-sso-complete',
+        async (result: Result<{ code: string; state: string }, { error: string; description?: string }>) => {
+          if (result.ok) {
+            finishResolve(result.value);
+          } else {
+            finishReject(result.error);
+          }
+        },
+      );
+    } else {
+      bc = new BroadcastChannel('openbao-oidc');
+      bc.onmessage = (event: MessageEvent<Result<{ code: string; state: string }, { error: string; description?: string }>>): void => {
+        if (!event.data) return;
+        if (!event.data.ok) {
+          finishReject({ error: event.data.error?.error ?? 'unknown', description: event.data.error?.description });
+        } else {
+          // Ignore callbacks meant for a different browser tab
+          if (expectedState && event.data.value.state !== expectedState) {
+            return;
+          }
+          finishResolve({ code: event.data.value.code, state: event.data.value.state });
+        }
+      };
+    }
+  });
+
+  return { promise, cleanup };
+}
+
 async function openBaoConnect(
   openBaoServer: string,
   idSSO: string,
@@ -249,56 +334,15 @@ async function openBaoConnect(
     window.nativeAPI.log('error', `Failed to retrieve SSO auth url: ${JSON.stringify(connResult.error)}`);
     return connResult;
   }
-  let resultPromise!: Promise<{ code: string; state: string }>;
-  if (isElectron()) {
-    resultPromise = new Promise<{ code: string; state: string }>((resolve, reject) => {
-      // Set a 5min timeout
-      const t = setTimeout(
-        () => {
-          reject({ error: 'timeout' });
-        },
-        5 * 60 * 1000,
-      );
 
-      window.nativeAPI.receive(
-        'parsec-sso-complete',
-        async (result: Result<{ code: string; state: string }, { error: string; description?: string }>) => {
-          if (result.ok) {
-            resolve(result.value);
-          } else {
-            reject(result.error);
-          }
-          clearTimeout(t);
-        },
-      );
-    });
-  } else {
-    const bc = new BroadcastChannel('openbao-oidc');
-    resultPromise = new Promise<{ code: string; state: string }>((resolve, reject) => {
-      // Set a 5min timeout
-      const t = setTimeout(
-        () => {
-          bc.close();
-          reject({ error: 'timeout' });
-        },
-        5 * 60 * 1000,
-      );
-
-      bc.onmessage = (event: MessageEvent<Result<{ code: string; state: string }, { error: string; description?: string }>>): void => {
-        if (!event.data.ok) {
-          reject({ error: event.data.error.error ?? 'unknown', description: event.data.error.description });
-        } else {
-          resolve({ code: event.data.value.code, state: event.data.value.state });
-        }
-        clearTimeout(t);
-        bc.close();
-      };
-    });
-  }
+  const { promise: resultPromise, cleanup } = awaitPopupCallback(connResult.value);
 
   if (!window.nativeAPI.openPopup(connResult.value)) {
+    // Before returning early, make sure to clean up promise
+    // (closing BroadcastChannel and clearing the 5min timeout to avoid unhandled promise rejection)
+    cleanup();
     window.nativeAPI.log('error', 'Failed to open popup');
-    return { ok: false, error: { type: OpenBaoErrorType.PopupFailed } };
+    return { ok: false, error: { type: OpenBaoErrorType.PopupFailed, stage: OpenBaoErrorAuthStage.IdpPopup } };
   }
 
   try {

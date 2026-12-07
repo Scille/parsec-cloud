@@ -522,7 +522,7 @@ function setupWebNativeAPI(injectionProvider: InjectionProvider): void {
   window.nativeAPI = {
     sendConfig: (_config: Config): void => {},
     closeApp: (): void => {},
-    receive: (_channel: string, _f: (...args: any[]) => Promise<void>): void => {},
+    receive: (_channel: string, _f: (...args: any[]) => void | Promise<void>): void => {},
     openFile: (_path: string): void => {
       console.log('OpenFile: Not available.');
     },
@@ -585,6 +585,25 @@ function setupWebNativeAPI(injectionProvider: InjectionProvider): void {
       if (!popup) {
         return false;
       }
+
+      // TODO: currently, the popup reference is immediately dropped here, meaning closing the popup manually
+      //       never notifies openBao.ts and leaves the UI stuck spinning until the 5-minute timeout.
+      //       We could poll to check if popup is closed prematurely, for example:
+      // const pollTimer = setInterval(() => {
+      //  if (popup.closed) {
+      //    clearInterval(pollTimer);
+      //    // 250ms grace period so an in-flight BroadcastChannel message from /oidc/callback
+      //    // always arrives first
+      //     setTimeout(() => {
+      //       const bc = new BroadcastChannel('openbao-oidc');
+      //       bc.postMessage({
+      //         ok: false,
+      //         error: { error: 'closed', description: 'pop-up was closed' },
+      //       });
+      //       bc.close();
+      //     }, 250);
+      //   }
+      // }, 300);
       return true;
     },
     setupActionMenu: (_items: ParsecMenuItem[]): void => {
