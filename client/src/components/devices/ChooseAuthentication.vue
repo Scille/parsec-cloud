@@ -150,6 +150,15 @@
         class="choose-auth-error"
       >
         {{ $msTranslate(error) }}
+        <a
+          v-if="failedProvider?.helpLink"
+          :href="failedProvider.helpLink"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="sso-help-link"
+        >
+          {{ $msTranslate('Authentication.sso.errors.needHelp') }}
+        </a>
       </ms-report-text>
     </div>
   </div>
@@ -164,20 +173,20 @@ import { AuthenticationCardState } from '@/components/profile/types';
 import {
   CertificatePurpose,
   CertificateWithDetailsValid,
+  constructSaveStrategy,
   DevicePrimaryProtectionStrategyTag,
   DeviceSaveStrategy,
-  OpenBaoAuthConfig,
-  PrimaryProtectionStrategy,
-  ServerConfig,
-  constructSaveStrategy,
   isKeyringAvailable,
   isSmartcardAvailable,
   isWeb,
+  OpenBaoAuthConfig,
   openCertificate,
+  PrimaryProtectionStrategy,
+  ServerConfig,
 } from '@/parsec';
-import { OpenBaoClient, OpenBaoErrorType, openBaoConnect } from '@/services/openBao';
+import { formatOpenBaoError, OpenBaoClient, openBaoConnect } from '@/services/openBao';
 import { IonRadio, IonRadioGroup, IonText } from '@ionic/vue';
-import { MsChoosePasswordInput, MsReportText, MsReportTheme, MsSpinner } from 'megashark-lib';
+import { MsChoosePasswordInput, MsReportText, MsReportTheme, MsSpinner, Translatable } from 'megashark-lib';
 import { computed, nextTick, onMounted, ref, useTemplateRef } from 'vue';
 
 const authentication = ref<DevicePrimaryProtectionStrategyTag | undefined>(undefined);
@@ -188,7 +197,8 @@ const openBaoClient = ref<undefined | OpenBaoClient>(undefined);
 const smartcardAvailable = ref(false);
 const querying = ref(false);
 
-const error = ref('');
+const error = ref<Translatable | undefined>(undefined);
+const failedProvider = ref<OpenBaoAuthConfig | undefined>(undefined);
 
 const openBaoAuthAvailable = computed(() => {
   return props.serverConfig?.openbao && props.serverConfig?.openbao.auths.length > 0;
@@ -309,17 +319,18 @@ async function areFieldsCorrect(): Promise<boolean> {
 }
 
 async function onSSOLoginClicked(provider: OpenBaoAuthConfig): Promise<void> {
-  error.value = '';
   if (querying.value) {
     window.nativeAPI.log('warn', 'Clicked on SSO login while already login in');
     return;
   }
   if (!props.serverConfig?.openbao) {
-    error.value = 'Authentication.openBaoUnavailable';
-    window.nativeAPI.log('error', 'OpenBao not enabled on this server');
+    error.value = 'Authentication.sso.errors.openBaoUnavailable';
+    window.nativeAPI.log('error', 'SSO is not available on this server');
     return;
   }
   try {
+    error.value = undefined;
+    failedProvider.value = undefined;
     querying.value = true;
     const result = await openBaoConnect(
       props.serverConfig.openbao.serverUrl,
@@ -329,15 +340,12 @@ async function onSSOLoginClicked(provider: OpenBaoAuthConfig): Promise<void> {
       props.serverConfig.openbao.transitMountPath,
     );
     if (!result.ok) {
-      if (result.error.type === OpenBaoErrorType.PopupFailed) {
-        error.value = 'Authentication.popupBlocked';
-      } else if (result.error.type !== OpenBaoErrorType.Closed) {
-        error.value = 'Authentication.invalidOpenBaoData';
-      }
-      window.nativeAPI.log('error', `Error while connecting with SSO: ${JSON.stringify(result.error)}`);
-    } else {
-      openBaoClient.value = result.value;
+      failedProvider.value = provider;
+      error.value = formatOpenBaoError(result.error, provider);
+      window.nativeAPI.log('error', `Error logging in via SSO: ${JSON.stringify(result.error)}`);
+      return;
     }
+    openBaoClient.value = result.value;
   } finally {
     querying.value = false;
   }

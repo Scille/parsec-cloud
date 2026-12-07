@@ -522,7 +522,9 @@ function setupWebNativeAPI(injectionProvider: InjectionProvider): void {
   window.nativeAPI = {
     sendConfig: (_config: Config): void => {},
     closeApp: (): void => {},
-    receive: (_channel: string, _f: (...args: any[]) => Promise<void>): void => {},
+    receive: (_channel: string, _f: (...args: any[]) => Promise<void>): (() => void) => {
+      return () => {};
+    },
     openFile: (_path: string): void => {
       console.log('OpenFile: Not available.');
     },
@@ -638,7 +640,7 @@ declare global {
     nativeAPI: {
       sendConfig: (config: Config) => void;
       closeApp: () => void;
-      receive: (channel: string, f: (...args: any[]) => Promise<void>) => void;
+      receive: (channel: string, f: (...args: any[]) => Promise<void>) => () => void;
       openFile: (path: string) => void;
       sendMountpointFolder: (path: string) => void;
       getUpdateAvailability: (force?: boolean) => void;

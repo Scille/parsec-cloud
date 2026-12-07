@@ -134,7 +134,7 @@ import { computed, inject, onMounted, Ref, ref } from 'vue';
 
 const currentDevice: Ref<AvailableDevice | null> = ref(null);
 const informationManager: Ref<InformationManager> = inject(InformationManagerKey)!;
-const error = ref('');
+const error = ref<Translatable | undefined>(undefined);
 const querying = ref(true);
 const totpStatus = ref<TOTPSetupStatus | undefined>(undefined);
 const totpActivated = ref(false);
@@ -171,7 +171,9 @@ async function openChangeAuthentication(): Promise<void> {
 
   if (currentDevice.value.ty.tag === AvailableDeviceTypeTag.OpenBao) {
     if (!serverConfig.value?.openbao) {
-      error.value = 'Authentication.invalidOpenBaoData';
+      // At this point, server-level OpenBao config is absent, no provider was selected
+      // therefore a generic error message is OK
+      error.value = 'Authentication.sso.errors.invalidOpenBaoConfig';
       return;
     }
   }

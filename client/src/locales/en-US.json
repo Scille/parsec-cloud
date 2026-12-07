@@ -1370,9 +1370,23 @@
         "label": "Authentication method",
         "keyringUnavailableOnSystem": "Unavailable on your system",
         "keyringUnavailableOnWeb": "Unavailable on web",
-        "openBaoUnavailable": "Single Sign-On not available on this server.",
-        "invalidOpenBaoData": "The SSO configuration provided by the server is invalid. Please contact an administrator.",
-        "popupBlocked": "Please make sure that your browser allows pop-ups for this website.",
+        "sso": {
+            "errors": {
+                "accessDenied": "Access was denied by {provider}. Verify that your account is authorized to use this application.",
+                "initFailed": "Unable to initialize sign-in with {provider}. The provider may be unreachable or misconfigured on the server.",
+                "initNetworkError": "Unable to reach the authentication server to start sign-in with {provider}. Please check your Internet connection and try again.",
+                "invalidOpenBaoConfig": "SSO configuration is invalid or the service is not available. Please contact an administrator.",
+                "needHelp": "Need help?",
+                "openBaoUnavailable": "SSO is not available on this server.",
+                "popupBlocked": "Unable to open the sign-in window for {provider}. Please make sure that your browser allows pop-ups for this website and try again.",
+                "providerGeneric": "Authentication failed with {provider}: {detail}",
+                "providerUnavailable": "{provider} is temporarily unavailable. Please try again in a few minutes.",
+                "providerUnreachable": "Unable to reach {provider}'s login page. The identity provider may be offline or blocked by your network.",
+                "timeout": "Sign-in with {provider} timed out. Please try again.",
+                "tokenExchangeFailed": "{provider} verified your identity, but the server could not complete token verification. Please contact your administrator.",
+                "tokenExchangeNetworkError": "{provider} verified your identity, but the connection to the authentication server was lost before sign-in could complete. Please check your network and try again."
+            }
+        },
         "mfa": {
             "title": "Multi-Factor Authentication (MFA)",
             "description": "Add an additional layer of security when logging in to this organization from this device.",
