@@ -1670,7 +1670,9 @@ impl fuser::Filesystem for Filesystem {
                             | FolderReaderStatEntryError::InvalidCertificate(_)
                             | FolderReaderStatEntryError::InvalidManifest(_)
                             | FolderReaderStatEntryError::Internal(_) => {
-                                log::warn!("FUSE `readdirplus` operation cannot complete: {err:?}");
+                                log::warn!(
+                                    "FUSE `readdirplus` operation cannot complete: {err:?}"
+                                );
                                 reply.manual().error(Errno::EIO)
                             }
                         };
