@@ -411,8 +411,12 @@ impl File {
                         value: e,
                     })
             })?;
+        // `write_with_u8_array` would hand over a view on the WASM memory, however
+        // Safari ignores the view's offset & length and writes the whole underlying
+        // buffer (i.e. the entire WASM memory!), so we copy into a dedicated buffer.
+        let data = js_sys::Uint8Array::new_from_slice(data);
         stream
-            .write_with_u8_array(data)
+            .write_with_js_u8_array(&data)
             .map(wasm_bindgen_futures::JsFuture::from)
             .map_err(|e| match e.dyn_into::<DomException>() {
                 Ok(exception) => match exception.code() {

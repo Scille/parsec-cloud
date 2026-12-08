@@ -8,7 +8,7 @@ use indexed_db::{Factory, OwnedDatabase, Transaction};
 use libparsec_types::prelude::*;
 
 use super::utils::{
-    CustomErrMarker, js_to_rs_bytes, js_to_rs_timestamp, js_to_rs_vlob_id, rs_to_js_filter,
+    CustomErrMarker, js_filter_to_rs_vlob_id, js_to_rs_bytes, js_to_rs_timestamp, rs_to_js_filter,
     rs_to_js_timestamp, with_transaction,
 };
 use crate::certificates::{
@@ -28,11 +28,15 @@ pub(super) fn get_certificates_storage_db_name(
 }
 
 // Note each database (certificates, workspace etc.) has its own version.
-const DB_VERSION: u32 = 1;
+// Version history:
+// - 1: initial version, filters stored as `Uint8Array`
+// - 2: filters stored as hex strings (never released)
+// - 3: filters stored as base64 strings (see `rs_to_js_filter`)
+const DB_VERSION: u32 = 3;
 // Store contains: {
 //   certificate_type: string,
-//   filter1: Uint8Array,
-//   filter2: Uint8Array,
+//   filter1: string (base64),
+//   filter2: string (base64),
 //   certificate_timestamp: number,
 //   certificate: Uint8Array
 // }
@@ -50,6 +54,13 @@ const INDEX_FILTERS: &str = "_idx_filters";
 async fn initialize_database(
     evt: &indexed_db::VersionChangeEvent<Infallible>,
 ) -> indexed_db::Result<(), Infallible> {
+    // Previous versions used another encoding for the filters, so we simply
+    // start over: certificates are public data that will be fetched again from
+    // the server on the next poll (just like for a newly created device).
+    if evt.old_version() > 0 {
+        evt.delete_object_store(STORE)?;
+    }
+
     let store = evt.build_object_store(STORE).auto_increment().create()?;
 
     store
@@ -264,7 +275,7 @@ async fn get_last_timestamps(
 
         if realm_types.includes(&certificate_type, 0) {
             // In case of realm certificates, filter1 (i.e. second item in the index) is the realm ID
-            let realm_id = js_to_rs_vlob_id(key_as_array.get(1))?;
+            let realm_id = js_filter_to_rs_vlob_id(key_as_array.get(1))?;
             match per_realm_last_timestamps.entry(realm_id) {
                 std::collections::hash_map::Entry::Occupied(mut entry) => {
                     entry.insert(std::cmp::max(*entry.get(), timestamp));
@@ -721,8 +732,14 @@ async fn debug_dump(transaction: &Transaction<CustomErrMarker>) -> anyhow::Resul
 
         let certificate_timestamp = extract_datetime_field(&obj, FIELD_CERTIFICATE_TIMESTAMP)?;
         let certificate_type = extract_bytes_field(&obj, FIELD_CERTIFICATE_TYPE)?;
-        let filter1 = extract_bytes_field(&obj, FIELD_FILTER1)?;
-        let filter2 = extract_bytes_field(&obj, FIELD_FILTER2)?;
+        let filter1 = super::utils::js_to_rs_string(
+            js_sys::Reflect::get(&obj, &FIELD_FILTER1.into())
+                .map_err(|e| anyhow::anyhow!("{e:?}"))?,
+        )?;
+        let filter2 = super::utils::js_to_rs_string(
+            js_sys::Reflect::get(&obj, &FIELD_FILTER2.into())
+                .map_err(|e| anyhow::anyhow!("{e:?}"))?,
+        )?;
 
         output += &format!(
             "{{\n\

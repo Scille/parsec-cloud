@@ -44,7 +44,6 @@ import { initViewers } from '@/services/viewers';
 import { GUILogger, LogLevel } from '@/services/webLogger';
 import { initFileServiceWorker } from '@/services/worker';
 import LongPathsSupportModal from '@/views/about/LongPathsSupportModal.vue';
-import IncompatibleEnvironmentModal from '@/views/home/IncompatibleEnvironmentModal.vue';
 import { Answer, I18n, Locale, MegaSharkPlugin, Obj, StripeConfig, Theme, ThemePreference, askQuestion, useTheme } from 'megashark-lib';
 
 enum AppState {
@@ -331,20 +330,6 @@ async function setupApp(): Promise<void> {
       logThreshold = 'all';
     }
     GUILogger.setThreshold(logThreshold);
-
-    if (browser === 'Safari') {
-      const modal = await modalController.create({
-        component: IncompatibleEnvironmentModal,
-        cssClass: 'incompatible-environment-modal',
-        componentProps: {
-          message: 'globalErrors.incompatibleWithSafari',
-        },
-        backdropDismiss: false,
-        showBackdrop: true,
-        canDismiss: false,
-      });
-      await modal.present();
-    }
 
     // Libparsec initialization
 

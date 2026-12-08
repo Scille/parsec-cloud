@@ -23,15 +23,30 @@ impl std::fmt::Display for CustomErrMarker {
     }
 }
 
+/// Filters are stored as base64 strings rather than `Uint8Array`: Safari's IndexedDb
+/// doesn't reliably match binary values that are part of a compound key range (and
+/// all our certificate indexes are compound), so lookups filtered on an ID found nothing.
 pub(super) fn rs_to_js_filter(filter: &FilterKind<'_>) -> JsValue {
-    match filter {
-        FilterKind::Bytes(x) => js_sys::Uint8Array::from(*x).into(),
-        FilterKind::U64(x) => js_sys::Uint8Array::from(x.as_ref()).into(),
+    let raw: &[u8] = match filter {
+        FilterKind::Bytes(x) => x,
+        FilterKind::U64(x) => x,
         // We don't use a Javascript `null` here since it doesn't work with
         // IndexedDb's index (e.g. any item containing a `null` will be skipped
         // when iterating over an index :/).
-        FilterKind::Null => js_sys::Uint8Array::new_with_length(0).into(),
-    }
+        FilterKind::Null => &[],
+    };
+    data_encoding::BASE64.encode(raw).into()
+}
+
+/// Counterpart of `rs_to_js_filter` for a filter containing a `VlobID`.
+pub(super) fn js_filter_to_rs_vlob_id(raw_js: JsValue) -> anyhow::Result<VlobID> {
+    raw_js
+        .as_string()
+        .and_then(|raw| data_encoding::BASE64.decode(raw.as_bytes()).ok())
+        .and_then(|raw| VlobID::try_from(raw.as_slice()).ok())
+        .ok_or_else(|| {
+            anyhow::anyhow!("Invalid VlobID filter, expected base64 string, got {raw_js:?}")
+        })
 }
 
 /// `DateTime` type stores the amount of microseconds since epoch on a u64.
