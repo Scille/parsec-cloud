@@ -1,7 +1,8 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
-import { getServerConfig, isElectron, OpenBaoAuthConfig, Result } from '@/parsec';
+import { getServerConfig, isElectron, OpenBaoAuthConfig } from '@/parsec';
 import { getRouter } from '@/router';
+import { SSOResult } from '@native_api';
 import axios, { AxiosInstance } from 'axios';
 import { Translatable } from 'megashark-lib';
 
@@ -262,17 +263,14 @@ async function openBaoConnect(
         5 * 60 * 1000,
       );
 
-      const unsubscribe = window.nativeAPI.receive(
-        'parsec-sso-complete',
-        async (result: Result<{ code: string; state: string }, { error: string; description?: string }>) => {
-          if (result.ok) {
-            resolve(result.value);
-          } else {
-            reject(result.error);
-          }
-          cleanup();
-        },
-      );
+      const unsubscribe = window.nativeAPI.receive('parsec-sso-complete', async (result: SSOResult) => {
+        if (result.ok) {
+          resolve(result.value);
+        } else {
+          reject(result.error);
+        }
+        cleanup();
+      });
       cleanup = () => {
         unsubscribe();
         clearTimeout(t);
@@ -290,7 +288,7 @@ async function openBaoConnect(
         5 * 60 * 1000,
       );
 
-      bc.onmessage = (event: MessageEvent<Result<{ code: string; state: string }, { error: string; description?: string }>>): void => {
+      bc.onmessage = (event: MessageEvent<SSOResult>): void => {
         if (!event.data.ok) {
           reject({ error: event.data.error.error ?? 'unknown', description: event.data.error.description });
         } else {

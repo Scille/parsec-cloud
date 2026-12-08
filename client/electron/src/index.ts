@@ -9,12 +9,13 @@ import { electronIsDev } from './utils.js';
 
 import fs from 'fs';
 import path from 'path';
+import type { ParsecMenuItem, SSOResult, Theme, ThemePreference } from '../../native-api/nativeApi.js';
 import capacitorConfig from '../capacitor.config.js';
-import { PageToWindowChannel, WindowToPageChannel } from './communicationChannels.js';
+import { PageToWindowChannel } from './communicationChannels.js';
 import { declareEditicsServerOriginForCsp, setupContentSecurityPolicy } from './cspRules.js';
 import { setupCustomCaFile } from './customCa.js';
 import { FEATURE_FLAGS } from './features.js';
-import { ParsecMenuItem, setupAppMenu } from './menu.js';
+import { setupAppMenu } from './menu.js';
 import { ParsecApp, setupReloadWatcher } from './setup.js';
 
 const PARSEC_CONFIG_DIR_NAME = 'parsec3';
@@ -91,7 +92,7 @@ const parsecApp = new ParsecApp(capacitorConfig, appMenuBarMenuTemplate);
 
 function openLink(link: string): void {
   if (parsecApp.pageIsInitialized) {
-    parsecApp.sendEvent(WindowToPageChannel.OpenLink, link);
+    parsecApp.sendEvent('parsec-open-link', link);
   } else {
     parsecApp.storedLink = link;
   }
@@ -125,19 +126,19 @@ if (!lock) {
     await setupCustomCaFile(process.env.SSL_CAFILE);
     // Initialize our app, build windows, and load content.
     await parsecApp.init();
-    parsecApp.sendEvent(WindowToPageChannel.CustomBrandingFolder, path.join(app.getPath('userData'), 'custom'));
+    parsecApp.sendEvent('parsec-custom-branding-folder', path.join(app.getPath('userData'), 'custom'));
 
     process.on('SIGINT', () => {
       if (!sigProcessed) {
         console.log('Killed by SIGINT, cleaning up Parsec...');
-        parsecApp.sendEvent(WindowToPageChannel.CloseRequest, true);
+        parsecApp.sendEvent('parsec-close-request', true);
       }
       sigProcessed = true;
     });
     process.on('SIGTERM', () => {
       if (!sigProcessed) {
         console.log('Killed by SIGTERM, cleaning up Parsec...');
-        parsecApp.sendEvent(WindowToPageChannel.CloseRequest, true);
+        parsecApp.sendEvent('parsec-close-request', true);
       }
       sigProcessed = true;
     });
@@ -207,12 +208,9 @@ ipcMain.on(PageToWindowChannel.SetupActionMenu, (_event, items: ParsecMenuItem[]
   setupAppMenu(parsecApp, items);
 });
 
-ipcMain.on(
-  PageToWindowChannel.SetWindowTheme,
-  (_event, themePreference: 'system' | 'light' | 'dark', theme: 'light' | 'dark', overlay: boolean) => {
-    parsecApp.setWindowTheme(themePreference, theme, overlay);
-  },
-);
+ipcMain.on(PageToWindowChannel.SetWindowTheme, (_event, themePreference: ThemePreference, theme: Theme, overlay: boolean) => {
+  parsecApp.setWindowTheme(themePreference, theme, overlay);
+});
 
 ipcMain.on(PageToWindowChannel.CloseApp, async (_event) => {
   parsecApp.forceClose = true;
@@ -234,7 +232,7 @@ ipcMain.on(PageToWindowChannel.OpenFile, async (_event, path: string) => {
       updatedPath = encodeURI(updatedPath);
       await shell.openExternal(updatedPath);
     } catch (e: any) {
-      parsecApp.sendEvent(WindowToPageChannel.OpenPathFailed, path, error);
+      parsecApp.sendEvent('parsec-open-path-failed', path, error);
     }
   }
 });
@@ -253,7 +251,7 @@ ipcMain.on(PageToWindowChannel.UpdateAvailabilityRequest, async () => {
 
 ipcMain.on(PageToWindowChannel.PrepareUpdate, async () => {
   if (parsecApp.updater && parsecApp.updater.isUpdateDownloaded()) {
-    parsecApp.sendEvent(WindowToPageChannel.CleanUpBeforeUpdate);
+    parsecApp.sendEvent('parsec-clean-up-before-update');
   }
 });
 
@@ -325,10 +323,10 @@ ipcMain.on(PageToWindowChannel.GetLogs, async (_event, source: 'GUI' | 'libparse
     source === 'GUI' ? log.transports.file.getFile().path : path.join(app.getPath('userData'), '..', 'libparsec', 'libparsec.log');
   try {
     const content = readLogTail(logFile);
-    parsecApp.sendEvent(WindowToPageChannel.LogRecords, source, content);
+    parsecApp.sendEvent('parsec-log-records', source, content);
   } catch (err: any) {
     log.error(err);
-    parsecApp.sendEvent(WindowToPageChannel.LogRecords, source, '');
+    parsecApp.sendEvent('parsec-log-records', source, '');
   }
 });
 
@@ -358,12 +356,10 @@ ipcMain.on(PageToWindowChannel.OpenPopup, async (_event, url: string) => {
   // Send SSOComplete event with the given result.
   // See openBaoConnect in client/src/services/openbao.ts
   // for the expected result type in the other side of the channel (receive)
-  const finishWithResult = (
-    result: { ok: true; value: { code: string; state: string } } | { ok: false; error: { error: string; description?: string } },
-  ): void => {
+  const finishWithResult = (result: SSOResult): void => {
     if (resultSent) return;
     resultSent = true;
-    parsecApp.sendEvent(WindowToPageChannel.SSOComplete, result);
+    parsecApp.sendEvent('parsec-sso-complete', result);
     if (!popup.isDestroyed()) {
       popup.hide();
       popup.destroy();
@@ -420,13 +416,12 @@ ipcMain.on(PageToWindowChannel.OpenPopup, async (_event, url: string) => {
   popup.on('close', (_event) => {
     if (!resultSent) {
       resultSent = true;
-      parsecApp.sendEvent(WindowToPageChannel.SSOComplete, {
+      parsecApp.sendEvent('parsec-sso-complete', {
         ok: false,
         error: { error: 'closed', description: 'pop-up was closed' },
       });
     }
   });
-
   popup.show();
 
   // Wrap popup.loadURL(url) in try/catch so immediate navigation rejections send a clean error

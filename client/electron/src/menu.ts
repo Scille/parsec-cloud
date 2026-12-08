@@ -1,26 +1,10 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
 import { Menu, MenuItem, MenuItemConstructorOptions } from 'electron';
-import { WindowToPageChannel } from './communicationChannels.js';
+import type { ParsecMenuItem } from '../../native-api/nativeApi.js';
+import type { ParsecApp } from './setup.js';
 
-// Keep in sync with src/common/menu.ts
-export interface ParsecMenuAction {
-  type: 'action';
-  label: string;
-  accelerator?: string;
-  action?: string;
-  children?: ParsecMenuItem[];
-  disabled?: boolean;
-  hidden?: boolean;
-}
-
-export interface ParsecMenuSeparator {
-  type: 'separator';
-}
-
-export type ParsecMenuItem = ParsecMenuAction | ParsecMenuSeparator;
-
-export function setupAppMenu(app: any, items: ParsecMenuItem[]): void {
+export function setupAppMenu(app: ParsecApp, items: ParsecMenuItem[]): void {
   if (!items) {
     Menu.setApplicationMenu(null);
   }
@@ -32,16 +16,17 @@ export function setupAppMenu(app: any, items: ParsecMenuItem[]): void {
       if (item.type === 'separator') {
         menuItems.push({ type: 'separator' });
       } else {
+        const action = item.action;
         menuItems.push({
           label: item.label,
           accelerator: item.accelerator,
-          role: item.action === undefined || item.action.startsWith('parsec-') ? undefined : (item.action as any),
+          role: action === undefined || action.startsWith('parsec-') ? undefined : (action as any),
           click:
-            item.action !== undefined && item.action.startsWith('parsec-')
+            action !== undefined && action.startsWith('parsec-')
               ? () => {
-                  item.action === 'parsec-close-app'
-                    ? app.sendEvent(WindowToPageChannel.CloseRequest)
-                    : app.sendEvent(WindowToPageChannel.MenuActionClicked, item.action);
+                  action === 'parsec-close-app'
+                    ? app.sendEvent('parsec-close-request')
+                    : app.sendEvent('parsec-menu-action-clicked', action);
                 }
               : undefined,
           enabled: !(item.disabled === true),

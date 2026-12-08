@@ -7,7 +7,7 @@ import log from 'electron-log/main.js';
 import windowStateKeeper from 'electron-window-state';
 import fs from 'fs';
 import { join } from 'path';
-import { WindowToPageChannel } from './communicationChannels.js';
+import type { Theme, ThemePreference, WindowToPageEvent, WindowToPageEvents } from '../../native-api/nativeApi.js';
 import { Env } from './envVariables.js';
 import { FEATURE_FLAGS } from './features.js';
 import { serveDirectories } from './serveDirectory.js';
@@ -151,7 +151,7 @@ export class ParsecApp {
 
     if (this.updater) {
       this.updater.on(UpdaterState.UpdateDownloaded, (info) => {
-        this.sendEvent(WindowToPageChannel.UpdateAvailability, true, info.version);
+        this.sendEvent('parsec-update-availability', true, info.version);
       });
 
       // Check periodically if an update is available
@@ -178,7 +178,7 @@ export class ParsecApp {
     return this.MainWindow;
   }
 
-  sendEvent(event: WindowToPageChannel, ...args: any[]): void {
+  sendEvent<E extends WindowToPageEvent>(event: E, ...args: WindowToPageEvents[E]): void {
     if (this.MainWindow && !this.MainWindow.isDestroyed()) {
       this.MainWindow.webContents.send(event, ...args);
     }
@@ -187,7 +187,7 @@ export class ParsecApp {
   log(level: 'debug' | 'info' | 'warn' | 'error', message: string): void {
     log.scope('app')[level](message);
     if (electronIsDev) {
-      this.sendEvent(WindowToPageChannel.PrintToConsole, level, message);
+      this.sendEvent('parsec-print-to-console', level, message);
     }
   }
 
@@ -244,14 +244,14 @@ export class ParsecApp {
         label: locale === 'fr-FR' ? 'Quitter' : 'Quit',
         click: () => {
           this.MainWindow.show();
-          this.sendEvent(WindowToPageChannel.CloseRequest);
+          this.sendEvent('parsec-close-request');
         },
       }),
     ];
     this.TrayIcon.setContextMenu(Menu.buildFromTemplate(this.TrayMenuTemplate));
   }
 
-  setWindowTheme(themePreference: 'system' | 'light' | 'dark', theme: 'light' | 'dark', overlay: boolean): void {
+  setWindowTheme(themePreference: ThemePreference, theme: Theme, overlay: boolean): void {
     // Chromium uses the native theme for the hover color on title bar buttons.
     // This is also what `prefers-color-scheme` reads, so "system" must stay as such for the page to see the OS changes.
     if (nativeTheme.themeSource !== themePreference) {
@@ -322,17 +322,17 @@ export class ParsecApp {
   }
 
   onPageInitialized(): void {
-    this.sendEvent(WindowToPageChannel.IsDevMode, electronIsDev);
+    this.sendEvent('parsec-is-dev-mode', electronIsDev);
     setTimeout(() => {
       this.pageIsInitialized = true;
       if (this.storedLink) {
-        this.sendEvent(WindowToPageChannel.OpenLink, this.storedLink);
+        this.sendEvent('parsec-open-link', this.storedLink);
         this.storedLink = '';
       }
 
       this.winRegistry?.areLongPathsEnabled().then((longPathsEnabled) => {
         if (!longPathsEnabled) {
-          this.sendEvent(WindowToPageChannel.LongPathsDisabled);
+          this.sendEvent('parsec-long-paths-disabled');
         }
       });
     }, 1500);
@@ -438,7 +438,7 @@ export class ParsecApp {
         if (tray) {
           this.MainWindow.hide();
         } else {
-          this.sendEvent(WindowToPageChannel.CloseRequest);
+          this.sendEvent('parsec-close-request');
         }
         event.preventDefault();
       }
