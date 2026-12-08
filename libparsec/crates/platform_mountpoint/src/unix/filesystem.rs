@@ -1601,8 +1601,8 @@ impl fuser::Filesystem for Filesystem {
         // SAFETY: `fh` was created by `opendir` and is not released until `releasedir`
         let handle = unsafe { DirHandle::borrow_fh(fh) };
 
-        let uid = req.uid().expect("We are not in idmap");
-        let gid = req.gid().expect("We are not in idmap");
+        let uid = req.uid().expect("should not be idmapped mount");
+        let gid = req.gid().expect("should not be idmapped mount");
         let ops = self.ops.clone();
         let inodes = self.inodes.clone();
         let is_read_only = self.is_read_only;
