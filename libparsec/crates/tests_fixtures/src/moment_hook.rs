@@ -17,7 +17,7 @@ pub enum Moment {
     /// This moment occurs right after the lock is released.
     OutboundSyncLocalRetrieved,
     /// In case of file, `WorkspaceOps::outbound_sync` first reshapes and uploads the
-    // blocks, then uploads the manifest.
+    /// blocks, then uploads the manifest.
     /// During the reshape, the file's lock is taken multiple time to update the
     /// manifest with the reshaped block.
     /// This moment occurs right after the blocks has been uploaded.
@@ -39,6 +39,10 @@ pub enum Moment {
     /// This moment occurs right after the local DB lookup, which allows us to
     /// modify the content of the local DB while the server lookup is still pending.
     WorkspaceStorePopulateCacheFetchRemote,
+    /// Editics persist document consist of local overwrite of the file, then
+    /// outbound sync of the file.
+    /// This moment occurs between them.
+    EditicsPersistDocumentLocalOverwritten,
 }
 
 /// Used by the test code to control the execution of the tested code.
