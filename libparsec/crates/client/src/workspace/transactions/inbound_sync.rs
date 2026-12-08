@@ -16,10 +16,14 @@
 /// The idea behind sync conflict is to integrate the remote change, while trying as much
 /// as possible to retain the local change that created the conflict in the first place.
 ///
-/// The exception to this is a file involved in a Cryptpad collaborative editing session:
-/// such a file may be saved independently and concurrently by multiple session participants,
-/// in which case there is no local-only data worth preserving as a conflict copy (the
-/// collaborative session itself is the source of truth and we just keep the latest version).
+/// The exception to this is a file whose local content comes from an Editics
+/// collaborative editing session: such a file may be saved independently and
+/// concurrently by multiple session participants, in which case there is a
+/// single source of truth (the collaborative session itself) for the content
+/// that always has priority, hence there is no local-only content worth
+/// preserving as a conflict copy and we just keep the content of the latest
+/// version (being local or remote) that is marked with an Editics collaborative
+/// session content origin.
 ///
 /// On top of that, the sync conflict involves the parent which should also be locked
 /// for update (as sync conflict often involve creating a new file containing the local
