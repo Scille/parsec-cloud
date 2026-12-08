@@ -556,7 +556,7 @@ async fn handle_conflict_and_update_store(
                 size,
                 blocksize,
                 blocks,
-                origin,
+                content_origin,
             } = child_manifest.as_ref();
 
             let mut conflicting =
@@ -566,7 +566,7 @@ async fn handle_conflict_and_update_store(
             conflicting.size = *size;
             conflicting.blocksize = *blocksize;
             blocks.clone_into(&mut conflicting.blocks);
-            conflicting.origin = origin.clone();
+            conflicting.content_origin = content_origin.clone();
 
             (child_manifest.base.id, Arc::new(conflicting))
         }

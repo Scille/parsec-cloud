@@ -306,10 +306,10 @@ impl Deref for Blocksize {
 }
 
 /*
- * FileManifestOrigin
+ * FileContentOrigin
  */
 
-/// Knowing the file manifest origin allows for automatic conflict resolution
+/// Knowing the origin of the file content allows for automatic conflict resolution
 /// under certain circumstances (typically in collaborative editics the last
 /// change always wins since the editics server ensures the changes have occurred
 /// inside a single document edition session).
@@ -319,22 +319,19 @@ impl Deref for Blocksize {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[serde(tag = "type")]
-pub enum FileManifestOrigin {
-    /// This file manifest has been created from a Cryptpad collaborative session, this means
-    /// a single source of truth has existed and a conflict on this file can be resolved by
-    /// simply keeping the latest one.
-    Cryptpad {
-        channel_id: String,
-        timestamp: DateTime,
-    },
-    /// This file manifest has been saved from an Editics collaborative document
+pub enum FileContentOrigin {
+    /// The file content has been saved from an Editics collaborative document
     /// session, this means a single source of truth has existed and a conflict
-    /// on this file can be resolved by simply keeping the latest one.
+    /// on this content can be resolved by simply keeping the latest one.
+    /// On top of that, such content has priority over concurrent changes with a
+    /// regular (i.e. non-Editics) origin, provided it is still recent: an old
+    /// Editics content corresponds to a persist operation that never completed
+    /// its synchronization, and is treated as a regular conflict.
     Editics {
         /// Monotonic timestamp from the editics server.
         timestamp: DateTime,
     },
-    /// The file manifest has been created with regular Parsec APIs (default if
+    /// The file content has been modified with regular Parsec APIs (default if
     /// the field is not present or has an unknown value).
     #[serde(other)]
     Default,
@@ -369,8 +366,9 @@ pub struct FileManifest {
     ///   implemented at the moment), all blocks must be reshaped to match the new blocksize.
     pub blocksize: Blocksize,
     pub blocks: Vec<BlockAccess>,
-    /// The origin of this file manifest version, see `FileManifestOrigin`.
-    pub origin: FileManifestOrigin,
+    /// As its name suggest, this field track only the content of the file (e.g.
+    /// not the `parent` field) and is used during merge (editics changes takes priority).
+    pub content_origin: FileContentOrigin,
 }
 
 impl_manifest_dump!(FileManifest);
@@ -391,7 +389,7 @@ impl FileManifest {
         size: SizeInt,
         blocksize: Blocksize,
         blocks: Vec<BlockAccess>,
-        origin: FileManifestOrigin,
+        content_origin: FileContentOrigin,
     ) -> Self {
         let manifest = Self {
             author,
@@ -404,7 +402,7 @@ impl FileManifest {
             size,
             blocksize,
             blocks,
-            origin,
+            content_origin,
         };
         manifest.check_data_integrity().expect("Invalid manifest");
         manifest
@@ -492,7 +490,7 @@ impl TryFrom<FileManifestData> for FileManifest {
             size: data.size,
             blocksize: data.blocksize.try_into()?,
             blocks: data.blocks,
-            origin: data.origin.unwrap_or(FileManifestOrigin::Default),
+            content_origin: data.content_origin.unwrap_or(FileContentOrigin::Default),
         })
     }
 }
@@ -511,10 +509,9 @@ impl From<FileManifest> for FileManifestData {
             size: obj.size,
             blocksize: obj.blocksize.into(),
             blocks: obj.blocks,
-            origin: match obj.origin {
-                FileManifestOrigin::Default => Maybe::Absent,
-                origin @ (FileManifestOrigin::Cryptpad { .. }
-                | FileManifestOrigin::Editics { .. }) => origin.into(),
+            content_origin: match obj.content_origin {
+                FileContentOrigin::Default => Maybe::Absent,
+                origin @ FileContentOrigin::Editics { .. } => origin.into(),
             },
         }
     }

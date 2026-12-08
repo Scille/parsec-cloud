@@ -468,7 +468,7 @@ impl CrcHash for FileManifest {
             size,
             blocksize,
             blocks,
-            origin,
+            content_origin,
         } = self;
 
         author.crc_hash(hasher);
@@ -481,24 +481,16 @@ impl CrcHash for FileManifest {
         size.crc_hash(hasher);
         blocksize.crc_hash(hasher);
         blocks.crc_hash(hasher);
-        origin.crc_hash(hasher);
+        content_origin.crc_hash(hasher);
     }
 }
 
-impl CrcHash for FileManifestOrigin {
+impl CrcHash for FileContentOrigin {
     fn crc_hash(&self, hasher: &mut crc32fast::Hasher) {
-        hasher.update(b"FileManifestOrigin");
+        hasher.update(b"FileContentOrigin");
         match self {
-            FileManifestOrigin::Default => hasher.update(b"Default"),
-            FileManifestOrigin::Cryptpad {
-                channel_id,
-                timestamp,
-            } => {
-                hasher.update(b"Cryptpad");
-                channel_id.crc_hash(hasher);
-                timestamp.crc_hash(hasher);
-            }
-            FileManifestOrigin::Editics { timestamp } => {
+            FileContentOrigin::Default => hasher.update(b"Default"),
+            FileContentOrigin::Editics { timestamp } => {
                 hasher.update(b"Editics");
                 timestamp.crc_hash(hasher);
             }
@@ -557,7 +549,7 @@ impl CrcHash for LocalFileManifest {
             size,
             blocksize,
             blocks,
-            origin,
+            content_origin,
         } = self;
 
         base.crc_hash(hasher);
@@ -567,7 +559,7 @@ impl CrcHash for LocalFileManifest {
         size.crc_hash(hasher);
         blocksize.crc_hash(hasher);
         blocks.crc_hash(hasher);
-        origin.crc_hash(hasher);
+        content_origin.crc_hash(hasher);
     }
 }
 

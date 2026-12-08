@@ -283,7 +283,7 @@ pub async fn open_file_by_id(
                     file_manifest,
                     0,
                     ops.device.now(),
-                    FileManifestOrigin::Default,
+                    FileContentOrigin::Default,
                 );
                 Some(removed_chunks.into_iter().collect())
             } else {
