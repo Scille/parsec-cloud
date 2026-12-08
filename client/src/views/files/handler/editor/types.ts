@@ -7,6 +7,9 @@ export enum EditorIssueStatus {
   LoadingTimeout = 'loading_timeout',
   CollaborativeUnavailable = 'collaborative_unavailable',
   ImportFromUrlUnavailable = 'import_from_url_unavailable',
+  WorkspaceFileDeleted = 'workspace_file_deleted',
+  WorkspaceFileConfined = 'workspace_file_confined',
+  WorkspaceFileUnavailable = 'workspace_file_unavailable',
 }
 
 export enum EditorErrorTitle {
@@ -17,6 +20,8 @@ export enum EditorErrorTitle {
   TooLongToOpen = 'fileEditors.errors.titles.tooLongToOpen',
   CollaborativeUnavailable = 'fileEditors.errors.titles.collaborativeUnavailable',
   ImportFromUrlUnavailable = 'fileEditors.errors.titles.importFromUrlUnavailable',
+  WorkspaceFileDeleted = 'fileEditors.errors.titles.workspaceFileDeleted',
+  WorkspaceFileConfined = 'fileEditors.errors.titles.workspaceFileConfined',
 }
 
 export enum EditorErrorMessage {
@@ -26,6 +31,9 @@ export enum EditorErrorMessage {
   TooLongToOpenOnDesktop = 'fileEditors.errors.tooLongToOpenOnDesktop',
   CollaborativeUnavailable = 'fileEditors.errors.collaborativeUnavailableMessage',
   ImportFromUrlUnavailable = 'fileEditors.errors.importFromUrlUnavailableMessage',
+  WorkspaceFileDeleted = 'fileEditors.errors.workspaceFileDeletedMessage',
+  WorkspaceFileConfined = 'fileEditors.errors.workspaceFileConfinedMessage',
+  WorkspaceFileUnavailable = 'fileEditors.errors.workspaceFileUnavailableMessage',
 }
 
 export enum EditorButtonAction {
@@ -33,4 +41,7 @@ export enum EditorButtonAction {
   Close = 'fileEditors.actions.close',
   Wait = 'fileEditors.actions.wait',
   OpenOfflineMode = 'fileEditors.actions.openOfflineMode',
+  SaveToNewLocation = 'fileEditors.actions.saveToNewLocation',
+  CloseWithoutSaving = 'fileEditors.actions.closeWithoutSaving',
+  SaveAndClose = 'fileEditors.actions.saveAndClose',
 }

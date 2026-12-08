@@ -13,7 +13,6 @@ import {
   mockEditicsRequest,
   msTest,
   saveDocument,
-  waitUntilSaved,
 } from '@tests/e2e/helpers';
 
 msTest.describe(() => {
@@ -196,7 +195,11 @@ msTest.describe(() => {
     await expect(topbar.locator('.save-info-text')).toBeVisible();
     await expect(topbar.locator('.save-info-text')).toHaveText('Unsaved changes');
     await saveDocument(frame);
-    await waitUntilSaved(documents);
+    // Note the OnlyOffice save button only flushes the changes to the
+    // collaborative session: the document is persisted into the workspace
+    // file by the server-orchestrated persist (e.g. when leaving the
+    // editor), so the save status stays unsaved here.
+    await expect(topbar.locator('.save-info-text')).toHaveText('Unsaved changes');
   });
 
   msTest('Go back with unsaved status', async ({ documents }, testInfo: TestInfo) => {

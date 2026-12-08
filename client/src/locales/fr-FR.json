@@ -3051,13 +3051,18 @@
                 "tooLongToOpen": "Le fichier semble mettre trop de temps à s'ouvrir",
                 "frameLoadFailed": "Impossible de charger l'éditeur. Veuillez vérifier votre connexion.",
                 "collaborativeUnavailable": "L'édition collaborative n'est pas disponible",
-                "importFromUrlUnavailable": "L'import depuis une URL n'est pas disponible"
+                "importFromUrlUnavailable": "L'import depuis une URL n'est pas disponible",
+                "workspaceFileDeleted": "Fichier plus disponible",
+                "workspaceFileConfined": "Fichier plus synchronisé"
             },
             "networkOfflineMessage": "Votre connexion réseau a été perdue. Veuillez vérifier votre connexion internet et réessayer. Les modifications non enregistrées peuvent être perdues.",
             "collaborativeUnavailableMessage": "Vous êtes actuellement hors ligne, le document ne peut pas être ouvert en mode d'édition collaborative. Vous pouvez néanmoins l'ouvrir en mode hors ligne : vos modifications ne seront visibles que par vous, et vous ne verrez pas celles des autres.",
             "importFromUrlUnavailableMessage": "L'import de contenu depuis une URL n'est pas pris en charge. Pour insérer une image, utilisez plutôt l'option « Image à partir d'un fichier ».",
             "tooLongToOpenOnWeb": "Vous pouvez essayer de le télécharger et de l'ouvrir avec l'application par défaut (clic droit sur le fichier > 'Télécharger').",
-            "tooLongToOpenOnDesktop": "Vous pouvez essayer de l'ouvrir avec l'application par défaut (clic droit sur le fichier > 'Ouvrir avec l'app par défaut')."
+            "tooLongToOpenOnDesktop": "Vous pouvez essayer de l'ouvrir avec l'application par défaut (clic droit sur le fichier > 'Ouvrir avec l'app par défaut').",
+            "workspaceFileDeletedMessage": "Le fichier a été supprimé de l'espace de travail (ou n'est plus un fichier). Vous pouvez enregistrer le document à un nouvel emplacement, ou fermer l'éditeur sans enregistrer.",
+            "workspaceFileConfinedMessage": "Le fichier n'est plus synchronisé avec l'espace de travail (il est désormais exclu de la synchronisation). Le document sera enregistré localement et l'éditeur fermé : rouvrez le fichier pour continuer à l'éditer en mode hors ligne.",
+            "workspaceFileUnavailableMessage": "Le fichier n'est plus disponible ou synchronisé dans l'espace de travail. L'éditeur va être fermé."
         },
         "advices": {
             "title": "Quelques conseils pour résoudre ce problème",
@@ -3068,7 +3073,16 @@
             "backToFiles": "Retour aux fichiers",
             "wait": "Attendre",
             "close": "Fermer",
-            "openOfflineMode": "Ouvrir en mode hors ligne"
+            "openOfflineMode": "Ouvrir en mode hors ligne",
+            "saveToNewLocation": "Enregistrer à un nouvel emplacement",
+            "closeWithoutSaving": "Fermer sans enregistrer",
+            "saveAndClose": "Enregistrer et fermer",
+            "saveHere": "Enregistrer ici"
+        },
+        "workspaceFile": {
+            "saveAsTitle": "Enregistrer le document",
+            "saveFailedTitle": "Impossible d'enregistrer le document",
+            "saveFailedMessage": "Le document n'a pas pu être enregistré. Veuillez réessayer, ou fermer l'éditeur sans enregistrer."
         },
         "insertImage": {
             "title": "Insérer une image",

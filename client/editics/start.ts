@@ -2,8 +2,10 @@
 
 import { openDocument as openCollaborativeDocument } from './collaborative';
 import {
+  closeSession,
   getCollaborativeSession,
   onConvertToPdfRequest,
+  onExportDocumentRequest,
   onSaveRequest,
   PARENT_ORIGIN,
   parentWindow,
@@ -55,6 +57,31 @@ function startHostPage(handlers: { onOpen: (options: EditicsOpenOptions) => Prom
 
       case 'oo-rpc-convert-to-pdf':
         onConvertToPdfRequest(expectRpcPort(event, data.command));
+        break;
+
+      case 'oo-rpc-export-document':
+        onExportDocumentRequest(expectRpcPort(event, data.command));
+        break;
+
+      case 'oo-rpc-close-session':
+        // The parent decided the session must end: notify the editics server
+        // of the leave (collaborative mode only), then let the parent know it
+        // can tear the host page down (the reply is only posted once the
+        // leave has been actually sent).
+        closeSession().then(
+          (): void => {
+            const port = expectRpcPort(event, data.command);
+            port.postMessage({ closed: true });
+            port.close();
+          },
+          (): void => {
+            // Still reply on error: the SSE stream teardown also notifies the
+            // server of the leave, the parent can carry on.
+            const port = expectRpcPort(event, data.command);
+            port.postMessage({ closed: false });
+            port.close();
+          },
+        );
         break;
 
       default:

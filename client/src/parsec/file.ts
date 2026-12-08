@@ -2,6 +2,7 @@
 
 import { Path } from '@/parsec/path';
 import {
+  EntryID,
   EntryName,
   EntryStat,
   EntryStatFile,
@@ -91,6 +92,35 @@ export async function entryStat(workspaceHandle: WorkspaceHandle, path: FsPath):
     }
   }
   return result as Result<EntryStat, WorkspaceStatEntryError>;
+}
+
+// The subset of `EntryStat` relevant when a stat is done by entry ID: the
+// current path/name of the entry is unknown in that case (it may have changed
+// since the entry was last reached by path).
+export interface EntryStatById {
+  id: FileID;
+  isFile: () => boolean;
+  isConfined: () => boolean;
+}
+
+// Stats a workspace entry by its ID: unlike `entryStat` (by path), a move or
+// rename of the entry does not make the stat fail, only its actual removal
+// does (hence its use to monitor the workspace file backing an editics
+// document session, see `FileEditor.vue`).
+export async function entryStatById(
+  workspaceHandle: WorkspaceHandle,
+  entryId: EntryID,
+): Promise<Result<EntryStatById, WorkspaceStatEntryError>> {
+  const result = await libparsec.workspaceStatEntryById(workspaceHandle, entryId);
+  if (result.ok) {
+    const cooked: EntryStatById = {
+      id: result.value.id,
+      isFile: (): boolean => result.value.tag === FileType.File,
+      isConfined: (): boolean => result.value.confinementPoint !== null,
+    };
+    return { ok: true, value: cooked };
+  }
+  return result as Result<EntryStatById, WorkspaceStatEntryError>;
 }
 
 export async function statFolderChildren(
@@ -235,7 +265,25 @@ export async function openFile(
   path: FsPath,
   options: OpenOptions,
 ): Promise<Result<FileDescriptor, WorkspaceOpenFileError>> {
-  const parsecOptions = {
+  return await libparsec.workspaceOpenFile(workspaceHandle, path, toParsecOpenOptions(options));
+}
+
+// Opens a workspace file by its entry ID: unlike `openFile` (by path), a move
+// or rename of the entry does not make the open fail, only its actual removal
+// does (hence its use to save a workspace file backing an editics document
+// session, see `FileEditor.vue`).
+export async function openFileById(
+  workspaceHandle: WorkspaceHandle,
+  entryId: EntryID,
+  options: OpenOptions,
+): Promise<Result<FileDescriptor, WorkspaceOpenFileError>> {
+  return await libparsec.workspaceOpenFileById(workspaceHandle, entryId, toParsecOpenOptions(options));
+}
+
+function toParsecOpenOptions(options: OpenOptions) {
+  // Note `append` is not part of the libparsec `OpenOptions` binding type,
+  // however it is still passed along (the trampolines forward it as-is).
+  return {
     read: options.read ? true : false,
     write: options.write ? true : false,
     append: options.append ? true : false,
@@ -243,8 +291,6 @@ export async function openFile(
     create: options.create ? true : false,
     createNew: options.createNew ? true : false,
   };
-
-  return await libparsec.workspaceOpenFile(workspaceHandle, path, parsecOptions);
 }
 
 export async function closeFile(workspaceHandle: WorkspaceHandle, fd: FileDescriptor): Promise<Result<null, WorkspaceFdCloseError>> {

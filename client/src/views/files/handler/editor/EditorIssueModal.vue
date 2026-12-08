@@ -116,6 +116,35 @@ const modalConfig = computed<ModalConfig>(() => {
       theme = MsReportTheme.Info;
       confirmButtonLabel = EditorButtonAction.Close;
       break;
+    case EditorIssueStatus.WorkspaceFileDeleted:
+      // The workspace file has been deleted (or is no longer a file): the user
+      // chooses between saving the document to a new location or closing the
+      // editor without saving (the caller handles both cases).
+      title = EditorErrorTitle.WorkspaceFileDeleted;
+      message = EditorErrorMessage.WorkspaceFileDeleted;
+      theme = MsReportTheme.Warning;
+      confirmButtonLabel = EditorButtonAction.SaveToNewLocation;
+      cancelButton = {
+        label: EditorButtonAction.CloseWithoutSaving,
+        disabled: false,
+      };
+      break;
+    case EditorIssueStatus.WorkspaceFileConfined:
+      // The workspace file has become confined: the document is saved locally
+      // (best effort, the file is not synchronized anymore) and the editor
+      // closed (the caller handles the save on confirmation).
+      title = EditorErrorTitle.WorkspaceFileConfined;
+      message = EditorErrorMessage.WorkspaceFileConfined;
+      theme = MsReportTheme.Warning;
+      confirmButtonLabel = EditorButtonAction.SaveAndClose;
+      break;
+    case EditorIssueStatus.WorkspaceFileUnavailable:
+      // Viewer variant (there is nothing to save): the editor is simply closed.
+      title = EditorErrorTitle.WorkspaceFileDeleted;
+      message = EditorErrorMessage.WorkspaceFileUnavailable;
+      theme = MsReportTheme.Info;
+      confirmButtonLabel = EditorButtonAction.Close;
+      break;
     case EditorIssueStatus.UnsupportedFileType:
       title = EditorErrorTitle.UnsupportedFileType;
       message = EditorErrorMessage.EditableOnlyOnSystem;

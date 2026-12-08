@@ -26,16 +26,25 @@
 
 import { DeviceID } from '@/plugins/libparsec';
 import type OO from 'onlyoffice-editor';
-import type { EditicsClientEvent, EditicsServerEvent, EditicsServerEventAuth } from './collaborative_protocol';
+import type {
+  EditicsClientEvent,
+  EditicsServerEvent,
+  EditicsServerEventAuth,
+  EditicsServerEventParsecAssignWorkspacePersist,
+  EditicsServerEventParsecWorkspacePersisted,
+} from './collaborative_protocol';
 import { EDITICS_API_VERSION, EditicsTranslator } from './collaborative_protocol';
 import {
+  convertFromNativeFormat,
   getCollectedMediaFiles,
+  isDocumentModified,
   loadDocument,
   openEditor,
   postToParent,
   prepareDocumentContent,
   requestParentDocumentContent,
   rpcToParent,
+  serializeDocument,
   setCollaborativeSessionTracking,
   withRpcTimeout,
 } from './common';
@@ -46,6 +55,7 @@ import type {
   EditicsRpcEncryptBatchReply,
   EditicsRpcParticipantNameReply,
   EditicsRpcTokenReply,
+  EditicsRpcWorkspacePersistReply,
 } from './parent_host_api';
 
 // Time we give the parent to answer a device name resolution request before
@@ -75,6 +85,12 @@ const CONTENT_CRYPTO_TIMEOUT_MS = 30000;
 // (encrypt/decrypt of a change fragment, cursor or message). The crypto is
 // purely local so this is only a safety net against a stuck parent.
 const CHANGE_CRYPTO_TIMEOUT_MS = 10000;
+
+// Time we give the parent to complete a workspace persist round-trip: it
+// serializes... well, the host serializes and converts, the parent persists
+// the document into the workspace and synchronizes it with the server (a big
+// document over a slow connection can take a while).
+const WORKSPACE_PERSIST_TIMEOUT_MS = 60000;
 
 // The authentication token for the editics server routes has a limited
 // validity: the server rejects it once its timestamp is out of the ballpark
@@ -210,6 +226,10 @@ export class EditicsSessionFatalError extends Error {
 const FATAL_HTTP_STATUSES = new Set<number>([
   401, // MissingAuthenticationInfo
   403, // BadAuthenticationInfo
+  // UnsupportedApiVersion: the editics protocol spoken by this client is not
+  // supported by the server, retrying (or reconnecting the SSE stream) would
+  // loop forever on the same refusal.
+  422,
   460, // OrganizationExpired
   461, // UserRevoked
   462, // UserFrozen
@@ -269,21 +289,92 @@ export class CollaborativeEditicsServer implements OO.MockServer {
   // if the session already has a content.
   private pendingLocalContent: { bin: Uint8Array; medias: Array<[string, Uint8Array]> } | undefined;
 
-  // Whether the session has changes that are not persisted in the workspace
-  // file yet (set when changes are exchanged with the session, cleared when a
-  // manual save persists the document, see `onSaveRequest` in `common.ts`).
-  private unpersistedChanges = false;
+  // The pending delivery of the `close` client event, set by `close()` (see
+  // `waitForClose`).
+  private closeSend: Promise<void> | undefined = undefined;
 
-  // Whether the workspace file is missing some of the session's changes: the
-  // collaborative mode persists it only on a manual save (the editor's own
-  // "modified" state is not a valid indicator, as the changes are flushed to
-  // the session continuously).
+  // Number of session changes applied by the editor so far (i.e. our document
+  // state covers at least the session changes [1..appliedChangesIndex] of the
+  // current history): advanced in the server events delivery order (see
+  // `onServerEvent`/`enqueueDelivery`), so that the workspace persist
+  // assignment handling (also in the delivery order, see `enqueueStep`) sees
+  // a consistent count.
+  private appliedChangesIndex = 0;
+  // Number of session changes known to be persisted in the workspace file,
+  // from the `parsecWorkspacePersisted` broadcasts.
+  private persistedChangesIndex = 0;
+  // The workspace persist assignment received while the document was still
+  // loading, held until the document is ready (see
+  // `handleAssignWorkspacePersist`/`onDocumentReady`).
+  private pendingPersistAssignment: EditicsServerEventParsecAssignWorkspacePersist | undefined = undefined;
+  // Whether a workspace persist round is currently in flight (from our own
+  // request or an assignment): the save state shows 'saving' until it settles.
+  private persistRoundInFlight = false;
+
+  // See `CollaborativeSession.onPersistSettled` (in `common.ts`): set by the
+  // save flow while a parent-requested save is waiting for the persist round
+  // triggered by its `parsecRequestWorkspacePersist` to complete.
+  onPersistSettled: ((success: boolean) => void) | undefined = undefined;
+
+  // Whether the workspace file is missing some of the session's changes (the
+  // editor's own "modified" state is not a valid indicator, as the changes are
+  // flushed to the session continuously).
   hasUnpersistedChanges(): boolean {
-    return this.unpersistedChanges;
+    return this.appliedChangesIndex > this.persistedChangesIndex;
   }
 
-  markChangesPersisted(): void {
-    this.unpersistedChanges = false;
+  // Emits the current save state to the parent: the session's persist
+  // tracking combined with the editor's own dirty state (the editor's changes
+  // not yet flushed to the session are not covered by the persist tracking,
+  // see `appliedChangesIndex`).
+  private emitSaveState(): void {
+    const unsaved = this.hasUnpersistedChanges() || isDocumentModified();
+    postToParent({ command: 'oo-event-save-state', state: unsaved ? 'unsaved' : 'saved' });
+  }
+
+  // Sends a `parsecRequestWorkspacePersist` client event: the editics server
+  // then orchestrates the persist round (it may assign it to another
+  // participant), which completes through the `parsecWorkspacePersisted`
+  // broadcast.
+  requestWorkspacePersist(): void {
+    if (this.closed) {
+      return;
+    }
+    this.persistRoundInFlight = true;
+    postToParent({ command: 'oo-event-save-state', state: 'saving' });
+    this.sends = this.sends
+      .then(async () => {
+        await this.postClientEvent({ type: 'parsecRequestWorkspacePersist' });
+      })
+      .catch((e: unknown) => logError('Failed to request the workspace persist', e));
+  }
+
+  // The document finished loading: run the workspace persist assignment held
+  // while it was loading, if any.
+  onDocumentReady(): void {
+    const assignment = this.pendingPersistAssignment;
+    this.pendingPersistAssignment = undefined;
+    if (assignment !== undefined && !this.closed) {
+      void this.runAssignedWorkspacePersist(assignment);
+    }
+  }
+
+  // The editor's own dirty state changed (see `CollaborativeSession`):
+  // recompute the save state, unless a persist round is in flight (it shows
+  // 'saving' until it settles).
+  onEditorModifiedChanged(): void {
+    if (this.closed || this.persistRoundInFlight) {
+      return;
+    }
+    this.emitSaveState();
+  }
+
+  // Resolves the ongoing parent-requested save (if any): see
+  // `CollaborativeSession.onPersistSettled` in `common.ts`.
+  private notifyPersistSettled(success: boolean): void {
+    const settled = this.onPersistSettled;
+    this.onPersistSettled = undefined;
+    settled?.(success);
   }
 
   // The editor's events are translated (async, the encryption capabilities are
@@ -376,9 +467,6 @@ export class CollaborativeEditicsServer implements OO.MockServer {
         const cooked = result.value;
         if (cooked === null || cooked === undefined) {
           return;
-        }
-        if (cooked.type === 'saveChanges') {
-          this.unpersistedChanges = true;
         }
         await this.postClientEvent(cooked);
       })
@@ -584,13 +672,24 @@ export class CollaborativeEditicsServer implements OO.MockServer {
     this.closed = true;
     // Don't wait for the pending sends: `close` must not be held back by them
     // (the editor may still flush its `saveChanges` while we leave).
-    this.postClientEvent({ type: 'close' }, { keepalive: true }).catch((e: unknown) => {
+    // The delivery is tracked so the orderly close (see `waitForClose`) can
+    // wait for the leave to be actually sent before the host page goes away.
+    this.closeSend = this.postClientEvent({ type: 'close' }, { keepalive: true }).catch((e: unknown) => {
       // Best-effort: the server also cleans up when it notices the SSE
       // stream disconnection.
       console.log(`[editics-collaborative] Failed to notify the server of the leave: ${String(e)}`);
     });
     this.sseAbort?.abort();
     this.sseAbort = undefined;
+  }
+
+  // Resolves once the `close` client event has been sent to the editics server
+  // (i.e. its request has been initiated, `keepalive` then carries it through
+  // the host page teardown): used by the orderly session close (see the
+  // `oo-rpc-close-session` message), so the parent tears the host page down
+  // only after the leave has been notified.
+  async waitForClose(): Promise<void> {
+    await this.closeSend;
   }
 
   // --- Parent requests ---------------------------------------------
@@ -1059,22 +1158,34 @@ export class CollaborativeEditicsServer implements OO.MockServer {
     if (this.closed) {
       return;
     }
-    if (event.type === 'parsecInitialContentUploaded') {
-      // The session's initial content just became available: only a viewer should
-      // get this event (an editor must ensure the initial content has been uploaded
-      // right after sending its `auth` client event).
-      // The reload reboots the whole host page: fresh participant, fresh auth,
-      // fetch and load the newly uploaded initial content.
-      if (this.documentSource === 'local') {
-        window.location.reload();
+    switch (event.type) {
+      case 'parsecInitialContentUploaded': {
+        // The session's initial content just became available: only a viewer
+        // should get this event (an editor must ensure the initial content has
+        // been uploaded right after sending its `auth` client event).
+        // The reload reboots the whole host page: fresh participant, fresh auth,
+        // fetch and load the newly uploaded initial content.
+        if (this.documentSource === 'local') {
+          window.location.reload();
+        }
+        return;
       }
-      return;
-    }
-    if (event.type === 'saveChanges' || event.type === 'authChanges') {
-      // Other participants' changes (live broadcasts, or the backlog we caught up
-      // on when joining) also need to be persisted in the workspace file at the
-      // next manual save.
-      this.unpersistedChanges = true;
+      case 'parsecAssignWorkspacePersist': {
+        // The server assigned us a workspace persist. Handled in the deliveries
+        // chain (like the deliveries below): the SSE stream is FIFO, so by the
+        // time this runs, the editor has applied every event broadcast before
+        // the assignment, and our export covers at least the changes
+        // [1..changesIndex] of the assignment.
+        this.enqueueStep(() => this.handleAssignWorkspacePersist(event));
+        return;
+      }
+      case 'parsecWorkspacePersisted': {
+        // The completion broadcast of a workspace persist: update the persisted
+        // bookkeeping in the delivery order, so the comparison against the
+        // applied changes index is consistent.
+        this.enqueueStep(() => this.handleWorkspacePersisted(event));
+        return;
+      }
     }
     if (event.type === 'auth') {
       // See the NOTE above `sends` on the pre-handshake events: they are
@@ -1092,19 +1203,32 @@ export class CollaborativeEditicsServer implements OO.MockServer {
       // backlog reaches the editor first (it buffers it and only applies it
       // when the `auth` completes its handshake).
       this.handleAuthReply(event);
-      this.enqueueDelivery(event);
+      this.enqueueDelivery(event, appliedChangesIndexFromServerEvent(event));
       return;
     }
-    this.enqueueDelivery(event);
+    this.enqueueDelivery(event, appliedChangesIndexFromServerEvent(event));
   }
 
   // The server events must be pushed to the editor in reception order, but
   // their translation is asynchronous (the decryption/name resolution
   // capabilities are async): the deliveries are chained so they cannot
   // overtake each other.
-  private enqueueDelivery(event: EditicsServerEvent): void {
+  // The applied changes index (see `appliedChangesIndex`) is advanced at the
+  // start of the step, in the same order: the workspace persist handling (see
+  // `handleAssignWorkspacePersist`, chained through `enqueueStep`) relies on
+  // this ordering.
+  private enqueueDelivery(event: EditicsServerEvent, advanceAppliedChangesIndexTo?: number): void {
     this.deliveries = this.deliveries
       .then(async () => {
+        if (advanceAppliedChangesIndexTo !== undefined) {
+          this.appliedChangesIndex = advanceAppliedChangesIndexTo;
+          if (!this.persistRoundInFlight && (this.hasUnpersistedChanges() || isDocumentModified())) {
+            // The session has changes not persisted in the workspace file yet
+            // (typically another participant's changes, or our own once
+            // flushed to the session).
+            postToParent({ command: 'oo-event-save-state', state: 'unsaved' });
+          }
+        }
         const result = await this.translator.cookServerEvent(event);
         if (!result.ok) {
           logError(`Failed to translate the '${event.type}' server event`, result.error);
@@ -1124,6 +1248,161 @@ export class CollaborativeEditicsServer implements OO.MockServer {
         this.editor.sendMessageToOO(oo);
       })
       .catch((e: unknown) => logError('Failed to apply a server event', e));
+  }
+
+  // Chains a custom step in the deliveries order (see `enqueueDelivery`):
+  // used by the workspace persist handling, which must run after every event
+  // broadcast before it has been applied by the editor.
+  private enqueueStep(step: () => Promise<void>): void {
+    this.deliveries = this.deliveries.then(step).catch((e: unknown) => logError('Failed to apply a server event', e));
+  }
+
+  // The server assigned us the responsibility of persisting the document into
+  // the workspace file (see the `parsec*WorkspacePersist*` events).
+  private async handleAssignWorkspacePersist(assignment: EditicsServerEventParsecAssignWorkspacePersist): Promise<void> {
+    if (this.closed) {
+      return;
+    }
+    // The FIFO delivery order should guarantee we are caught up: check the
+    // assignment's index against our applied count instead of persisting a
+    // stale document.
+    if (this.appliedChangesIndex < assignment.changesIndex) {
+      // Desynchronization with the editics session is not supposed to happen
+      // (the SSE stream is FIFO): the session is in an unexpected state, so it
+      // is closed without reporting any outcome to the server (it re-elects
+      // another editor when noticing the departure, see the editics protocol).
+      this.fatalSessionError(
+        'Desynchronized with the editics session: the workspace persist assignment covers ' +
+          `${assignment.changesIndex} changes, but only ${this.appliedChangesIndex} have been applied`,
+      );
+      return;
+    }
+    if (!window.ooDocumentReady) {
+      // The document is still loading (e.g. the `catchUp` persist assigned
+      // right after our `auth`, before the content flow completed): hold the
+      // assignment and run it once ready. The server's re-election is bounded
+      // (see `MAX_WORKSPACE_PERSIST_ASSIGNMENT_ATTEMPTS`), reporting
+      // `notReady` right away would burn its attempts for nothing.
+      logInfo('Holding the workspace persist assignment until the document is ready');
+      this.pendingPersistAssignment = assignment;
+      return;
+    }
+    await this.runAssignedWorkspacePersist(assignment);
+  }
+
+  // Runs an assigned workspace persist: serialize the document, convert it
+  // back to the workspace file's format, then ask the parent to persist it
+  // (the only side with libparsec access) and report the outcome to the
+  // server. Only `success` outcomes are ever reported: any failure means the
+  // session cannot go on as-is from this participant (see the editics protocol)
+  // — either the parent takes over (the workspace file has been deleted or has
+  // become confined: it asks the user what to do and orders the session closed
+  // through `oo-rpc-close-session` once done), or the session is in an
+  // unexpected state and is closed right away. In both cases the server
+  // re-elects another editor when noticing the departure.
+  private async runAssignedWorkspacePersist(assignment: EditicsServerEventParsecAssignWorkspacePersist): Promise<void> {
+    if (this.closed) {
+      return;
+    }
+    this.persistRoundInFlight = true;
+    postToParent({ command: 'oo-event-save-state', state: 'saving' });
+    try {
+      const wire = serializeDocument();
+      if (wire === undefined) {
+        throw new Error('could not serialize the document');
+      }
+      const documentContent = await convertFromNativeFormat(wire, this.options.documentName, this.options.documentExtension);
+      const reply = await withRpcTimeout(
+        rpcToParent<EditicsRpcWorkspacePersistReply>({
+          command: 'oo-rpc-workspace-persist',
+          persistTime: assignment.persistTime,
+          data: documentContent,
+        }),
+        WORKSPACE_PERSIST_TIMEOUT_MS,
+        'The parent did not answer the workspace persist request in time',
+      );
+      if (reply === undefined || reply.success !== true) {
+        const details = reply?.details ?? 'unknown error';
+        logError(`The workspace persist failed: ${details}`);
+        this.persistRoundInFlight = false;
+        this.emitSaveState();
+        this.notifyPersistSettled(false);
+        if (reply?.handled !== true) {
+          // Unexpected failure (offline, internal error...): report the error
+          // to the parent and close the session, the server re-elects another
+          // editor when noticing the departure.
+          this.fatalSessionError(`The workspace persist failed: ${details}`);
+        }
+        // Otherwise the parent is handling the failure (the workspace file has
+        // been deleted or has become confined): it orders the session closed
+        // through `oo-rpc-close-session` once the user has been asked what to
+        // do, the session stays up until then (the document may have to be
+        // exported for a last save).
+        return;
+      }
+      // `coveredChangesIndex` is our applied change count: the persisted
+      // document covers *at least* the changes [1..appliedChangesIndex] (our
+      // editor state also embeds our own changes not yet flushed to the
+      // session, the server clamps the value it broadcasts).
+      await this.postClientEvent({
+        type: 'parsecWorkspacePersistOutcome',
+        persistTime: assignment.persistTime,
+        outcome: 'success',
+        coveredChangesIndex: this.appliedChangesIndex,
+      });
+      // Flush our own editor changes that have not been flushed into the session
+      // yet (the export above already covers them): the save handshake `asc_Save`
+      // -> `isSaveLock` -> `saveChanges` -> `unSaveLock`.
+      window.ooDocEditor?.save();
+      // Note the `parsecWorkspacePersisted` broadcast (also delivered to us,
+      // see `handleWorkspacePersisted`) updates the persisted bookkeeping and
+      // the save state.
+    } catch (e: unknown) {
+      logError('Failed to run the assigned workspace persist', e);
+      this.persistRoundInFlight = false;
+      this.emitSaveState();
+      this.notifyPersistSettled(false);
+      // Unexpected failure: report the error to the parent and close the
+      // session, the server re-elects another editor when noticing the
+      // departure.
+      this.fatalSessionError(`Failed to run the assigned workspace persist: ${String(e)}`);
+    }
+  }
+
+  // A workspace persist completed: the broadcast carries the number of session
+  // changes covered by the persisted document.
+  private async handleWorkspacePersisted(event: EditicsServerEventParsecWorkspacePersisted): Promise<void> {
+    if (this.closed) {
+      return;
+    }
+    this.persistRoundInFlight = false;
+    this.persistedChangesIndex = Math.max(this.persistedChangesIndex, event.coveredChangesIndex);
+    this.emitSaveState();
+    // Resolve the parent-requested save waiting on this round (any broadcast
+    // resolves it: the requested round has completed, and the save state above
+    // tells whether the workspace file is still missing some of the session's
+    // changes).
+    this.notifyPersistSettled(true);
+  }
+}
+
+// The session change count carried by a server event, i.e. the total number
+// of changes of the current history once the event is applied (`undefined`
+// when the event doesn't carry any). See `CollaborativeEditicsServer`'s
+// `appliedChangesIndex` for how it is used.
+function appliedChangesIndexFromServerEvent(event: EditicsServerEvent): number | undefined {
+  switch (event.type) {
+    case 'saveChanges':
+      return event.syncChangesIndex;
+    case 'authChanges': {
+      const lastRecord = event.changes.at(-1);
+      return lastRecord !== undefined ? lastRecord.index : undefined;
+    }
+    case 'savePartChanges':
+    case 'unSaveLock':
+      return event.syncChangesIndex ?? undefined;
+    default:
+      return undefined;
   }
 }
 

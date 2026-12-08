@@ -17,6 +17,7 @@ import {
   ClientShareWorkspaceError,
   ClientStartWorkspaceError,
   ConnectionHandle,
+  EditicsPersistDocumentOutcome,
   EntryID,
   FsPath,
   HumanHandle,
@@ -35,6 +36,7 @@ import {
   WorkspaceDecryptEditicsError,
   WorkspaceDecryptPathAddrError,
   WorkspaceEditicsGenerateAuthTokenError,
+  WorkspaceEditicsPersistDocumentError,
   WorkspaceEditicsPreparedDocumentSession,
   WorkspaceEditicsPreparedDocumentSessionError,
   WorkspaceEncryptEditicsError,
@@ -522,6 +524,17 @@ export async function editicsGenerateAuthToken(
   documentId: EntryID,
 ): Promise<Result<string, WorkspaceEditicsGenerateAuthTokenError>> {
   return await libparsec.workspaceEditicsGenerateAuthToken(workspaceHandle, documentId);
+}
+
+export async function editicsPersistDocument(
+  workspaceHandle: WorkspaceHandle,
+  entryId: EntryID,
+  // The `persistTime` of the `parsecAssignWorkspacePersist` editics server event
+  // (as a luxon DateTime, the wire format expected by libparsec).
+  persistTime: DateTime,
+  content: Uint8Array,
+): Promise<Result<EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError>> {
+  return await libparsec.workspaceEditicsPersistDocument(workspaceHandle, entryId, persistTime, content);
 }
 
 export async function editicsPrepareDocumentSession(

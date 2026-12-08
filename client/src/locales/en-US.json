@@ -3051,13 +3051,18 @@
                 "tooLongToOpen": "The file seems to be taking too long to open",
                 "frameLoadFailed": "Could not load the editor. Please check your network connection.",
                 "collaborativeUnavailable": "Collaborative editing is not available",
-                "importFromUrlUnavailable": "Import from URL is not available"
+                "importFromUrlUnavailable": "Import from URL is not available",
+                "workspaceFileDeleted": "File no longer available",
+                "workspaceFileConfined": "File no longer synchronized"
             },
             "networkOfflineMessage": "Your network connection has been lost. Please check your internet connection and try again. Any unsaved changes may be lost.",
             "collaborativeUnavailableMessage": "You are currently offline, so the document cannot be opened in collaborative editing mode. You can still open it in offline mode: your changes will only be visible to you, and you won't see the changes made by others.",
             "importFromUrlUnavailableMessage": "Importing content from a URL is not supported. To insert an image, use the 'Image from file' option instead.",
             "tooLongToOpenOnWeb": "You can try downloading it and opening with default app (right click on file > 'Download').",
-            "tooLongToOpenOnDesktop": "You can try opening it with default app (right click on file > 'Open with default app')."
+            "tooLongToOpenOnDesktop": "You can try opening it with default app (right click on file > 'Open with default app').",
+            "workspaceFileDeletedMessage": "The file has been deleted from the workspace (or is no longer a file). You can save the document to a new location, or close the editor without saving.",
+            "workspaceFileConfinedMessage": "The file is no longer synchronized with the workspace (it is now excluded from the synchronization). The document will be saved locally and the editor closed: reopen the file to continue editing it in offline mode.",
+            "workspaceFileUnavailableMessage": "The file is no longer available or synchronized in the workspace. The editor will be closed."
         },
         "advices": {
             "title": "Some tips to help resolve this issue",
@@ -3068,7 +3073,16 @@
             "backToFiles": "Back to files",
             "wait": "Wait",
             "close": "Close",
-            "openOfflineMode": "Open in offline mode"
+            "openOfflineMode": "Open in offline mode",
+            "saveToNewLocation": "Save to a new location",
+            "closeWithoutSaving": "Close without saving",
+            "saveAndClose": "Save and close",
+            "saveHere": "Save here"
+        },
+        "workspaceFile": {
+            "saveAsTitle": "Save the document",
+            "saveFailedTitle": "Could not save the document",
+            "saveFailedMessage": "The document could not be saved. Please try again or close the editor without saving."
         },
         "insertImage": {
             "title": "Insert an image",

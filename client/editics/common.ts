@@ -6,6 +6,7 @@ import type {
   EditicsOpenOptions,
   EditicsRpcConvertToPdfReply,
   EditicsRpcDocumentContentReply,
+  EditicsRpcExportDocumentReply,
   EditicsRpcImageReply,
   EditicsRpcSaveReply,
 } from './parent_host_api';
@@ -363,6 +364,17 @@ async function convertFromNativeFormat(data: Uint8Array, fileName: string, exten
   return runConversion(module, safeName, data, extension);
 }
 
+export { convertFromNativeFormat };
+
+// Serializes the whole document to OnlyOffice's native wire format, or
+// `undefined` if the editor cannot serialize it. Used by both the offline and
+// collaborative persist flows.
+export function serializeDocument(): Uint8Array | undefined {
+  const api = getApi();
+  const wire = api && typeof api.asc_nativeGetFile === 'function' ? api.asc_nativeGetFile() : undefined;
+  return wire !== undefined ? new TextEncoder().encode(wire) : undefined;
+}
+
 export async function prepareDocumentContent(options: EditicsOpenOptions, documentContent: Uint8Array): Promise<Uint8Array> {
   if (documentContent.byteLength === 0) {
     throw new Error(`Cannot open an empty document: ${options.documentName}`);
@@ -444,15 +456,39 @@ async function onSaveBytes(binDocumentContent: Uint8Array, options: EditicsOpenO
 // `openEditor`): the save flow needs its conversion options.
 let currentOptions: EditicsOpenOptions | undefined = undefined;
 
-// Collaborative mode only: tracks whether the session has changes that are
-// not persisted in the workspace file yet (the editor's own "modified" state
-// is not a valid indicator there, as its changes are flushed to the session
-// continuously). Registered by the collaborative host page through
+// Collaborative mode only: the session tracking used by the save flow (see
+// `onSaveRequest`). Registered by the collaborative host page through
 // `setCollaborativeSessionTracking`.
 export interface CollaborativeSession {
+  // Whether the session has changes not persisted in the workspace file yet
+  // (the editor's own "modified" state is not a valid indicator there, as
+  // its changes are flushed to the session continuously).
   hasUnpersistedChanges: () => boolean;
-  markChangesPersisted: () => void;
+  // Sends a `parsecRequestWorkspacePersist` client event to the editics
+  // server: the persist round is then orchestrated by the server (it may
+  // assign the persist to another participant), and completes through the
+  // `parsecWorkspacePersisted` broadcast. The `oo-event-save-state` events
+  // ('saving'/'saved'/'unsaved') emitted by the session drive the parent's
+  // save indicator.
+  requestWorkspacePersist: () => void;
+  // Resolves the ongoing parent-requested save (see `onSaveRequest`): set by
+  // the save flow before `requestWorkspacePersist`, invoked by the session
+  // when the round settles (a success is only reported here when the
+  // persisted broadcast covers our state, otherwise the parent's save
+  // request times out on its own side).
+  onPersistSettled?: (success: boolean) => void;
+  // The document finished loading: a workspace persist assignment received
+  // while the document was still loading is held until then (see
+  // `CollaborativeEditicsServer.handleAssignWorkspacePersist`).
+  onDocumentReady: () => void;
+  // The editor's own dirty state changed (its changes not yet flushed to the
+  // session are not covered by the persist tracking): the session recomputes
+  // the save state.
+  onEditorModifiedChanged: () => void;
   close: () => void;
+  // Resolves once the `close` client event has been sent to the editics server
+  // (see `CollaborativeEditicsServer.waitForClose`).
+  waitForClose: () => Promise<void>;
 }
 let collaborativeSession: CollaborativeSession | undefined = undefined;
 
@@ -476,37 +512,32 @@ export function onSaveRequest(port: MessagePort): void {
   const api = getApi();
   const modified = api && typeof api.isDocumentModified === 'function' ? api.isDocumentModified() : true;
   if (currentOptions?.collaborative !== undefined) {
-    // Collaborative mode: the editor's own "modified" state only tells whether
-    // it has changes not flushed to the session yet, while the workspace file
-    // must be persisted whenever the session accumulated changes.
+    // Collaborative mode: the workspace persist is orchestrated by the editics
+    // server (the server decides who persists, so that the participants don't
+    // concurrently export redundant - and manifest conflicting - versions of
+    // the document, see the `parsec*WorkspacePersist*` events). The editor's
+    // own "modified" state only tells whether it has changes not flushed to
+    // the session yet, while the workspace file must be persisted whenever
+    // the session accumulated changes.
     if (!modified && !collaborativeSession?.hasUnpersistedChanges()) {
       reply({ success: true, nothingToSave: true });
       return;
     }
-    // The wrapper's `asc_Save` hook is not installed in this mode (see
-    // `buildConfig`), so the persistence is done here: serialize the document,
-    // convert it back to the workspace file's format and ask the parent to
-    // write it, then run the editor's save handshake (which flushes the
-    // editor's changes to the session and releases its locks). The completion
-    // (including the serialization failure below) is signaled on the port by
-    // the save flow, don't close it here.
-    const wire = api && typeof api.asc_nativeGetFile === 'function' ? api.asc_nativeGetFile() : undefined;
-    if (wire === undefined) {
-      reply({ success: false, error: 'could not serialize the document' });
+    if (!collaborativeSession) {
+      reply({ success: false, error: 'no collaborative session' });
       return;
     }
+    // The server may assign the persist to another participant: the round
+    // completes through the `parsecWorkspacePersisted` broadcast, which the
+    // session turns into `onPersistSettled` (or the parent's own save request
+    // times out if the round fails, since the server doesn't broadcast
+    // failures). Don't close the port here, the session resolves it.
     manualSavePort = port;
-    onSaveBytes(new TextEncoder().encode(wire), currentOptions)
-      .then(() => {
-        collaborativeSession?.markChangesPersisted();
-        // The save handshake: `asc_Save` -> `isSaveLock` -> `saveChanges` ->
-        // `unSaveLock` (the document content itself is already persisted).
-        window.ooDocEditor?.save();
-      })
-      .catch(() => {
-        // The failure is already reported to the parent through
-        // `finishManualSave`.
-      });
+    collaborativeSession.onPersistSettled = (success: boolean): void => {
+      collaborativeSession!.onPersistSettled = undefined;
+      finishManualSave(success, success ? undefined : 'the workspace persist failed');
+    };
+    collaborativeSession.requestWorkspacePersist();
   } else {
     // Offline mode: goes through the wrapped `api.asc_Save`: serializeBinary
     // -> onSave(bytes) -> parent write -> editor save handshake.
@@ -759,6 +790,56 @@ export async function onConvertToPdfRequest(port: MessagePort): Promise<void> {
   }
 }
 
+// --- document export ------------------------------------------------------
+//
+// The parent asks for the document's current state converted back to the
+// file's original office format (e.g. to save it to a new workspace location
+// after the original file has been deleted, or to save it locally before
+// closing the session of a file that has become confined). Unlike the save
+// flows, this does not run the editor's save handshake: the exported bytes
+// are simply handed back to the parent.
+
+export async function onExportDocumentRequest(port: MessagePort): Promise<void> {
+  // Always reply, so the parent's request never hangs.
+  const reply = (payload: EditicsRpcExportDocumentReply): void => {
+    port.postMessage(payload);
+    port.close();
+  };
+  const options = currentOptions;
+  if (!window.ooDocEditor || !window.ooDocumentReady || !options) {
+    reply({ error: 'document not ready' });
+    return;
+  }
+  try {
+    const wire = serializeDocument();
+    if (wire === undefined) {
+      throw new Error('could not serialize the document');
+    }
+    const data = await convertFromNativeFormat(wire, options.documentName, options.documentExtension);
+    reply({ data });
+  } catch (e: unknown) {
+    console.error('Document export failed', e);
+    reply({ error: String(e) });
+  }
+}
+
+// --- session close -------------------------------------------------------
+//
+// The parent orders the end of the session (e.g. the workspace file has been
+// deleted or has become confined): notify the editics server of the leave
+// (the `close` client event is sent by the collaborative session, the SSE
+// stream teardown covers the rest). Resolves once the leave has been sent,
+// so the parent can tear the host page down right after.
+
+export async function closeSession(): Promise<void> {
+  const session = collaborativeSession;
+  if (!session) {
+    return;
+  }
+  session.close();
+  await session.waitForClose();
+}
+
 // --- editor dirty state (for the Parsec topbar save indicator) -----------
 
 let lastModified = false;
@@ -773,11 +854,30 @@ function notifySaveState(): void {
   postToParent({ command: 'oo-event-save-state', state: modified ? 'unsaved' : 'saved' });
 }
 
-function trackSaveState(): void {
+// Whether the editor has changes not flushed to the session yet. In
+// collaborative mode the save state combines this with the session's own
+// persist tracking (the editor's changes are only counted once flushed to
+// the session, see `CollaborativeEditicsServer`).
+export function isDocumentModified(): boolean {
+  const api = getApi();
+  return api && typeof api.isDocumentModified === 'function' ? !!api.isDocumentModified() : false;
+}
+
+function trackSaveState(options: EditicsOpenOptions): void {
   const api = getApi();
   if (!api) {
     return;
   }
+  if (options.collaborative !== undefined) {
+    // Collaborative mode: the save state is driven by the workspace persist
+    // (see `CollaborativeSession`), but the editor's own dirty state is
+    // still an input of it: notify the session when it changes.
+    if (typeof api.attachEvent === 'function') {
+      api.attachEvent('asc_onDocumentModifiedChanged', () => collaborativeSession?.onEditorModifiedChanged());
+    }
+    return;
+  }
+  // Offline mode: the save state is the editor's own dirty state.
   // Immediate updates where the editor fires the event. NB: not every
   // build/path does (the cell editor in particular doesn't fire it when adding
   // a worksheet), hence the polling fallback below.
@@ -890,7 +990,10 @@ function buildConfig(options: EditicsOpenOptions): OO.DocEditorConfig {
       },
       onDocumentReady: function () {
         window.ooDocumentReady = true;
-        trackSaveState();
+        trackSaveState(options);
+        // A workspace persist assignment may be held until the document is
+        // ready (see `CollaborativeEditicsServer.handleAssignWorkspacePersist`).
+        collaborativeSession?.onDocumentReady();
         postToParent({ command: 'oo-event-document-ready' });
       },
       // The wrapper serializes the whole document and calls this hook on

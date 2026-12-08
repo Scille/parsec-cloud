@@ -68,14 +68,23 @@
 
 <script setup lang="ts">
 import { getFileContent } from '@/common/file';
+import FolderSelectionModal from '@/components/files/explorer/FolderSelectionModal.vue';
 import {
   ClientInfo,
   closeFile,
+  createFile,
   editicsPrepareDocumentSession,
+  EntryName,
+  entryStat,
+  entryStatById,
+  FsPath,
   getClientInfo,
   getWorkspaceInfo,
   openFile,
+  openFileById,
+  Path,
   WorkspaceHandle,
+  WorkspaceStatEntryErrorTag,
   writeFile,
 } from '@/parsec';
 import { currentRouteIs, getFileHandlerMode, getWorkspaceHandle, routerGoBack, Routes } from '@/router';
@@ -98,7 +107,7 @@ import { FileContentInfo } from '@/views/files/handler/viewer/utils';
 import type { EditicsCollaborativeOptions, EditicsDocumentTypes, EditicsOpenOptions } from '@editics_parent_host_api';
 import { IonButton, IonIcon, IonItem, IonList, IonText, modalController } from '@ionic/vue';
 import { checkmarkCircle } from 'ionicons/icons';
-import { I18n, LogoIconGradient, MsImage, MsModalResult, MsSpinner, Theme, useTheme } from 'megashark-lib';
+import { I18n, LogoIconGradient, MsAlertModal, MsImage, MsModalResult, MsReportTheme, MsSpinner, Theme, useTheme } from 'megashark-lib';
 import { onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 // Time to wait for the document to be fully loaded (fonts, dictionaries, etc.) before offering
@@ -107,6 +116,13 @@ import { onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 // generous on purpose (the editor shows a loading state in the meantime).
 const READY_TIMEOUT_MS = 30_000;
 const AUTOSAVE_INTERVAL = 600_000;
+
+// How often the workspace file backing the document session is checked (see
+// `checkWorkspaceFile`): it can be deleted (e.g. by the user or another
+// client) or become confined (e.g. moved under a folder matching the prevent
+// sync pattern) while the editor is open. The check is a stat by entry ID,
+// i.e. a local cache read, so polling at this rate is cheap.
+const WORKSPACE_FILE_MONITOR_INTERVAL_MS = 5_000;
 
 const { theme } = useTheme();
 const editorFrame = useTemplateRef<HTMLIFrameElement>('editorFrame');
@@ -126,6 +142,20 @@ const appReady = ref(false);
 let readyTimeoutId: ReturnType<typeof setTimeout> | undefined;
 let timeoutModalReAskId: ReturnType<typeof setTimeout> | undefined;
 let autoSaveTimeoutId: any = undefined;
+
+// Whether the document session currently open is collaborative (set by
+// `loadEditor`): the workspace file monitor only cares about confinement in
+// collaborative mode (in offline mode a confined file is expected — it is
+// how confined files are opened in the first place — and confinement does
+// not break the local saves either).
+let sessionIsCollaborative = false;
+// The interval id of the workspace file monitor (see `checkWorkspaceFile`).
+let workspaceFileMonitorId: ReturnType<typeof setInterval> | undefined;
+// Whether the workspace file backing the document session has been detected
+// as invalid (deleted or confined) and is already being handled: the monitor
+// tick, a failing assigned persist and the `onWorkspaceFileInvalid`
+// notification can race, the handling (dialog + save + close) must run once.
+let workspaceFileInvalidHandled = false;
 
 const {
   contentInfo,
@@ -183,6 +213,10 @@ onUnmounted(() => {
   if (autoSaveTimeoutId) {
     clearTimeout(autoSaveTimeoutId);
   }
+  if (workspaceFileMonitorId) {
+    clearInterval(workspaceFileMonitorId);
+    workspaceFileMonitorId = undefined;
+  }
   if (session) {
     session.controller.abort();
     session = undefined;
@@ -216,6 +250,276 @@ async function saveToWorkspace(workspaceHandle: WorkspaceHandle, data: Uint8Arra
   }
 }
 
+// --- workspace file monitoring -------------------------------------------
+//
+// The workspace file backing the document session can become invalid while
+// the editor is open: deleted (by the user or another client, possibly
+// through a parent folder removal) or confined (e.g. moved under a folder
+// matching the prevent sync pattern). This is watched by a periodic stat of
+// the entry by ID every `WORKSPACE_FILE_MONITOR_INTERVAL_MS`: a move/rename
+// keeps the entry valid (only its actual removal doesn't), and the stat is a
+// local cache read, so polling at this rate is cheap.
+
+function startWorkspaceFileMonitor(): void {
+  if (workspaceFileMonitorId) {
+    return;
+  }
+  workspaceFileMonitorId = setInterval((): void => {
+    void checkWorkspaceFile();
+  }, WORKSPACE_FILE_MONITOR_INTERVAL_MS);
+}
+
+function stopWorkspaceFileMonitor(): void {
+  if (workspaceFileMonitorId) {
+    clearInterval(workspaceFileMonitorId);
+    workspaceFileMonitorId = undefined;
+  }
+}
+
+async function checkWorkspaceFile(): Promise<void> {
+  if (!session || workspaceFileInvalidHandled || error.value) {
+    return;
+  }
+  const workspaceHandle = contentInfo.workspaceHandle;
+  const statResult = await entryStatById(workspaceHandle, contentInfo.entryId);
+  if (!statResult.ok) {
+    // Anything but a removal is treated as a transient hiccup and retried on
+    // the next tick (e.g. the local cache is being repopulated).
+    if (statResult.error.tag === WorkspaceStatEntryErrorTag.EntryNotFound) {
+      await handleWorkspaceFileInvalid('deleted');
+    } else {
+      window.nativeAPI.log('warn', `Editics: cannot stat the workspace file: ${statResult.error.tag}`);
+    }
+    return;
+  }
+  // The entry is no longer a file: only a buggy/malicious client can do
+  // this, there is nothing to save into anymore.
+  if (!statResult.value.isFile()) {
+    await handleWorkspaceFileInvalid('deleted');
+    return;
+  }
+  // In offline mode a confined file is expected (this is how confined files
+  // are opened in the first place) and the local saves work regardless of the
+  // confinement: only the collaborative mode has to care.
+  if (sessionIsCollaborative && statResult.value.isConfined()) {
+    await handleWorkspaceFileInvalid('confined');
+  }
+}
+
+// The workspace file backing the document session has been detected as
+// invalid (deleted or confined), either by the monitor above or by a failing
+// assigned persist (see `onWorkspaceFileInvalid`): ask the user what to do,
+// save the document accordingly, then end the session and leave the editor.
+// The handling runs at most once, the detection sources can race.
+async function handleWorkspaceFileInvalid(reason: 'deleted' | 'confined'): Promise<void> {
+  if (workspaceFileInvalidHandled) {
+    return;
+  }
+  workspaceFileInvalidHandled = true;
+  stopWorkspaceFileMonitor();
+  if (autoSaveTimeoutId) {
+    clearTimeout(autoSaveTimeoutId);
+    autoSaveTimeoutId = undefined;
+  }
+  // The user is about to decide what to do with the document (and the
+  // workspace file is invalid anyway): skip the unsaved-changes guard when
+  // leaving the editor route (see `FileHandler.checkSaved`).
+  emits('onSaveStateChange', SaveState.None);
+  window.nativeAPI.log('warn', `Editics: the workspace file is no longer valid (${reason}), closing the edition`);
+
+  if (readOnly || contentInfo.timestamp) {
+    // Viewer: nothing to save (and it may not even have the right to), the
+    // editor is simply closed.
+    await openIssueModal(EditorIssueStatus.WorkspaceFileUnavailable, false);
+    await closeEditorSession();
+    return;
+  }
+
+  if (reason === 'confined') {
+    // Single action: save the document locally (a plain write: the file is
+    // confined, nothing would be synchronized anyway) and close the editor.
+    // Reopening the file will then land in offline mode (see `loadEditor`).
+    const role = await openIssueModal(EditorIssueStatus.WorkspaceFileConfined, false);
+    if (role === MsModalResult.Confirm) {
+      const documentContent = await exportCurrentDocument();
+      // The user explicitly asked for the document to be saved: if it could
+      // not be exported or written, say so instead of closing silently.
+      if (documentContent === undefined || !(await saveToWorkspaceById(documentContent))) {
+        await showSaveFailureAlert();
+      }
+    }
+    await closeEditorSession();
+    return;
+  }
+
+  // The file has been deleted: loop until the user either saves the document
+  // to a new location or gives up (the location picker can be cancelled,
+  // e.g. after a mis-click, without losing the document).
+  for (;;) {
+    const role = await openIssueModal(EditorIssueStatus.WorkspaceFileDeleted, false);
+    if (role !== MsModalResult.Confirm) {
+      break;
+    }
+    if (await saveDocumentToNewLocation()) {
+      break;
+    }
+  }
+  await closeEditorSession();
+}
+
+// Ends the document session and leaves the editor: the host notifies the
+// editics server of the leave (collaborative mode only, by sending a `close`
+// client event) before the host page is torn down with the navigation away.
+async function closeEditorSession(): Promise<void> {
+  stopWorkspaceFileMonitor();
+  await session?.closeSession();
+  session?.controller.abort();
+  session = undefined;
+  await routerGoBack();
+}
+
+// Exports the document's current state (saved or not), converted back to the
+// file's original office format: the editor is still alive behind the dialogs
+// of `handleWorkspaceFileInvalid`, so this covers everything typed so far.
+async function exportCurrentDocument(): Promise<Uint8Array | undefined> {
+  try {
+    return await session?.exportDocument();
+  } catch (e: unknown) {
+    window.nativeAPI.log('error', `Cannot export the document: ${String(e)}`);
+    return undefined;
+  }
+}
+
+// Saves the document content into the workspace file it was opened from, by
+// entry ID (the file may have been moved since it was opened): a plain
+// write, unlike the editics persist (no dedicated origin, no synchronization
+// round: the file is confined, it is excluded from the synchronization
+// anyway).
+async function saveToWorkspaceById(data: Uint8Array): Promise<boolean> {
+  const workspaceHandle = contentInfo.workspaceHandle;
+  const fdResult = await openFileById(workspaceHandle, contentInfo.entryId, { write: true, truncate: true });
+  if (!fdResult.ok) {
+    window.nativeAPI.log('error', `Cannot open the workspace file for writing: ${JSON.stringify(fdResult.error)}`);
+    return false;
+  }
+  try {
+    const writeResult = await writeFile(workspaceHandle, fdResult.value, 0, data);
+    if (!writeResult.ok) {
+      window.nativeAPI.log('error', `Cannot write the workspace file: ${JSON.stringify(writeResult.error)}`);
+      return false;
+    }
+    return true;
+  } finally {
+    await closeFile(workspaceHandle, fdResult.value);
+  }
+}
+
+// Asks the user for a new location and saves the document's current state
+// there as a new file. Resolves false when the user cancelled the location
+// picker or when the save failed (the caller then re-offers the choice).
+async function saveDocumentToNewLocation(): Promise<boolean> {
+  const workspaceHandle = contentInfo.workspaceHandle;
+  // Start the picker at the file's original parent folder (the file itself is
+  // gone, its parent is most likely still around).
+  const startingPath = await Path.parent(contentInfo.path);
+  const modal = await modalController.create({
+    component: FolderSelectionModal,
+    canDismiss: true,
+    componentProps: {
+      title: 'fileEditors.workspaceFile.saveAsTitle',
+      startingPath,
+      workspaceHandle,
+      allowStartingPath: true,
+      okButtonLabel: 'fileEditors.actions.saveHere',
+    },
+  });
+  await modal.present();
+  const { data, role } = await modal.onWillDismiss();
+  await modal.dismiss();
+  if (role !== MsModalResult.Confirm || typeof data !== 'string') {
+    return false;
+  }
+  const folderPath = data as FsPath;
+
+  const documentContent = await exportCurrentDocument();
+  if (documentContent === undefined) {
+    await showSaveFailureAlert();
+    return false;
+  }
+
+  // Best effort naming: keep the original file name, suffixing it if the
+  // target location already has an entry with that name (e.g. `report.docx`
+  // -> `report (2).docx`).
+  const targetPath = await resolveAvailablePath(workspaceHandle, folderPath);
+  if (targetPath === undefined) {
+    await showSaveFailureAlert();
+    return false;
+  }
+
+  const createResult = await createFile(workspaceHandle, targetPath);
+  if (!createResult.ok) {
+    window.nativeAPI.log('error', `Cannot create the file: ${JSON.stringify(createResult.error)}`);
+    await showSaveFailureAlert();
+    return false;
+  }
+  const fdResult = await openFile(workspaceHandle, targetPath, { write: true });
+  if (!fdResult.ok) {
+    window.nativeAPI.log('error', `Cannot open the new file for writing: ${JSON.stringify(fdResult.error)}`);
+    await showSaveFailureAlert();
+    return false;
+  }
+  try {
+    const writeResult = await writeFile(workspaceHandle, fdResult.value, 0, documentContent);
+    if (!writeResult.ok) {
+      window.nativeAPI.log('error', `Cannot write the new file: ${JSON.stringify(writeResult.error)}`);
+      await showSaveFailureAlert();
+      return false;
+    }
+    return true;
+  } finally {
+    await closeFile(workspaceHandle, fdResult.value);
+  }
+}
+
+// Resolves the path of a new file named after the edited one in `folderPath`,
+// suffixing the name (`report.docx` -> `report (2).docx`) while an entry with
+// the candidate name already exists. Resolves `undefined` if no name could be
+// found (e.g. 100 taken candidates, or the stat keeps failing).
+async function resolveAvailablePath(workspaceHandle: WorkspaceHandle, folderPath: FsPath): Promise<FsPath | undefined> {
+  const { fileName, extension } = contentInfo;
+  for (let attempt = 1; attempt <= 100; attempt++) {
+    const candidateName =
+      attempt === 1
+        ? fileName
+        : extension !== '' && fileName.toLowerCase().endsWith(`.${extension.toLowerCase()}`)
+          ? (`${fileName.slice(0, -(extension.length + 1))} (${attempt}).${extension}` as EntryName)
+          : (`${fileName} (${attempt})` as EntryName);
+    const candidatePath = await Path.join(folderPath, candidateName);
+    const statResult = await entryStat(workspaceHandle, candidatePath);
+    if (!statResult.ok) {
+      // The name is available (`EntryNotFound`; any other error would fail
+      // the file creation just the same, so it is fine to return the path).
+      return candidatePath;
+    }
+  }
+  return undefined;
+}
+
+async function showSaveFailureAlert(): Promise<void> {
+  const modal = await modalController.create({
+    component: MsAlertModal,
+    canDismiss: true,
+    componentProps: {
+      title: 'fileEditors.workspaceFile.saveFailedTitle',
+      theme: MsReportTheme.Error,
+      message: 'fileEditors.workspaceFile.saveFailedMessage',
+    },
+  });
+  await modal.present();
+  await modal.onWillDismiss();
+  await modal.dismiss();
+}
+
 // Maps the save states reported by the OnlyOffice service onto the states
 // displayed by the file handler topbar.
 function mapSaveState(state: EditicsSaveState): SaveState {
@@ -231,22 +535,31 @@ function mapSaveState(state: EditicsSaveState): SaveState {
   }
 }
 
+// Ends the loading with the error placeholder: without this the loading
+// overlay would spin forever (the editor frame is never shown).
+function failToOpenEditor(): void {
+  error.value = 'fileEditors.errors.titles.frameLoadFailed';
+  showErrorTips.value = true;
+  loadFinished.value = true;
+  emits('fileError');
+}
+
 async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
   const workspaceHandle = getWorkspaceHandle();
 
   if (!workspaceHandle) {
     window.nativeAPI.log('error', 'Cannot retrieve workspace handle');
-    emits('fileError');
+    failToOpenEditor();
     return;
   }
   if (!editorFrame.value) {
     window.nativeAPI.log('error', 'Cannot get the iframe element');
-    emits('fileError');
+    failToOpenEditor();
     return;
   }
   if (!userInfo) {
     window.nativeAPI.log('error', 'Cannot retrieve user info');
-    emits('fileError');
+    failToOpenEditor();
     return;
   }
   frameReady.value = false;
@@ -271,6 +584,12 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
       // mode, however there is not much to gain from it since only viewers are
       // allowed.
       window.nativeAPI.log('info', 'Editics: archived workspace, opening the document in offline mode');
+    } else if (contentInfo.isConfined) {
+      // A confined file is excluded from the synchronization: nobody else sees
+      // it (it may even not exist in their workspace at all), so collaborative
+      // editing is pointless (and the workspace persist could never synchronize
+      // the document state to the other participants).
+      window.nativeAPI.log('info', 'Editics: confined file, opening the document in offline mode');
     } else {
       const clientInfo = await getClientInfo();
       if (!clientInfo.ok || !clientInfo.value.isServerOnline) {
@@ -283,7 +602,7 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
         const preparedSession = await editicsPrepareDocumentSession(workspaceHandle, contentInfo.path);
         if (!preparedSession.ok) {
           window.nativeAPI.log('error', `Cannot prepare the editics document session: ${JSON.stringify(preparedSession.error)}`);
-          emits('fileError');
+          failToOpenEditor();
           return;
         }
         if (preparedSession.value.editicsServerUrl === null) {
@@ -316,7 +635,7 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
   // This should only occur if no editics server is configured and we are in web release
   if (editicsIframeOrigin === undefined) {
     window.nativeAPI.log('error', 'Editics: no editics server available, cannot open the document');
-    emits('fileError');
+    failToOpenEditor();
     return;
   }
 
@@ -360,6 +679,12 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
         await saveToWorkspace(workspaceHandle, data);
       },
       onSaveStateChange: (state: EditicsSaveState): void => {
+        if (workspaceFileInvalidHandled) {
+          // The invalid workspace file handling is already closing the editor
+          // (see `handleWorkspaceFileInvalid`): ignore the state changes, the
+          // save indicator is hidden and the autosave has been cancelled.
+          return;
+        }
         if (autoSaveTimeoutId) {
           clearTimeout(autoSaveTimeoutId);
           autoSaveTimeoutId = undefined;
@@ -368,6 +693,12 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
           autoSaveTimeoutId = setTimeout(save, AUTOSAVE_INTERVAL);
         }
         emits('onSaveStateChange', mapSaveState(state));
+      },
+      // The collaborative persist raced with a deletion/confinement of the
+      // workspace file (the monitor usually catches it first): fall into the
+      // same handling as the monitor detection.
+      onWorkspaceFileInvalid: (reason: 'deleted' | 'confined'): void => {
+        void handleWorkspaceFileInvalid(reason);
       },
       onError: async (err: unknown): Promise<void> => {
         appReady.value = true;
@@ -394,7 +725,17 @@ async function loadEditor(documentType: EditicsDocumentTypes): Promise<void> {
     },
     editorFrame.value,
   );
+  sessionIsCollaborative = collaborative !== undefined;
   frameReady.value = true;
+
+  // Watch the workspace file backing the document session: it can be deleted
+  // or become confined while the editor is open (see `checkWorkspaceFile`).
+  // A file opened from the workspace history is not monitored: it is a
+  // read-only snapshot of a past version, its liveness in the current
+  // workspace is irrelevant.
+  if (!contentInfo.timestamp) {
+    startWorkspaceFileMonitor();
+  }
 
   // Give the user the option to keep waiting rather than silently doing nothing if the
   // document takes too long to load. The e2e tests manage their own waits and skip the
