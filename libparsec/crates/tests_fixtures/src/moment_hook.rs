@@ -43,6 +43,15 @@ pub enum Moment {
     /// outbound sync of the file.
     /// This moment occurs between them.
     EditicsPersistDocumentLocalOverwritten,
+    /// Editics persist document is retried from scratch in case the file gets
+    /// concurrently locked for update during the outbound/inbound sync.
+    /// This moment occurs right before the new attempt starts.
+    EditicsPersistDocumentOnBusyRetry,
+    /// Editics persist document detects the file has been concurrently modified
+    /// on the server while it was syncing its local overwrite: an inbound sync
+    /// must first be done before the outbound sync can be retried.
+    /// This moment occurs right before the inbound sync is started.
+    EditicsPersistDocumentInboundSyncNeeded,
 }
 
 /// Used by the test code to control the execution of the tested code.

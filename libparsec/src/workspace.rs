@@ -3,14 +3,15 @@
 use std::sync::Arc;
 
 pub use libparsec_client::workspace::{
-    EntryStat, FileStat, FileTimelineEntry, FileTimelineMove, MoveEntryMode, OpenOptions,
-    WorkspaceCreateFileError, WorkspaceCreateFolderError, WorkspaceDecryptEditicsError,
-    WorkspaceDecryptPathAddrError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,
+    EditicsPersistDocumentOutcome, EntryStat, FileStat, FileTimelineEntry, FileTimelineMove,
+    MoveEntryMode, OpenOptions, WorkspaceCreateFileError, WorkspaceCreateFolderError,
+    WorkspaceDecryptEditicsError, WorkspaceDecryptPathAddrError,
+    WorkspaceEditicsPersistDocumentError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,
     WorkspaceFdFlushError, WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError,
     WorkspaceFdWriteError, WorkspaceGeneratePathAddrError, WorkspaceIsFileContentLocalError,
     WorkspaceListFileTimelineError, WorkspaceMoveEntryError, WorkspaceOpenFileError,
-    WorkspaceRemoveEntryError, WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
-    WorkspaceStatFolderChildrenError, WorkspaceWatchEntryOneShotError,
+    WorkspaceRemoveEntryError, WorkspaceStatEntryError, WorkspaceStatFolderChildrenError,
+    WorkspaceWatchEntryOneShotError,
 };
 use libparsec_platform_async::event::{Event, EventListener};
 use libparsec_types::prelude::*;
@@ -774,32 +775,36 @@ pub async fn workspace_decrypt_path_addr(
     workspace.decrypt_path_addr(link).await
 }
 
-pub type WorkspaceSaveAndSyncFileWithCryptpadError = WorkspaceSaveAndSyncFileWithOriginError;
-
-pub async fn workspace_save_and_sync_file_with_cryptpad(
-    workspace: Handle,
-    entry_id: VlobID,
-    cryptpad_session_channel_id: String,
-    cryptpad_session_timestamp: DateTime,
-    content: &[u8],
-) -> Result<(), WorkspaceSaveAndSyncFileWithCryptpadError> {
-    let workspace = borrow_workspace(workspace)?;
-
-    workspace
-        .save_and_sync_file_with_origin(
-            entry_id,
-            FileManifestOrigin::Cryptpad {
-                channel_id: cryptpad_session_channel_id,
-                timestamp: cryptpad_session_timestamp,
-            },
-            content,
-        )
-        .await
-}
-
 /*
  * Editics
  */
+
+/// The persist operation starts by overwriting the file content locally, which
+/// involves acquiring the file's update lock. We use a 1s constant as timeout for
+/// this considering there is basically two outcomes:
+/// - Main case: the lock is only taken for a short duration, so 1s is plenty.
+/// - Exotic case: the lock is taken by another process that keep the file open
+///   in write mode in the mountpoint. It is likely this situation will drag on
+///   forever so better stop waiting early.
+const EDITICS_PERSIST_UPDATE_LOCK_ACQUIRE_TIMEOUT: Duration = Duration::seconds(1);
+
+pub async fn workspace_editics_persist_document(
+    workspace: Handle,
+    entry_id: VlobID,
+    timestamp: DateTime,
+    content: &[u8],
+) -> Result<EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError> {
+    let workspace = borrow_workspace(workspace)?;
+
+    workspace
+        .editics_persist_document(
+            entry_id,
+            timestamp,
+            content,
+            EDITICS_PERSIST_UPDATE_LOCK_ACQUIRE_TIMEOUT,
+        )
+        .await
+}
 
 pub async fn workspace_editics_encrypt_batch(
     workspace: Handle,
