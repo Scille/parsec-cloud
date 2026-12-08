@@ -4,8 +4,17 @@ import { contextBridge, ipcRenderer } from 'electron';
 import * as fs from 'fs';
 import { createRequire } from 'module';
 import path from 'path';
+import type {
+  LogLevel,
+  LogSource,
+  NativeAPI,
+  ParsecMenuItem,
+  Theme,
+  ThemePreference,
+  WindowToPageEvent,
+  WindowToPageEvents,
+} from '../../native-api/nativeApi.js';
 import { PageToWindowChannel } from './communicationChannels.js';
-import { ParsecMenuItem } from './menu.js';
 const _require = createRequire(import.meta.url);
 
 contextBridge.exposeInMainWorld('CapacitorCustomPlatform', { name: 'electron', plugins: {} });
@@ -16,26 +25,25 @@ process.on('uncaughtException', (error: Error) => {
 
 let CUSTOM_BRANDING_FOLDER = './';
 
-ipcRenderer.on('parsec-custom-branding-folder', (_event, ...args: any[]) => {
-  CUSTOM_BRANDING_FOLDER = args[0];
-});
+ipcRenderer.on(
+  'parsec-custom-branding-folder' satisfies WindowToPageEvent,
+  (_event, ...[path]: WindowToPageEvents['parsec-custom-branding-folder']) => {
+    CUSTOM_BRANDING_FOLDER = path;
+  },
+);
 
 process.once('loaded', async () => {
-  contextBridge.exposeInMainWorld('nativeAPI', {
-    sendConfig: (config: any) => {
+  const nativeAPI: NativeAPI = {
+    sendConfig: (config: object) => {
       ipcRenderer.send(PageToWindowChannel.ConfigUpdate, config);
     },
-    receive: (channel: string, f: (...args: any[]) => Promise<void>): (() => void) => {
+    receive: (event, f: (...args: any[]) => Promise<void>): (() => void) => {
       const listener = (_event: Electron.IpcRendererEvent, ...args: any[]) => {
         void f(...args);
       };
-      ipcRenderer.on(channel, listener);
-      // return a cleanup handle to avoid adding permanent listener on every SSO attempt.
-      // contextBridge automatically proxies functions returned by exposed methods,
-      // so unsubscribeNative() in the renderer will invoke ipcRenderer.removeListener
-      // in the preload context.
+      ipcRenderer.on(event, async (_event, ...args) => await f(...(args as Parameters<typeof f>)));
       return () => {
-        ipcRenderer.removeListener(channel, listener);
+        ipcRenderer.removeListener(event, listener);
       };
     },
     closeApp: () => {
@@ -56,7 +64,7 @@ process.once('loaded', async () => {
     prepareUpdate: () => {
       ipcRenderer.send(PageToWindowChannel.PrepareUpdate);
     },
-    log: (level: 'debug' | 'info' | 'warn' | 'error', message: string) => {
+    log: (level: LogLevel, message: string) => {
       ipcRenderer.send(PageToWindowChannel.Log, level, message);
     },
     pageIsInitialized: () => {
@@ -71,7 +79,7 @@ process.once('loaded', async () => {
     seeInExplorer: (path: string) => {
       ipcRenderer.send(PageToWindowChannel.SeeInExplorer, path);
     },
-    getLogs: (source: 'GUI' | 'libparsec') => {
+    getLogs: (source: LogSource) => {
       ipcRenderer.send(PageToWindowChannel.GetLogs, source);
     },
     openPopup: (url: string) => {
@@ -92,10 +100,10 @@ process.once('loaded', async () => {
         }
       });
     },
-    setupActionMenu: (items: ParsecMenuItem) => {
+    setupActionMenu: (items: ParsecMenuItem[]) => {
       ipcRenderer.send(PageToWindowChannel.SetupActionMenu, items);
     },
-    setWindowTheme: (themePreference: 'system' | 'light' | 'dark', theme: 'light' | 'dark', overlay: boolean) => {
+    setWindowTheme: (themePreference: ThemePreference, theme: Theme, overlay: boolean) => {
       ipcRenderer.send(PageToWindowChannel.SetWindowTheme, themePreference, theme, overlay);
     },
     declareEditicsServerOriginForCsp: (origin: string): Promise<void> => {
@@ -103,7 +111,8 @@ process.once('loaded', async () => {
       // knows the origin has been taken into account before loading the editics page.
       return ipcRenderer.invoke(PageToWindowChannel.DeclareEditicsServerOriginForCsp, origin);
     },
-  });
+  };
+  contextBridge.exposeInMainWorld('nativeAPI', nativeAPI);
 
   try {
     const libparsec = _require('./libparsec');

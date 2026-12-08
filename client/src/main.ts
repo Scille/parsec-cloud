@@ -4,13 +4,13 @@ import { createApp } from 'vue';
 
 import App from '@/App.vue';
 import { getConnectionHandle, getRouter } from '@/router';
-import { Config, StorageManagerKey, persistStorage, storageManagerInstance } from '@/services/storageManager';
+import { StorageManagerKey, persistStorage, storageManagerInstance } from '@/services/storageManager';
 import { IonicVue, isPlatform, modalController, popoverController } from '@ionic/vue';
 
 /* Theme variables */
 import '@/theme/global.scss';
 
-import { MenuBarActions, ParsecMenuItem, dispatchMenuAction, setupAppMenu, setupWindowTheme } from '@/common/menu';
+import { MenuBarActions, dispatchMenuAction, setupAppMenu, setupWindowTheme } from '@/common/menu';
 import { sanitizeCustomTranslations } from '@/common/utils';
 import appEnUS from '@/locales/en-US.json';
 import appFrFR from '@/locales/fr-FR.json';
@@ -45,7 +45,8 @@ import { GUILogger, LogLevel } from '@/services/webLogger';
 import { initFileServiceWorker } from '@/services/worker';
 import LongPathsSupportModal from '@/views/about/LongPathsSupportModal.vue';
 import IncompatibleEnvironmentModal from '@/views/home/IncompatibleEnvironmentModal.vue';
-import { Answer, I18n, Locale, MegaSharkPlugin, Obj, StripeConfig, Theme, ThemePreference, askQuestion, useTheme } from 'megashark-lib';
+import type { LogSource, NativeAPI, Theme as NativeTheme, ThemePreference as NativeThemePreference, ParsecMenuItem } from '@native_api';
+import { Answer, I18n, Locale, MegaSharkPlugin, Obj, StripeConfig, askQuestion, useTheme } from 'megashark-lib';
 
 enum AppState {
   Ready = 'ready',
@@ -520,7 +521,7 @@ async function setupApp(): Promise<void> {
 
 function setupWebNativeAPI(injectionProvider: InjectionProvider): void {
   window.nativeAPI = {
-    sendConfig: (_config: Config): void => {},
+    sendConfig: (_config: object): void => {},
     closeApp: (): void => {},
     receive: (_channel: string, _f: (...args: any[]) => Promise<void>): (() => void) => {
       return () => {};
@@ -567,7 +568,7 @@ function setupWebNativeAPI(injectionProvider: InjectionProvider): void {
     seeInExplorer: (_path: string): void => {
       console.log('SeeInExplorer: Not available');
     },
-    getLogs: (_source: 'GUI' | 'libparsec'): void => {
+    getLogs: (_source: LogSource): void => {
       console.warn('Call WebLogger directly in web mode');
     },
     readCustomFile: (_file: string): Promise<ArrayBuffer | undefined> => {
@@ -592,7 +593,7 @@ function setupWebNativeAPI(injectionProvider: InjectionProvider): void {
     setupActionMenu: (_items: ParsecMenuItem[]): void => {
       console.log('setupActionMenu: Not available');
     },
-    setWindowTheme: (_themePreference: ThemePreference, _theme: Theme, _overlay: boolean): void => {},
+    setWindowTheme: (_themePreference: NativeThemePreference, _theme: NativeTheme, _overlay: boolean): void => {},
     // Never called in practice (and setting it to undefined asserts this):
     // in web CSP is handled by the server hosting the editics pages.
     // @ts-expect-error
@@ -637,27 +638,7 @@ declare global {
     isDev: () => boolean;
     isTesting: () => boolean;
     usesTestbed: () => boolean;
-    nativeAPI: {
-      sendConfig: (config: Config) => void;
-      closeApp: () => void;
-      receive: (channel: string, f: (...args: any[]) => Promise<void>) => () => void;
-      openFile: (path: string) => void;
-      sendMountpointFolder: (path: string) => void;
-      getUpdateAvailability: (force?: boolean) => void;
-      updateApp: () => void;
-      prepareUpdate: () => void;
-      log: (level: LogLevel, message: string) => void;
-      pageIsInitialized: () => void;
-      openConfigDir: () => void;
-      seeInExplorer: (path: string) => void;
-      getLogs: (source: 'GUI' | 'libparsec') => void;
-      initError: (error?: string) => void;
-      readCustomFile: (file: string) => Promise<ArrayBuffer | undefined>;
-      openPopup: (url: string) => boolean;
-      setupActionMenu: (items: ParsecMenuItem[]) => void;
-      setWindowTheme: (themePreference: ThemePreference, theme: Theme, overlay: boolean) => void;
-      declareEditicsServerOriginForCsp: (origin: string) => Promise<void>;
-    };
+    nativeAPI: NativeAPI;
   }
 }
 

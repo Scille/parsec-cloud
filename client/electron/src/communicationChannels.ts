@@ -21,18 +21,3 @@ export enum PageToWindowChannel {
   SetupActionMenu = 'parsec-setup-action-menu',
   SetWindowTheme = 'parsec-set-window-theme',
 }
-
-export enum WindowToPageChannel {
-  OpenPathFailed = 'parsec-open-path-failed',
-  UpdateAvailability = 'parsec-update-availability',
-  OpenLink = 'parsec-open-link',
-  CloseRequest = 'parsec-close-request',
-  CleanUpBeforeUpdate = 'parsec-clean-up-before-update',
-  IsDevMode = 'parsec-is-dev-mode',
-  PrintToConsole = 'parsec-print-to-console',
-  LongPathsDisabled = 'parsec-long-paths-disabled',
-  CustomBrandingFolder = 'parsec-custom-branding-folder',
-  LogRecords = 'parsec-log-records',
-  SSOComplete = 'parsec-sso-complete',
-  MenuActionClicked = 'parsec-menu-action-clicked',
-}

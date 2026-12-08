@@ -12,23 +12,6 @@ import { openSettingsModal } from '@/views/settings';
 import { I18n, useTheme } from 'megashark-lib';
 import { ref, watch } from 'vue';
 
-// Keep in sync with Electron/menu.ts
-interface ParsecMenuAction {
-  type: 'action';
-  label: string;
-  accelerator?: string;
-  action?: string;
-  children?: ParsecMenuItem[];
-  disabled?: boolean;
-  hidden?: boolean;
-}
-
-interface ParsecMenuSeparator {
-  type: 'separator';
-}
-
-export type ParsecMenuItem = ParsecMenuAction | ParsecMenuSeparator;
-
 const modalOpened = ref(false);
 const popoverOpened = ref(false);
 const loggedIn = ref(false);

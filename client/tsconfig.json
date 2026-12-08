@@ -25,10 +25,21 @@
             "@tests/*": ["./tests/*"],
             // `./editics` is isolated from the main app, expected for  `parent_host_api.ts`
             // which defines how the two communicate.
-            "@editics_parent_host_api": ["./editics/parent_host_api.ts"]
+            "@editics_parent_host_api": ["./editics/parent_host_api.ts"],
+            // Type-only contract between the page and the Electron app (see `native-api/nativeApi.d.ts`).
+            "@native_api": ["./native-api/nativeApi.d.ts"]
         },
         "lib": ["ESNext", "DOM", "DOM.Iterable", "ScriptHost"]
     },
-    "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.vue", "editics/**/*.ts", "editics/**/*.js", "tests/**/*.ts", "tests/**/*.tsx"],
+    "include": [
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.vue",
+        "editics/**/*.ts",
+        "editics/**/*.js",
+        "native-api/**/*.ts",
+        "tests/**/*.ts",
+        "tests/**/*.tsx"
+    ],
     "exclude": ["node_modules"]
 }
