@@ -106,7 +106,7 @@ impl std::str::FromStr for Resolve {
                         size: 0,
                         blocksize: 512.try_into().unwrap(),
                         blocks: vec![],
-                        origin: FileManifestOrigin::Default,
+                        content_origin: FileContentOrigin::Default,
                     }));
 
                     CacheResolvedEntry::Exists(manifest)

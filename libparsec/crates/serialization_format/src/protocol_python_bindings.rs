@@ -955,8 +955,8 @@ fn quote_type_as_fn_getter_conversion(field_path: &TokenStream, ty: &FieldType) 
         FieldType::RealmArchivingConfiguration => {
             quote_rs_to_py_class!(crate::data::RealmArchivingConfiguration)
         }
-        FieldType::FileManifestOrigin => {
-            quote_rs_to_py_class!(crate::data::FileManifestOrigin)
+        FieldType::FileContentOrigin => {
+            quote_rs_to_py_class!(crate::data::FileContentOrigin)
         }
     }
 }
@@ -1067,8 +1067,8 @@ fn quote_type_as_fn_new_param(ty: &FieldType) -> TokenStream {
         FieldType::RealmArchivingConfiguration => {
             quote! { crate::data::RealmArchivingConfiguration }
         }
-        FieldType::FileManifestOrigin => {
-            quote! { crate::data::FileManifestOrigin }
+        FieldType::FileContentOrigin => {
+            quote! { crate::data::FileContentOrigin }
         }
     }
 }

@@ -2974,7 +2974,7 @@ impl TestbedEventCreateOrUpdateFileManifestVlob {
                 size,
                 blocksize,
                 blocks,
-                origin: FileManifestOrigin::Default,
+                content_origin: FileContentOrigin::Default,
             }),
             cache: Arc::default(),
         }

@@ -10,6 +10,33 @@ use libparsec_types::prelude::*;
 const FILENAME_CONFLICT_SUFFIX: &str = "Parsec - name conflict";
 const _FILE_CONTENT_CONFLICT_SUFFIX: &str = "Parsec - content conflict";
 
+/// Maximum age of an Editics collaborative document session content for it to
+/// have priority over concurrent changes with a regular (i.e. non-Editics)
+/// origin when merging.
+///
+/// This is needed given the Editics persist document operation is not atomic:
+/// it first overwrites the file content locally (tagging it with the Editics
+/// session timestamp), then does the outbound sync. Hence a local Editics
+/// content that has not been outbound synced yet is expected to be very recent
+/// (in fact, given the file manifest versioning, this very merge is part of this
+/// outbound sync !).
+///
+/// On the other hand, a stale local Editics content corresponds to a persist
+/// document operation whose outbound sync never completed (e.g. the client went
+/// offline before it could sync, and only reconnects an arbitrary amount of
+/// time later): in this case the Editics session is long over, and its content
+/// should not blindly overwrite the remote changes that have occurred in the
+/// meantime (hence it is treated as a regular conflict instead).
+///
+/// Note the comparison mixes the current device time (providing the merge
+/// timestamp) and the Editics server time (providing the content origin
+/// timestamp), hence it is subject to clock desynchronization. However the
+/// error is bounded by the client/server timestamp ballpark (±300/320 seconds)
+/// which is already enforced elsewhere during the synchronization (otherwise
+/// the sync would have failed with a `TimestampOutOfBallpark` error), so 10
+/// minutes provides a comfortable margin.
+pub(super) const EDITICS_CONTENT_PRIORITY_MAX_AGE_SECONDS: i64 = 10 * 60;
+
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum MergeLocalFileManifestOutcome {
     NoChange,
@@ -143,35 +170,7 @@ pub(super) fn merge_local_file_manifest(
         return MergeLocalFileManifestOutcome::Merged(new_local);
     }
 
-    // 4) Special case if both local and remote have been edited from the same
-    // Cryptpad collaborative session.
-    // In this case we know there has been a single source of truth (the Cryptpad session
-    // itself), so we can just keep the latest of the two (note we don't use for this the
-    // `updated` field, as it made be updated independently of the Cryptpad session in
-    // case the file is moved due to its `parent` field being updated).
-
-    if let (
-        FileManifestOrigin::Cryptpad {
-            channel_id: local_channel_id,
-            timestamp: local_origin_timestamp,
-        },
-        FileManifestOrigin::Cryptpad {
-            channel_id: remote_channel_id,
-            timestamp: remote_origin_timestamp,
-        },
-    ) = (&local.origin, &remote.origin)
-        && local_channel_id == remote_channel_id
-    {
-        if local_origin_timestamp >= remote_origin_timestamp {
-            let mut new_local = local.to_owned();
-            new_local.base = remote;
-            return MergeLocalFileManifestOutcome::Merged(new_local);
-        } else {
-            return MergeLocalFileManifestOutcome::Merged(LocalFileManifest::from_remote(remote));
-        }
-    }
-
-    // 5) Merge data and ensure the sync is still needed
+    // 4) Merge data and ensure the sync is still needed
 
     // Destruct local and remote manifests to ensure this code with fail to compile
     // whenever a new field is introduced.
@@ -197,8 +196,8 @@ pub(super) fn merge_local_file_manifest(
                 size: local_base_size,
                 blocksize: local_base_blocksize,
                 blocks: local_base_blocks,
-                // Ignored `origin`: base is not needed when comparing local & remote
-                origin: _,
+                // Ignored `content_origin`: base is not needed when comparing local & remote
+                content_origin: _,
             },
         // `need_sync` has already been checked
         need_sync: _,
@@ -208,12 +207,12 @@ pub(super) fn merge_local_file_manifest(
         size: local_size,
         blocksize: local_blocksize,
         blocks: local_blocks,
-        origin: local_content_origin,
+        content_origin: local_content_origin,
     } = local;
 
     let mut local_need_sync = false;
 
-    // 5.1) First focus on the file content (i.e. the actual data of the file) given
+    // 4.1) First focus on the file content (i.e. the actual data of the file) given
     // we cannot merge it in case of conflict.
     //
     // Once this first step is done, we have only partially done the merge (see
@@ -260,7 +259,7 @@ pub(super) fn merge_local_file_manifest(
             // otherwise the Editics persist document operation would end up in
             // conflict, and so would all the subsequent ones (creating an ever
             // growing list of conflict files in the process...).
-            match (&local_content_origin, &remote.origin) {
+            match (&local_content_origin, &remote.content_origin) {
                 // Both local and remote contents are from an Editics collaborative
                 // document session, so we simply keep the latest one since:
                 // - Editics server guarantees that any given document belongs to a
@@ -270,23 +269,43 @@ pub(super) fn merge_local_file_manifest(
                 //   hence it can simply be trusted without worrying about clocks
                 //   desynchronization.
                 (
-                    FileManifestOrigin::Editics {
+                    FileContentOrigin::Editics {
                         timestamp: local_origin_timestamp,
                     },
-                    FileManifestOrigin::Editics {
+                    FileContentOrigin::Editics {
                         timestamp: remote_origin_timestamp,
                     },
-                ) if local_origin_timestamp >= remote_origin_timestamp => {
+                ) if local_origin_timestamp > remote_origin_timestamp => {
                     FileContentMergeOutcome::KeepLocal
                 }
                 // Remote content is from a more recent Editics collaborative
                 // document session than the local one.
-                (FileManifestOrigin::Editics { .. }, FileManifestOrigin::Editics { .. }) => {
+                (FileContentOrigin::Editics { .. }, FileContentOrigin::Editics { .. }) => {
                     FileContentMergeOutcome::KeepRemote
                 }
                 // Remote changes are not from an Editics collaborative document
-                // session: collaborative Editics always has priority.
-                (FileManifestOrigin::Editics { .. }, _) => FileContentMergeOutcome::KeepLocal,
+                // session, local Editics change should have priority...
+                // ...however this is only legitimate while the Editics persist
+                // document operation  is still in flight: otherwise a stall
+                // Editics content (e.g. from a cancelled persist) might silently
+                // rollback the remote changes by an arbitrary amount of time (
+                // possibly even over a more recent Editics session that got
+                // itself superseded by the current remote changes !)
+                (
+                    FileContentOrigin::Editics {
+                        timestamp: local_origin_timestamp,
+                    },
+                    _,
+                ) => {
+                    if (timestamp.as_timestamp_seconds()
+                        - local_origin_timestamp.as_timestamp_seconds())
+                        <= EDITICS_CONTENT_PRIORITY_MAX_AGE_SECONDS
+                    {
+                        FileContentMergeOutcome::KeepLocal
+                    } else {
+                        FileContentMergeOutcome::Conflict
+                    }
+                }
                 // Local changes are not from an Editics collaborative document
                 // session: regular conflict.
                 (_, _) => FileContentMergeOutcome::Conflict,
@@ -306,7 +325,7 @@ pub(super) fn merge_local_file_manifest(
             let mut merge_in_progress = LocalFileManifest::from_remote(remote);
             merge_in_progress.size = *local_size;
             merge_in_progress.blocksize = *local_blocksize;
-            merge_in_progress.origin = local_content_origin.clone();
+            merge_in_progress.content_origin = local_content_origin.clone();
             local_blocks.clone_into(&mut merge_in_progress.blocks);
 
             merge_in_progress
@@ -314,7 +333,7 @@ pub(super) fn merge_local_file_manifest(
     };
     let remote = &merge_in_progress.base;
 
-    // 5.2) Now we can deal with the extra fields (i.e. not the file actual content) that
+    // 4.2) Now we can deal with the extra fields (i.e. not the file actual content) that
     // can be merged without conflict (currently this is only the `parent` field).
     //
     // Note the content origin is not considered here: it is only meaningful for the
@@ -327,7 +346,7 @@ pub(super) fn merge_local_file_manifest(
         local_need_sync = true;
     }
 
-    // 5.3) Finally restore the need sync flag if needed
+    // 4.3) Finally restore the need sync flag if needed
 
     if local_need_sync {
         merge_in_progress.updated = timestamp;

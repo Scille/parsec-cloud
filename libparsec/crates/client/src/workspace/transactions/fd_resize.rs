@@ -68,7 +68,7 @@ pub async fn fd_resize(
         manifest,
         length,
         ops.device.now(),
-        FileManifestOrigin::Default,
+        FileContentOrigin::Default,
     );
 
     for removed_chunk in removed_chunks {
