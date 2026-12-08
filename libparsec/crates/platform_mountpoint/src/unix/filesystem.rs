@@ -1616,22 +1616,28 @@ impl fuser::Filesystem for Filesystem {
                         Ok(fresh) => state.folder_reader = Arc::new(fresh),
                         Err(err) => {
                             return match err {
-                            FolderReaderStatEntryError::Offline(_) => {
-                                reply.manual().error(Errno::EHOSTUNREACH)
-                            }
-                            FolderReaderStatEntryError::NoRealmAccess => {
-                                reply.manual().error(Errno::EPERM)
-                            }
-                            FolderReaderStatEntryError::Stopped
-                            | FolderReaderStatEntryError::RealmDeleted
-                            | FolderReaderStatEntryError::InvalidKeysBundle(_)
-                            | FolderReaderStatEntryError::InvalidCertificate(_)
-                            | FolderReaderStatEntryError::InvalidManifest(_)
-                            | FolderReaderStatEntryError::Internal(_) => {
-                                log::warn!("FUSE `readdirplus` operation cannot complete: {err:?}");
-                                reply.manual().error(Errno::EIO)
-                            }
-                        };
+                                WorkspaceOpenFolderReaderError::EntryNotFound => {
+                                    reply.manual().error(Errno::ENOENT)
+                                }
+                                WorkspaceOpenFolderReaderError::EntryIsFile => {
+                                    reply.manual().error(Errno::ENOTDIR);
+                                }
+                                WorkspaceOpenFolderReaderError::Offline(_) => {
+                                    reply.manual().error(Errno::EHOSTUNREACH)
+                                }
+                                WorkspaceOpenFolderReaderError::NoRealmAccess => {
+                                    reply.manual().error(Errno::EPERM)
+                                }
+                                WorkspaceOpenFolderReaderError::Stopped
+                                | WorkspaceOpenFolderReaderError::RealmDeleted
+                                | WorkspaceOpenFolderReaderError::InvalidKeysBundle(_)
+                                | WorkspaceOpenFolderReaderError::InvalidCertificate(_)
+                                | WorkspaceOpenFolderReaderError::InvalidManifest(_)
+                                | WorkspaceOpenFolderReaderError::Internal(_) => {
+                                    log::warn!("FUSE `readdirplus` operation cannot complete: {err:?}");
+                                    reply.manual().error(Errno::EIO)
+                                }
+                            };
                         }
                     }
                 }
@@ -1733,22 +1739,28 @@ impl fuser::Filesystem for Filesystem {
                         Ok(fresh) => state.folder_reader = Arc::new(fresh),
                         Err(err) => {
                             return match err {
-                            FolderReaderStatEntryError::Offline(_) => {
-                                reply.manual().error(Errno::EHOSTUNREACH)
-                            }
-                            FolderReaderStatEntryError::NoRealmAccess => {
-                                reply.manual().error(Errno::EPERM)
-                            }
-                            FolderReaderStatEntryError::Stopped
-                            | FolderReaderStatEntryError::RealmDeleted
-                            | FolderReaderStatEntryError::InvalidKeysBundle(_)
-                            | FolderReaderStatEntryError::InvalidCertificate(_)
-                            | FolderReaderStatEntryError::InvalidManifest(_)
-                            | FolderReaderStatEntryError::Internal(_) => {
-                                log::warn!("FUSE `readdir` operation cannot complete: {err:?}");
-                                reply.manual().error(Errno::EIO)
-                            }
-                        };
+                                WorkspaceOpenFolderReaderError::EntryNotFound => {
+                                    reply.manual().error(Errno::ENOENT)
+                                }
+                                WorkspaceOpenFolderReaderError::EntryIsFile => {
+                                    reply.manual().error(Errno::ENOTDIR);
+                                }
+                                WorkspaceOpenFolderReaderError::Offline(_) => {
+                                    reply.manual().error(Errno::EHOSTUNREACH)
+                                }
+                                WorkspaceOpenFolderReaderError::NoRealmAccess => {
+                                    reply.manual().error(Errno::EPERM)
+                                }
+                                WorkspaceOpenFolderReaderError::Stopped
+                                | WorkspaceOpenFolderReaderError::RealmDeleted
+                                | WorkspaceOpenFolderReaderError::InvalidKeysBundle(_)
+                                | WorkspaceOpenFolderReaderError::InvalidCertificate(_)
+                                | WorkspaceOpenFolderReaderError::InvalidManifest(_)
+                                | WorkspaceOpenFolderReaderError::Internal(_) => {
+                                    log::warn!("FUSE `readdir` operation cannot complete: {err:?}");
+                                    reply.manual().error(Errno::EIO)
+                                }
+                            };
                         }
                     }
                 }
