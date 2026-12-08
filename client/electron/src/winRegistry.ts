@@ -33,7 +33,7 @@ export class WinRegistry {
       }
       const KEY = 'HKLM\\SYSTEM\\CurrentControlSet\\Control\\FileSystem';
       const values = await this.regedit.list([KEY]);
-      const longPathValue = values[KEY].values['LongPathsEnabled'];
+      const longPathValue = values[KEY].values.LongPathsEnabled;
       if (!longPathValue) {
         console.info('`LongPathsEnabled` was not found in registry.');
         return false;

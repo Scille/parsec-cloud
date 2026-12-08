@@ -400,7 +400,7 @@ export class ParsecApp {
       }
 
       setTimeout(() => {
-        if (electronIsDev || process.env.OPEN_DEV_TOOLS == 'true') {
+        if (electronIsDev || process.env.OPEN_DEV_TOOLS === 'true') {
           this.MainWindow.webContents.openDevTools({ mode: 'detach' });
         }
       }, 400);
