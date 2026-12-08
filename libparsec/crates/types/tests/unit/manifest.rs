@@ -6,8 +6,8 @@ use libparsec_crypto::{SecretKey, SigningKey};
 use libparsec_tests_lite::prelude::*;
 
 use crate::{
-    BlockAccess, BlockID, Blocksize, ChildManifest, DataError, DateTime, DeviceID, FileManifest,
-    FileManifestOrigin, FolderManifest, HashDigest, UserManifest, VlobID,
+    BlockAccess, BlockID, Blocksize, ChildManifest, DataError, DateTime, DeviceID,
+    FileContentOrigin, FileManifest, FolderManifest, HashDigest, UserManifest, VlobID,
     fixtures::{Device, alice},
 };
 
@@ -47,12 +47,16 @@ fn serde_file_manifest_origin_unknown_variant_falls_back_to_default() {
         extra_field: 42,
     })
     .unwrap();
-    let origin = rmp_serde::from_slice::<FileManifestOrigin>(&data).unwrap();
-    p_assert_eq!(origin, FileManifestOrigin::Default);
+    let origin = rmp_serde::from_slice::<FileContentOrigin>(&data).unwrap();
+    p_assert_eq!(origin, FileContentOrigin::Default);
 }
 
 #[rstest]
 fn serde_file_manifest_origin_cryptpad(alice: &Device) {
+    // Legacy format 3.10 <= Parsec < 3.12, `deprecated `origin` field is present.
+    // This field has been replaced by `content_origin` (cryptpad has been replaced
+    // by editics), and hence here we should end up with a default content origin.
+
     // Generated from Parsec 3.9.3-a.0+dev
     // Content:
     //   type: 'file_manifest'
@@ -99,16 +103,8 @@ fn serde_file_manifest_origin_cryptpad(alice: &Device) {
         size: 0,
         blocksize: Blocksize::try_from(512).unwrap(),
         blocks: vec![],
-        origin: FileManifestOrigin::Cryptpad {
-            channel_id: "channel1".into(),
-            timestamp: now,
-        },
+        content_origin: FileContentOrigin::Default,
     };
-
-    println!(
-        "***expected: {:?}",
-        expected.dump_sign_and_encrypt(&alice.signing_key, &key)
-    );
 
     let manifest = ChildManifest::decrypt_verify_and_load(
         data,
@@ -125,27 +121,12 @@ fn serde_file_manifest_origin_cryptpad(alice: &Device) {
 
     p_assert_eq!(manifest, expected);
 
-    // Also test serialization round trip
-    let data2 = manifest.dump_sign_and_encrypt(&alice.signing_key, &key);
-    // Note we cannot just compare with `data` due to signature and keys order
-    let manifest2 = ChildManifest::decrypt_verify_and_load(
-        &data2,
-        &key,
-        &alice.verify_key(),
-        alice.device_id,
-        now,
-        None,
-        None,
-    )
-    .unwrap()
-    .into_file_manifest()
-    .unwrap();
-    p_assert_eq!(manifest2, expected);
+    // No round trip test: this payload is deprecated and can no longer be generated.
 }
 
 #[rstest]
-fn serde_file_manifest_origin_editics(alice: &Device) {
-    // Generated from Parsec 3.11.1-a.0+dev
+fn serde_file_manifest_content_origin_editics(alice: &Device) {
+    // Generated from Parsec 3.12.0-a.0+dev
     // Content:
     //   type: 'file_manifest'
     //   author: ext(2, 0xde10a11cec0010000000000000000000)
@@ -158,20 +139,20 @@ fn serde_file_manifest_origin_editics(alice: &Device) {
     //   size: 0
     //   blocksize: 512
     //   blocks: [ ]
-    //   origin: {
+    //   content_origin: {
     //     type: 'EDITICS',
     //     timestamp: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z,
     //   }
     let data: &[u8] = hex!(
-        "c7b5c59593d33ff034c81650f28c5217e82b09cd118b78b2004eab72b617aefbcb5d86"
-        "693995a2563276808524c150be6bb379cc40df6de172cf9159c734f2a40d9b281ec87d"
-        "8e2ff087bc0bca0ddaa0f426727d1ee27ceaf2935b617838370fca0f45781f0850fa04"
-        "e6b466ea9201a2290c7d6a6fd0420cf84e9f626ca3c2aea940a9cc3a620d9bf571b784"
-        "cced0f5e1129b0f614e16c29c40ac8ab43a478e40fd27138c6377615e846964c1fb1ce"
-        "518d21ce18bafc88bd80907dcdfd7bb231bc400e37f67aa547bf4f018f0223817f9655"
-        "9023f41ac917434bfb83284d1afccd7547b7ed9853bdd5667e3b7bad5c3cbaa28e1e85"
-        "be9bc7cba83689e81ba6411dd14a39c524cb03fa0e3bbd0bae406d7125a2c6b210170f"
-        "f8894fc22fab445ce0b392caa57c91f4"
+        "a74c268b08cfcac2d1c9edadcc3d9dcbb9f03331dd139f20b8bf2d12109d42555cee77"
+        "f26c1580b76b82628f07bc9e2d0e7d0c27314ece2f8e808231238129b28e6bcff22d32"
+        "78849cea746bccea755f9be27956d737ebee30b0239dc4ddf83adee9a3f04acecf9f23"
+        "d4754fce88f9f6df357c2711fb311c0143f865f6986329f98b899caa91d896790ede86"
+        "07bec56fc9cd382157c9a2abc3e76d19a36c5f57e5c8f24f94bc8bdfaff759733ab8a6"
+        "c01dd5658fbda697d9edccdd7f67eb6b00f664e0b0736d6dd6dcb31b696d5e4df7172d"
+        "ee57cf49ba106c48fe3d2c178fed977dd28d0eede47ada052b40472446a2185078cc9e"
+        "afa0d08693f64c17982eebde27b3424535e9c1e654b00f5dc7f8706bbe019fec5b4aa6"
+        "7566e83d544e399f4175d80c94f5f5b191a4e113e0173a30"
     )
     .as_ref();
     let now = "2021-12-04T11:50:43.208821Z".parse().unwrap();
@@ -190,7 +171,7 @@ fn serde_file_manifest_origin_editics(alice: &Device) {
         size: 0,
         blocksize: Blocksize::try_from(512).unwrap(),
         blocks: vec![],
-        origin: FileManifestOrigin::Editics { timestamp: now },
+        content_origin: FileContentOrigin::Editics { timestamp: now },
     };
 
     println!(
@@ -233,7 +214,9 @@ fn serde_file_manifest_origin_editics(alice: &Device) {
 
 #[rstest]
 fn serde_file_manifest_ok_and_invalid_checks(alice: &Device) {
-    // Legacy format from Parsec < 3.10, `origin` field is missing
+    // Not a legacy format even if `content_origin` is missing (as this
+    // field gets omitted when serializing the default value).
+
     // Generated from Parsec 3.0.0-b.12+dev
     // Content:
     //   type: 'file_manifest'
@@ -307,8 +290,7 @@ fn serde_file_manifest_ok_and_invalid_checks(alice: &Device) {
                 )),
             },
         ],
-        // Not present in the data (legacy format from Parsec < 3.10), so defaults to `Default`
-        origin: FileManifestOrigin::Default,
+        content_origin: FileContentOrigin::Default,
     };
 
     let manifest = ChildManifest::decrypt_verify_and_load(
@@ -940,7 +922,7 @@ fn generate_file_manifest_blocks_not_sorted(
                 )),
             },
         ],
-        origin: FileManifestOrigin::Default,
+        content_origin: FileContentOrigin::Default,
     };
 
     let data = hex!(
@@ -1023,7 +1005,7 @@ fn generate_file_manifest_blocks_overlapping(
                 )),
             },
         ],
-        origin: FileManifestOrigin::Default,
+        content_origin: FileContentOrigin::Default,
     };
 
     let data = hex!(
@@ -1106,7 +1088,7 @@ fn generate_file_manifest_exceed_file_size(
                 )),
             },
         ],
-        origin: FileManifestOrigin::Default,
+        content_origin: FileContentOrigin::Default,
     };
 
     let data = hex!(
@@ -1184,7 +1166,7 @@ fn generate_file_manifest_same_block_span(
                 )),
             },
         ],
-        origin: FileManifestOrigin::Default,
+        content_origin: FileContentOrigin::Default,
     };
 
     let data = hex!(
@@ -1251,7 +1233,7 @@ fn generate_file_manifest_in_between_block_span(
                 "076a27c79e5ace2a3d47f9dd2e83e4ff6ea8872b3c2218f66c92b89b55f36560"
             )),
         }],
-        origin: FileManifestOrigin::Default,
+        content_origin: FileContentOrigin::Default,
     };
 
     let data = hex!(

@@ -289,7 +289,7 @@ async fn write_data(
     let wksp1_bar_txt_id: VlobID = *env.template.get_stuff("wksp1_bar_txt_id");
 
     // Give a custom origin to the file manifest, it should be overwritten by our write
-    let origin = FileManifestOrigin::Editics {
+    let origin = FileContentOrigin::Editics {
         timestamp: "2021-01-01T00:00:00Z".parse().unwrap(),
     };
     env.customize(|builder| {
@@ -302,8 +302,8 @@ async fn write_data(
             )
             .customize(|e| {
                 let manifest = Arc::make_mut(&mut e.local_manifest);
-                manifest.origin = origin.clone();
-                manifest.base.origin = origin.clone();
+                manifest.content_origin = origin.clone();
+                manifest.base.content_origin = origin.clone();
             });
     })
     .await;
@@ -384,7 +384,7 @@ async fn write_data(
     // Check manifest origin has been overwritten
     p_assert_matches!(
         ops.store.get_manifest(wksp1_bar_txt_id).await.unwrap(),
-        ArcLocalChildManifest::File(m) if m.origin == FileManifestOrigin::Default
+        ArcLocalChildManifest::File(m) if m.content_origin == FileContentOrigin::Default
     );
 
     ops.stop().await.unwrap();

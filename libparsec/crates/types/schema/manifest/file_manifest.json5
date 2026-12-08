@@ -43,17 +43,46 @@
             "type": "List<BlockAccess>"
         },
         {
-            // The origin of this manifest version (e.g. a regular Parsec write, or a
-            // save coming from a Cryptpad collaborative editing session).
+            // The origin of the file content (e.g. a regular Parsec write, or a
+            // save coming from an Editics collaborative editing session).
             //
-            // This is notably used to resolve conflicts: if multiple participants of
-            // the same Cryptpad session save the document concurrently, we can just
-            // keep the most recent one since the collaborative session has acted
-            // as a single source of truth.
+            // This is used to resolve synchronization conflicts on the file content,
+            // as an Editics collaborative session works as a single source of truth:
+            // when both local and remote have modified the content, the conflict is
+            // solved by keeping the content with the most recent Editics origin. On
+            // top of that, an Editics content has priority over concurrent changes
+            // with a regular (i.e. non-Editics) origin, provided it is still recent:
+            // an old Editics content corresponds to a persist operation that never
+            // completed its synchronization, and is treated as a regular conflict.
+            //
+            // Note this field is only meaningful for the file content: it must be
+            // updated whenever the content is modified, and left untouched by
+            // metadata-only modifications (e.g. moving the file only changes the
+            // `parent` field).
+            //
+            // Note this field is future proof by deserializing any unknown value
+            // as default regular Parsec write.
+            "name": "content_origin",
+            "type": "FileContentOrigin",
+            // Introduced in Parsec 3.12.0
+            "introduced_in_revision": 3120
+        },
+        {
+            // Deprecated field that worked like `content_origin`, but with a
+            // `Cryptpad` variant instead of `Editics`.
+            // We had to totally remove this field because it wasn't future proof
+            // (i.e. adding the new `Editics` variant would have broke older Parsec
+            // clients).
             "name": "origin",
-            "type": "FileManifestOrigin",
+            // Note we specify the wrong type (`FileContentOrigin` no longer
+            // contains the `Cryptpad` variant!) here for simplicity, this is
+            // okay since it will never be used in the generated (de)serialization
+            // code (as a deprecated field is just ignored there).
+            "type": "FileContentOrigin",
             // Introduced in Parsec 3.10.0
-            "introduced_in_revision": 3100
+            "introduced_in_revision": 3100,
+            // Deprecated in Parsec 3.12.0, and replace by `content_origin`
+            "deprecated_in_revision": 3120
         }
     ]
 }

@@ -88,7 +88,7 @@ pub async fn fd_write(
         data.len() as u64,
         offset,
         ops.device.now(),
-        FileManifestOrigin::Default,
+        FileContentOrigin::Default,
     );
 
     for to_remove_id in removed_chunks {

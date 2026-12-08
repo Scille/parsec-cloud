@@ -101,7 +101,7 @@ impl FileOperationStateMachine {
             &mut self.manifest,
             length,
             timestamp,
-            FileManifestOrigin::Default,
+            FileContentOrigin::Default,
         );
     }
 
@@ -112,7 +112,7 @@ impl FileOperationStateMachine {
             content,
             offset,
             timestamp,
-            FileManifestOrigin::Default,
+            FileContentOrigin::Default,
         );
     }
 
