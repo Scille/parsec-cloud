@@ -62,7 +62,7 @@ impl TryFrom<LocalFileManifestData> for LocalFileManifest {
             size: data.size,
             blocksize: data.blocksize.try_into()?,
             blocks: data.blocks,
-            origin: data.origin.unwrap_or(FileManifestOrigin::Default),
+            origin: data.origin2.unwrap_or(FileManifestOrigin::Default),
         })
     }
 }
@@ -78,10 +78,9 @@ impl From<LocalFileManifest> for LocalFileManifestData {
             size: obj.size,
             blocksize: obj.blocksize.into(),
             blocks: obj.blocks,
-            origin: match obj.origin {
+            origin2: match obj.origin {
                 FileManifestOrigin::Default => Maybe::Absent,
-                origin @ (FileManifestOrigin::Cryptpad { .. }
-                | FileManifestOrigin::Editics { .. }) => origin.into(),
+                origin @ FileManifestOrigin::Editics { .. } => origin.into(),
             },
         }
     }

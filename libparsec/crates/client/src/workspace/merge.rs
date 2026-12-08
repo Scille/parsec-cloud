@@ -143,35 +143,7 @@ pub(super) fn merge_local_file_manifest(
         return MergeLocalFileManifestOutcome::Merged(new_local);
     }
 
-    // 4) Special case if both local and remote have been edited from the same
-    // Cryptpad collaborative session.
-    // In this case we know there has been a single source of truth (the Cryptpad session
-    // itself), so we can just keep the latest of the two (note we don't use for this the
-    // `updated` field, as it made be updated independently of the Cryptpad session in
-    // case the file is moved due to its `parent` field being updated).
-
-    if let (
-        FileManifestOrigin::Cryptpad {
-            channel_id: local_channel_id,
-            timestamp: local_origin_timestamp,
-        },
-        FileManifestOrigin::Cryptpad {
-            channel_id: remote_channel_id,
-            timestamp: remote_origin_timestamp,
-        },
-    ) = (&local.origin, &remote.origin)
-        && local_channel_id == remote_channel_id
-    {
-        if local_origin_timestamp >= remote_origin_timestamp {
-            let mut new_local = local.to_owned();
-            new_local.base = remote;
-            return MergeLocalFileManifestOutcome::Merged(new_local);
-        } else {
-            return MergeLocalFileManifestOutcome::Merged(LocalFileManifest::from_remote(remote));
-        }
-    }
-
-    // 4bis) Special case when collaborative Editics is involved.
+    // 4) Special case when collaborative Editics is involved.
     if let FileManifestOrigin::Editics {
         timestamp: local_origin_timestamp,
     } = &local.origin

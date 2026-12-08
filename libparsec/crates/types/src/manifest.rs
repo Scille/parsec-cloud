@@ -320,13 +320,6 @@ impl Deref for Blocksize {
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 #[serde(tag = "type")]
 pub enum FileManifestOrigin {
-    /// This file manifest has been created from a Cryptpad collaborative session, this means
-    /// a single source of truth has existed and a conflict on this file can be resolved by
-    /// simply keeping the latest one.
-    Cryptpad {
-        channel_id: String,
-        timestamp: DateTime,
-    },
     /// This file manifest has been saved from an Editics collaborative document
     /// session, this means a single source of truth has existed and a conflict
     /// on this file can be resolved by simply keeping the latest one.
@@ -492,7 +485,7 @@ impl TryFrom<FileManifestData> for FileManifest {
             size: data.size,
             blocksize: data.blocksize.try_into()?,
             blocks: data.blocks,
-            origin: data.origin.unwrap_or(FileManifestOrigin::Default),
+            origin: data.origin2.unwrap_or(FileManifestOrigin::Default),
         })
     }
 }
@@ -511,10 +504,9 @@ impl From<FileManifest> for FileManifestData {
             size: obj.size,
             blocksize: obj.blocksize.into(),
             blocks: obj.blocks,
-            origin: match obj.origin {
+            origin2: match obj.origin {
                 FileManifestOrigin::Default => Maybe::Absent,
-                origin @ (FileManifestOrigin::Cryptpad { .. }
-                | FileManifestOrigin::Editics { .. }) => origin.into(),
+                origin @ FileManifestOrigin::Editics { .. } => origin.into(),
             },
         }
     }

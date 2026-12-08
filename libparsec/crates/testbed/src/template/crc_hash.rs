@@ -490,14 +490,6 @@ impl CrcHash for FileManifestOrigin {
         hasher.update(b"FileManifestOrigin");
         match self {
             FileManifestOrigin::Default => hasher.update(b"Default"),
-            FileManifestOrigin::Cryptpad {
-                channel_id,
-                timestamp,
-            } => {
-                hasher.update(b"Cryptpad");
-                channel_id.crc_hash(hasher);
-                timestamp.crc_hash(hasher);
-            }
             FileManifestOrigin::Editics { timestamp } => {
                 hasher.update(b"Editics");
                 timestamp.crc_hash(hasher);

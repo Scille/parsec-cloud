@@ -53,6 +53,10 @@ fn serde_file_manifest_origin_unknown_variant_falls_back_to_default() {
 
 #[rstest]
 fn serde_file_manifest_origin_cryptpad(alice: &Device) {
+    // `origin` field with `Cryptpad` variant is deprecated in Parsec >= 3.12.0
+    // This field has been replaced by `origin2` (cryptpad has been replaced by
+    // editics), and hence here we should end up with a default origin.
+
     // Generated from Parsec 3.9.3-a.0+dev
     // Content:
     //   type: 'file_manifest'
@@ -99,16 +103,8 @@ fn serde_file_manifest_origin_cryptpad(alice: &Device) {
         size: 0,
         blocksize: Blocksize::try_from(512).unwrap(),
         blocks: vec![],
-        origin: FileManifestOrigin::Cryptpad {
-            channel_id: "channel1".into(),
-            timestamp: now,
-        },
+        origin: FileManifestOrigin::Default,
     };
-
-    println!(
-        "***expected: {:?}",
-        expected.dump_sign_and_encrypt(&alice.signing_key, &key)
-    );
 
     let manifest = ChildManifest::decrypt_verify_and_load(
         data,
@@ -125,22 +121,7 @@ fn serde_file_manifest_origin_cryptpad(alice: &Device) {
 
     p_assert_eq!(manifest, expected);
 
-    // Also test serialization round trip
-    let data2 = manifest.dump_sign_and_encrypt(&alice.signing_key, &key);
-    // Note we cannot just compare with `data` due to signature and keys order
-    let manifest2 = ChildManifest::decrypt_verify_and_load(
-        &data2,
-        &key,
-        &alice.verify_key(),
-        alice.device_id,
-        now,
-        None,
-        None,
-    )
-    .unwrap()
-    .into_file_manifest()
-    .unwrap();
-    p_assert_eq!(manifest2, expected);
+    // No round trip test: this payload is deprecated and can no longer be generated.
 }
 
 #[rstest]
@@ -158,20 +139,20 @@ fn serde_file_manifest_origin_editics(alice: &Device) {
     //   size: 0
     //   blocksize: 512
     //   blocks: [ ]
-    //   origin: {
+    //   origin2: {
     //     type: 'EDITICS',
     //     timestamp: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z,
     //   }
     let data: &[u8] = hex!(
-        "c7b5c59593d33ff034c81650f28c5217e82b09cd118b78b2004eab72b617aefbcb5d86"
-        "693995a2563276808524c150be6bb379cc40df6de172cf9159c734f2a40d9b281ec87d"
-        "8e2ff087bc0bca0ddaa0f426727d1ee27ceaf2935b617838370fca0f45781f0850fa04"
-        "e6b466ea9201a2290c7d6a6fd0420cf84e9f626ca3c2aea940a9cc3a620d9bf571b784"
-        "cced0f5e1129b0f614e16c29c40ac8ab43a478e40fd27138c6377615e846964c1fb1ce"
-        "518d21ce18bafc88bd80907dcdfd7bb231bc400e37f67aa547bf4f018f0223817f9655"
-        "9023f41ac917434bfb83284d1afccd7547b7ed9853bdd5667e3b7bad5c3cbaa28e1e85"
-        "be9bc7cba83689e81ba6411dd14a39c524cb03fa0e3bbd0bae406d7125a2c6b210170f"
-        "f8894fc22fab445ce0b392caa57c91f4"
+        "9ed332018b68a570056027803e70a7cac62cef9635b02591972cb9dd76b02124ae8040"
+        "a63d899f8cbae2daaa7276738c6c84fc3e11b89a3ced6cf6913ab46bc31ac3b6fbc3db"
+        "8e20cd8e6dddd2c69b042fa5ed4e6436b6835712f74d58492793b905b213fd60048102"
+        "c4bb12f1a26fbbb8d2e1c7e96e113da2dd2de370d4050281bd6298d1698da22ff5bd94"
+        "b88e4b148bd3fcac3026756f441e00f01d9598a76d025b675c6a9640a1e4c59486cd53"
+        "d42013f7f6b49b8d55135f2a109646106f9f3ef8f765a8439630a009e3e7701a0e897f"
+        "aef724fd481b46b36b1fbedcaf1556d6c4e94f286ba3b2ea637068d93cd4b8d06291aa"
+        "57c7802d25b29513f20f4c7186b8b2a311e6e3eae4cc2c5cb2de8b36af0004d7383bb1"
+        "fc13b17c72c3a19408003d49c0cc52c1b0"
     )
     .as_ref();
     let now = "2021-12-04T11:50:43.208821Z".parse().unwrap();

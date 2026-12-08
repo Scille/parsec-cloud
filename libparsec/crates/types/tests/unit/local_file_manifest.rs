@@ -19,6 +19,72 @@ fn serde_local_file_manifest_ok(alice: &Device) {
 
     for (data, expected) in [
         (
+            // Generated from Parsec 3.11.1-a.0+dev
+            // Content:
+            //   type: 'local_file_manifest'
+            //   base: {
+            //     type: 'file_manifest',
+            //     author: ext(2, 0xde10a11cec0010000000000000000000),
+            //     timestamp: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z,
+            //     id: ext(2, 0x87c6b5fd3b454c94bab51d6af1c6930b),
+            //     parent: ext(2, 0x07748fbf67a646428427865fd730bf3e),
+            //     version: 42,
+            //     created: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z,
+            //     updated: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z,
+            //     size: 0,
+            //     blocksize: 512,
+            //     blocks: [ ],
+            //     origin2: {
+            //       type: 'EDITICS',
+            //       timestamp: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z,
+            //     },
+            //   }
+            //   parent: ext(2, 0x40c8fe8cd69742479f418f1a6d54ea7a)
+            //   need_sync: True
+            //   updated: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z
+            //   size: 0
+            //   blocksize: 512
+            //   blocks: [ ]
+            //   origin2: {
+            //     type: 'EDITICS',
+            //     timestamp: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z,
+            //   }
+            &hex!(
+                "5a22e305b47f61cdffe452ab4914076f94b46b6964a0dbec4633dd05334d5a933940a3"
+                "7408a697884ef3e186d3efa04667b48b12ac345ab20ce3eb5e8af0de0cfd2cb10a96df"
+                "a6e78652f4c22d45d4b7f281980812e79cd3209b7ca14bf9ec1ec2bfa8b27bdc53fa3f"
+                "1812f02cad680672225b8f196c0fe6d89e546d5699120df62b2049b16bcfe43f459010"
+                "7944b7ad1441e2f1b2bf674dd6f07fbd1c8c4a2c76414a2bac3d743bfc191fdef2f9e4"
+                "047865901ceefe42f3b8289179deab51fa9efb26cf92c74ab3e2330b20151afa589c31"
+                "05f5db2a9c14ff50cd6d58cae8b9ee902c2b318b68d45502d3ac9175dee52974f368d0"
+                "90faaea7117e311405f191364198ba4af9bec4215f7d85411d5d18c7587f9f6c3f43f7"
+                "5743ba34a7"
+            )[..],
+            LocalFileManifest {
+                parent: VlobID::from_hex("40c8fe8cd69742479f418f1a6d54ea7a").unwrap(),
+                updated: now,
+                base: FileManifest {
+                    author: alice.device_id,
+                    timestamp: now,
+                    id: VlobID::from_hex("87c6b5fd3b454c94bab51d6af1c6930b").unwrap(),
+                    version: 42,
+                    created: now,
+                    updated: now,
+                    blocks: vec![],
+                    blocksize: Blocksize::try_from(512).unwrap(),
+                    parent: VlobID::from_hex("07748fbf67a646428427865fd730bf3e").unwrap(),
+                    size: 0,
+                    origin: FileManifestOrigin::Editics { timestamp: now },
+                },
+                blocks: vec![],
+                blocksize: Blocksize::try_from(512).unwrap(),
+                need_sync: true,
+                size: 0,
+                origin: FileManifestOrigin::Editics { timestamp: now },
+            },
+        ),
+        (
+            // Legacy format from 3.10 <= Parsec < 3.12, `origin` field is present and `origin2` is missing
             // Generated from Parsec 3.9.3-a.0+dev
             // Content:
             //   type: 'local_file_manifest'
@@ -68,19 +134,17 @@ fn serde_local_file_manifest_ok(alice: &Device) {
                     blocksize: Blocksize::try_from(512).unwrap(),
                     parent: VlobID::from_hex("07748fbf67a646428427865fd730bf3e").unwrap(),
                     size: 0,
-                    origin: FileManifestOrigin::Cryptpad {
-                        channel_id: "channel1".into(),
-                        timestamp: now,
-                    },
+                    // Note this `origin` field now correspond to the optional `origin2`
+                    // field in the serialized payload.
+                    origin: FileManifestOrigin::Default,
                 },
                 blocks: vec![],
                 blocksize: Blocksize::try_from(512).unwrap(),
                 need_sync: true,
                 size: 0,
-                origin: FileManifestOrigin::Cryptpad {
-                    channel_id: "channel1".into(),
-                    timestamp: now,
-                },
+                // Note this `origin` field now correspond to the optional `origin2`
+                // field in the serialized payload.
+                origin: FileManifestOrigin::Default,
             },
         ),
         (
@@ -539,10 +603,7 @@ fn local_file_manifest_from_remote(timestamp: DateTime, #[case] input: (u64, Vec
         size,
         blocksize: Blocksize::try_from(512).unwrap(),
         blocks: blocks.clone(),
-        origin: FileManifestOrigin::Cryptpad {
-            channel_id: "channel1".into(),
-            timestamp,
-        },
+        origin: FileManifestOrigin::Editics { timestamp },
     };
 
     let lfm = LocalFileManifest::from_remote(fm.clone());
@@ -552,13 +613,7 @@ fn local_file_manifest_from_remote(timestamp: DateTime, #[case] input: (u64, Vec
     p_assert_eq!(lfm.updated, timestamp);
     p_assert_eq!(lfm.size, size);
     p_assert_eq!(lfm.blocksize, Blocksize::try_from(512).unwrap());
-    p_assert_eq!(
-        lfm.origin,
-        FileManifestOrigin::Cryptpad {
-            channel_id: "channel1".into(),
-            timestamp,
-        }
-    );
+    p_assert_eq!(lfm.origin, FileManifestOrigin::Editics { timestamp });
     p_assert_eq!(
         lfm.blocks,
         blocks
@@ -594,10 +649,7 @@ fn local_file_manifest_to_remote(timestamp: DateTime) {
     lfm.blocks.push(vec![block]);
     lfm.size = 1;
     lfm.updated = t2;
-    lfm.origin = FileManifestOrigin::Cryptpad {
-        channel_id: "channel1".into(),
-        timestamp: t2,
-    };
+    lfm.origin = FileManifestOrigin::Editics { timestamp: t2 };
 
     let author = DeviceID::default();
     let fm = lfm.to_remote(author, t3).unwrap();
