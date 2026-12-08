@@ -22,10 +22,13 @@ import { recentDocumentManager } from '@/services/recentDocuments';
 import { FileHandlerMode } from '@/views/files/handler';
 import { DateTime } from 'luxon';
 import { Base64, openSpinnerModal } from 'megashark-lib';
-import { inject, onUnmounted, Ref, ref } from 'vue';
+import { inject, Ref } from 'vue';
 
-const currentlyOpening = ref(false);
-let timeoutId: any = undefined;
+// Guards against starting a second opening while one is in progress (e.g. a
+// double click before the spinner modal is presented). It only covers
+// `openPath` itself: once the file handler is reached, the file is
+// considered opened, opening another file just navigates to it.
+let openingPath = false;
 
 interface OpenPathOptions {
   skipViewers?: boolean;
@@ -45,18 +48,10 @@ const ENABLED_FILE_VIEWERS = [
 interface PathOpener {
   openPath: (workspaceHandle: WorkspaceHandle, path: FsPath, options: OpenPathOptions) => Promise<void>;
   showInExplorer: (workspaceHandle: WorkspaceHandle, path: FsPath) => Promise<void>;
-  pathOpened(): void;
-  currentlyOpening: Ref<boolean>;
 }
 
 export default function useFileOpener(): PathOpener {
   const informationManager: Ref<InformationManager> = inject(InformationManagerKey)!;
-
-  onUnmounted(() => {
-    if (currentlyOpening.value) {
-      pathOpened();
-    }
-  });
 
   async function _openWithSystem(workspaceHandle: WorkspaceHandle, entry: EntryStat | WorkspaceHistoryEntryStat): Promise<void> {
     if (entry.isFile()) {
@@ -193,22 +188,17 @@ export default function useFileOpener(): PathOpener {
   }
 
   async function openPath(workspaceHandle: WorkspaceHandle, path: FsPath, options: OpenPathOptions): Promise<void> {
-    if (currentlyOpening.value) {
+    if (openingPath) {
       window.nativeAPI.log('info', 'openPath() called while a file is already being opened.');
       return;
     }
+    // Set before any `await`, so that a concurrent call is always refused
+    openingPath = true;
     const spinnerModal = await openSpinnerModal();
     try {
-      currentlyOpening.value = true;
-      // Make sure that the state gets reset if we miss something
-      timeoutId = window.setTimeout(() => {
-        window.nativeAPI.log('warn', 'Resolved path opened with timeout, might be worth investigating...');
-        pathOpened();
-      }, 30000);
       const entry = await _getEntryStat(workspaceHandle, path, options);
 
       if (!entry) {
-        pathOpened();
         return;
       }
 
@@ -225,7 +215,6 @@ export default function useFileOpener(): PathOpener {
             PresentationMode.Modal,
           );
         }
-        pathOpened();
         return;
       }
 
@@ -239,14 +228,12 @@ export default function useFileOpener(): PathOpener {
           }),
           PresentationMode.Modal,
         );
-        pathOpened();
         return;
       }
 
       // We're on desktop and not using viewers and we're allowed to use the system
       if (isDesktop() && options.skipViewers && !options.disallowSystem) {
         await _openWithSystem(workspaceHandle, entry);
-        pathOpened();
         return;
       }
 
@@ -255,7 +242,6 @@ export default function useFileOpener(): PathOpener {
 
       if (currentRouteIs(Routes.FileHandler) && getDocumentPath() === path && Boolean(options.readOnly) === Boolean(query.readOnly)) {
         window.nativeAPI.log('debug', 'File is already opened.');
-        pathOpened();
         return;
       }
 
@@ -275,7 +261,6 @@ export default function useFileOpener(): PathOpener {
             PresentationMode.Modal,
           );
         }
-        pathOpened();
         return;
       }
       if (isEditicsEnabledForDocumentType(contentType.type)) {
@@ -295,24 +280,14 @@ export default function useFileOpener(): PathOpener {
           }),
           PresentationMode.Modal,
         );
-        pathOpened();
       }
     } finally {
       await spinnerModal.dismiss();
-    }
-  }
-
-  function pathOpened(): void {
-    currentlyOpening.value = false;
-    if (timeoutId) {
-      window.clearTimeout(timeoutId);
-      timeoutId = undefined;
+      openingPath = false;
     }
   }
 
   return {
-    pathOpened,
-    currentlyOpening,
     openPath,
     showInExplorer,
   };
