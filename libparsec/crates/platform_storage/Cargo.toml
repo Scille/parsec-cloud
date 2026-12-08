@@ -35,7 +35,7 @@ sqlx = { workspace = true, features = ["sqlite", "runtime-tokio", "macros"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 indexed-db = { workspace = true }
-hex = { workspace = true }
+data-encoding = { workspace = true, features = ["alloc"] }
 js-sys = { workspace = true }
 web-sys = { workspace = true, features = ["IdbKeyRange"] }
 wasm-bindgen = { workspace = true }

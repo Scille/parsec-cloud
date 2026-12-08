@@ -30,12 +30,13 @@ pub(super) fn get_certificates_storage_db_name(
 // Note each database (certificates, workspace etc.) has its own version.
 // Version history:
 // - 1: initial version, filters stored as `Uint8Array`
-// - 2: filters stored as hex strings (see `rs_to_js_filter`)
-const DB_VERSION: u32 = 2;
+// - 2: filters stored as hex strings (never released)
+// - 3: filters stored as base64 strings (see `rs_to_js_filter`)
+const DB_VERSION: u32 = 3;
 // Store contains: {
 //   certificate_type: string,
-//   filter1: string (hex),
-//   filter2: string (hex),
+//   filter1: string (base64),
+//   filter2: string (base64),
 //   certificate_timestamp: number,
 //   certificate: Uint8Array
 // }
