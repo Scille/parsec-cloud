@@ -106,7 +106,7 @@
               <ion-button
                 class="file-handler-topbar-buttons__item color-secondary"
                 fill="outline"
-                :disabled="pathOpener.currentlyOpening.value"
+                :disabled="state === 'loading'"
                 @click="openActionMenu"
               >
                 <ion-icon
@@ -146,8 +146,8 @@
             v-if="contentInfo"
             :is="handlerComponent"
             :content-info="contentInfo"
-            @file-loaded="pathOpener.pathOpened()"
-            @file-error="pathOpener.pathOpened()"
+            @file-loaded="state = 'opened'"
+            @file-error="state = 'error'"
             @on-save-state-change="onSaveStateChange"
             :read-only="readOnly"
             v-bind="isComponentEditor() ? { userInfo: userInfo } : {}"
@@ -242,6 +242,7 @@ const errorIconRef = useTemplateRef<InstanceType<typeof IonIcon>>('errorIcon');
 const offlineIconRef = useTemplateRef<InstanceType<typeof IonIcon>>('offlineIcon');
 const readOnly = ref(false);
 const pathOpener = usePathOpener();
+const state = ref<'loading' | 'error' | 'opened'>('loading');
 
 const cancelRouteWatch = watchRoute(async () => {
   if (!currentRouteIs(Routes.FileHandler)) {
@@ -440,7 +441,6 @@ onMounted(async () => {
       PresentationMode.Toast,
     );
     loaded.value = true;
-    pathOpener.pathOpened();
     await routerGoBack();
     return;
   }
@@ -471,10 +471,6 @@ onUnmounted(async () => {
   cancelRouteWatch();
   // Ensure header is visible when leaving handler
   showHeader();
-
-  if (pathOpener.currentlyOpening.value) {
-    pathOpener.pathOpened();
-  }
 
   // Restore sidebar menu visibility if it was visible when we hide it
   if (sidebarMenuVisibleOnMounted.value) {
@@ -551,6 +547,7 @@ async function showDetails(): Promise<void> {
 async function openEditor(path: FsPath): Promise<void> {
   const workspaceHandle = getWorkspaceHandle();
   if (workspaceHandle) {
+    state.value = 'loading';
     await pathOpener.openPath(workspaceHandle, path, { readOnly: false });
   }
 }

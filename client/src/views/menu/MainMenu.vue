@@ -272,7 +272,6 @@
               {{ $msTranslate('SideMenu.noRecentDocuments') }}
             </ion-text>
             <sidebar-recent-file-item
-              :disabled="pathOpener.currentlyOpening.value"
               v-for="file in recentDocumentManager.getFiles()"
               :file="file"
               :key="file.entryId"
@@ -829,9 +828,6 @@ async function openPricingLink(): Promise<void> {
 }
 
 async function openRecentFile(file: RecentFile): Promise<void> {
-  if (pathOpener.currentlyOpening.value) {
-    return;
-  }
   const config = await storageManager.retrieveConfig();
 
   await pathOpener.openPath(file.workspaceHandle, file.path, { skipViewers: config.skipViewers });
