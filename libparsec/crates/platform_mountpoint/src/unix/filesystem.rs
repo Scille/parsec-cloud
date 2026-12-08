@@ -1651,9 +1651,23 @@ impl fuser::Filesystem for Filesystem {
                         continue;
                     }
                     Err(err) => {
-                        return reply
-                            .manual()
-                            .error(stat_entry_error_to_errno("readdirplus", &err));
+                        return match err {
+                            FolderReaderStatEntryError::Offline(_) => {
+                                reply.manual().error(Errno::EHOSTUNREACH)
+                            }
+                            FolderReaderStatEntryError::NoRealmAccess => {
+                                reply.manual().error(Errno::EPERM)
+                            }
+                            FolderReaderStatEntryError::Stopped
+                            | FolderReaderStatEntryError::RealmDeleted
+                            | FolderReaderStatEntryError::InvalidKeysBundle(_)
+                            | FolderReaderStatEntryError::InvalidCertificate(_)
+                            | FolderReaderStatEntryError::InvalidManifest(_)
+                            | FolderReaderStatEntryError::Internal(_) => {
+                                log::warn!("FUSE `readdirplus` operation cannot complete: {err:?}");
+                                reply.manual().error(Errno::EIO)
+                            }
+                        };
                     }
                 };
 
@@ -1754,9 +1768,23 @@ impl fuser::Filesystem for Filesystem {
                         continue;
                     }
                     Err(err) => {
-                        return reply
-                            .manual()
-                            .error(stat_entry_error_to_errno("readdir", &err));
+                        return match err {
+                            FolderReaderStatEntryError::Offline(_) => {
+                                reply.manual().error(Errno::EHOSTUNREACH)
+                            }
+                            FolderReaderStatEntryError::NoRealmAccess => {
+                                reply.manual().error(Errno::EPERM)
+                            }
+                            FolderReaderStatEntryError::Stopped
+                            | FolderReaderStatEntryError::RealmDeleted
+                            | FolderReaderStatEntryError::InvalidKeysBundle(_)
+                            | FolderReaderStatEntryError::InvalidCertificate(_)
+                            | FolderReaderStatEntryError::InvalidManifest(_)
+                            | FolderReaderStatEntryError::Internal(_) => {
+                                log::warn!("FUSE `readdir` operation cannot complete: {err:?}");
+                                reply.manual().error(Errno::EIO)
+                            }
+                        };
                     }
                 };
 
