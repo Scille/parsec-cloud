@@ -3,14 +3,13 @@
 use std::sync::Arc;
 
 pub use libparsec_client::workspace::{
-    CryptpadSessionKeys, EntryStat, FileStat, FileTimelineEntry, FileTimelineMove, MoveEntryMode,
-    OpenOptions, WorkspaceCreateFileError, WorkspaceCreateFolderError,
-    WorkspaceDecryptEditicsError, WorkspaceDecryptPathAddrError, WorkspaceEncryptEditicsError,
-    WorkspaceFdCloseError, WorkspaceFdFlushError, WorkspaceFdReadError, WorkspaceFdResizeError,
-    WorkspaceFdStatError, WorkspaceFdWriteError, WorkspaceGeneratePathAddrError,
-    WorkspaceIsFileContentLocalError, WorkspaceListFileTimelineError, WorkspaceMoveEntryError,
-    WorkspaceOpenFileError, WorkspaceRegisterCryptpadSessionError, WorkspaceRemoveEntryError,
-    WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
+    EntryStat, FileStat, FileTimelineEntry, FileTimelineMove, MoveEntryMode, OpenOptions,
+    WorkspaceCreateFileError, WorkspaceCreateFolderError, WorkspaceDecryptEditicsError,
+    WorkspaceDecryptPathAddrError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,
+    WorkspaceFdFlushError, WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError,
+    WorkspaceFdWriteError, WorkspaceGeneratePathAddrError, WorkspaceIsFileContentLocalError,
+    WorkspaceListFileTimelineError, WorkspaceMoveEntryError, WorkspaceOpenFileError,
+    WorkspaceRemoveEntryError, WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
     WorkspaceStatFolderChildrenError, WorkspaceWatchEntryOneShotError,
 };
 use libparsec_platform_async::event::{Event, EventListener};
@@ -773,19 +772,6 @@ pub async fn workspace_decrypt_path_addr(
     let workspace = borrow_workspace(workspace)?;
 
     workspace.decrypt_path_addr(link).await
-}
-
-pub async fn workspace_register_cryptpad_session(
-    workspace: Handle,
-    document_id: VlobID,
-    candidate_edit_key: String,
-    candidate_view_key: String,
-) -> Result<CryptpadSessionKeys, WorkspaceRegisterCryptpadSessionError> {
-    let workspace = borrow_workspace(workspace)?;
-
-    workspace
-        .register_cryptpad_session(document_id, candidate_edit_key, candidate_view_key)
-        .await
 }
 
 pub type WorkspaceSaveAndSyncFileWithCryptpadError = WorkspaceSaveAndSyncFileWithOriginError;
