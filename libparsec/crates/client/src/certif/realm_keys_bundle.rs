@@ -23,8 +23,6 @@ pub enum EncryptionUsage {
     Vlob(VlobID),
     /// Encrypted block.
     Block(BlockID),
-    /// Encrypt `CryptpadSessionKey` for a given file
-    CryptpadSessionKey(VlobID),
     /// Encrypt an editics payload (original content archive, change fragment,
     /// cursor, message) of a given file
     Editics(VlobID),
@@ -38,7 +36,6 @@ impl EncryptionUsage {
             EncryptionUsage::PathUrl => PATH_URL_KEY_DERIVATION_UUID,
             EncryptionUsage::Vlob(id) => **id,
             EncryptionUsage::Block(id) => **id,
-            EncryptionUsage::CryptpadSessionKey(id) => **id,
             EncryptionUsage::Editics(id) => **id,
         }
     }
