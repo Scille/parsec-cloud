@@ -3,13 +3,14 @@
 use std::sync::Arc;
 
 pub use libparsec_client::workspace::{
-    EntryStat, FileStat, FileTimelineEntry, FileTimelineMove, MoveEntryMode, OpenOptions,
-    WorkspaceCreateFileError, WorkspaceCreateFolderError, WorkspaceDecryptEditicsError,
-    WorkspaceDecryptPathAddrError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,
+    EditicsPersistDocumentOutcome, EntryStat, FileStat, FileTimelineEntry, FileTimelineMove,
+    MoveEntryMode, OpenOptions, WorkspaceCreateFileError, WorkspaceCreateFolderError,
+    WorkspaceDecryptEditicsError, WorkspaceDecryptPathAddrError,
+    WorkspaceEditicsPersistDocumentError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,
     WorkspaceFdFlushError, WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError,
     WorkspaceFdWriteError, WorkspaceGeneratePathAddrError, WorkspaceIsFileContentLocalError,
     WorkspaceListFileTimelineError, WorkspaceMoveEntryError, WorkspaceOpenFileError,
-    WorkspaceRemoveEntryError, WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
+    WorkspaceRemoveEntryError, WorkspaceStatEntryError,
     WorkspaceStatFolderChildrenError, WorkspaceWatchEntryOneShotError,
 };
 use libparsec_platform_async::event::{Event, EventListener};
@@ -774,32 +775,22 @@ pub async fn workspace_decrypt_path_addr(
     workspace.decrypt_path_addr(link).await
 }
 
-pub type WorkspaceSaveAndSyncFileWithCryptpadError = WorkspaceSaveAndSyncFileWithOriginError;
-
-pub async fn workspace_save_and_sync_file_with_cryptpad(
-    workspace: Handle,
-    entry_id: VlobID,
-    cryptpad_session_channel_id: String,
-    cryptpad_session_timestamp: DateTime,
-    content: &[u8],
-) -> Result<(), WorkspaceSaveAndSyncFileWithCryptpadError> {
-    let workspace = borrow_workspace(workspace)?;
-
-    workspace
-        .save_and_sync_file_with_origin(
-            entry_id,
-            FileManifestOrigin::Cryptpad {
-                channel_id: cryptpad_session_channel_id,
-                timestamp: cryptpad_session_timestamp,
-            },
-            content,
-        )
-        .await
-}
-
 /*
  * Editics
  */
+
+pub async fn workspace_editics_persist_document(
+    workspace: Handle,
+    entry_id: VlobID,
+    timestamp: DateTime,
+    content: &[u8],
+) -> Result<EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError> {
+    let workspace = borrow_workspace(workspace)?;
+
+    workspace
+        .editics_persist_document(entry_id, timestamp, content)
+        .await
+}
 
 pub async fn workspace_editics_encrypt_batch(
     workspace: Handle,
