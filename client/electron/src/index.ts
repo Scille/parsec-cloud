@@ -35,13 +35,13 @@ function initSentry(): void {
   // Sentry is initialized in
   // - dev mode: only if the env var is set
   // - release mode: always, either with the default DSN or with the env var if set
-  let sentry_dsn = SENTRY_DSN_GUI_ELECTRON;
-  if (!sentry_dsn && !electronIsDev) {
-    sentry_dsn = SENTRY_DSN_GUI_ELECTRON_DEFAULT;
+  let sentryDSN = SENTRY_DSN_GUI_ELECTRON;
+  if (!sentryDSN && !electronIsDev) {
+    sentryDSN = SENTRY_DSN_GUI_ELECTRON_DEFAULT;
   }
-  if (sentry_dsn && FEATURE_FLAGS.sentryEnabled()) {
+  if (sentryDSN && FEATURE_FLAGS.sentryEnabled()) {
     Sentry.init({
-      dsn: sentry_dsn,
+      dsn: sentryDSN,
       integrations: [Sentry.captureConsoleIntegration({ levels: ['warn', 'error', 'assert'] })],
     });
   } else {
@@ -65,7 +65,7 @@ const newConfigDir = path.join(parsecConfigDir, ELECTRON_CONFIG_DIR_NAME);
 try {
   fs.mkdirSync(newConfigDir, { recursive: true });
   app.setPath('userData', newConfigDir);
-} catch (e: any) {
+} catch (_e: any) {
   console.log(`Failed to set config path to '${newConfigDir}'`);
 }
 
@@ -231,7 +231,7 @@ ipcMain.on(PageToWindowChannel.OpenFile, async (_event, path: string) => {
       // Encode the URI to handle spaces and other characters
       updatedPath = encodeURI(updatedPath);
       await shell.openExternal(updatedPath);
-    } catch (e: any) {
+    } catch (_e: any) {
       parsecApp.sendEvent('parsec-open-path-failed', path, error);
     }
   }

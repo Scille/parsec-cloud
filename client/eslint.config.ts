@@ -18,7 +18,6 @@ export default defineConfig([
       'electron/build/**',
       'electron/app/**',
       'electron/app-editics/**',
-      'electron/src/**',
       'electron/dist/**',
       'electron/live-runner.js',
       'electron/node_modules/**',

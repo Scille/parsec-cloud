@@ -11,9 +11,6 @@ export type LogSource = 'GUI' | 'libparsec';
 export type ThemePreference = 'system' | 'light' | 'dark';
 export type Theme = 'light' | 'dark';
 
-export type SSOResult =
-  { ok: true; value: { code: string; state: string } } | { ok: false; error: { error: string; description?: string } };
-
 export interface ParsecMenuAction {
   type: 'action';
   label: string;
@@ -33,7 +30,7 @@ export interface ParsecMenuSeparator {
 export type ParsecMenuItem = ParsecMenuAction | ParsecMenuSeparator;
 
 export type SSOResult =
-  { ok: true; value: { code: string; state: string } } | { ok: false; error: { error: string; description?: string | null } };
+  { ok: true; value: { code: string; state: string } } | { ok: false; error: { error: string; description?: string } };
 
 // Event name -> arguments passed to the listener.
 export interface WindowToPageEvents {

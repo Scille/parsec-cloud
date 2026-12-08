@@ -18,6 +18,7 @@ const _require = createRequire(import.meta.url);
 const _eu = _require('electron-updater') as typeof import('electron-updater');
 
 // Greatly inspired by (it isn't exported by `electron-updater`)
+// eslint-disable-next-line max-len
 // https://github.com/electron-userland/electron-builder/blob/77f977435c99247d5db395895618b150f5006e8f/packages/electron-updater/src/providers/GitHubProvider.ts#L11-L13
 interface GithubUpdateInfo extends UpdateInfo {
   tag: string;
@@ -98,7 +99,7 @@ class CustomGithubProvider extends GitHubProvider {
    * @returns {string}
    */
   protected override getChannelFilePrefix() {
-    const arch = process.env['TEST_UPDATER_ARCH'] || this.options.buildMachineArch || machine();
+    const arch = process.env.TEST_UPDATER_ARCH || this.options.buildMachineArch || machine();
 
     let platform: string = this.runtimeOptions.platform;
     // rename "special" platforms to a more meaningful name
@@ -251,6 +252,7 @@ class CustomGithubProvider extends GitHubProvider {
         const channelMismatch = isChannelMissmatch(currentChannel, hrefChannel);
 
         logger.debug(
+          // eslint-disable-next-line max-len
           `Channel: ${hrefChannel}, ShouldFetchVersion: ${shouldFetchVersion}, IsCustomChannel: ${isCustomChannel}, ChannelMismatch: ${channelMismatch}, hrefTag: ${hrefTag}`,
         );
         if (shouldFetchVersion && !isCustomChannel && !channelMismatch) {
@@ -291,7 +293,7 @@ class CustomGithubProvider extends GitHubProvider {
 
     try {
       const rawData = await this.httpRequest(url, { accept: 'application/json' }, cancellationToken);
-      if (rawData == null) {
+      if (rawData === null) {
         return null;
       }
 
@@ -412,6 +414,7 @@ export default class AppUpdater {
     this.updater.autoInstallOnAppQuit = false;
 
     this.logger.info(
+      // eslint-disable-next-line max-len
       `AppVersion: ${this.updater.currentVersion}, Nightly: ${publishOption.nightlyBuild}, AutoDownload: ${this.updater.autoDownload}, InstallOnQuit: ${this.updater.autoInstallOnAppQuit}, AllowPreRelease: ${this.updater.allowPrerelease}, AllowDowngrade: ${this.updater.allowDowngrade}, UpdateChannel: ${this.updater.channel}`,
     );
 

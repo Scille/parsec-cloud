@@ -29,7 +29,7 @@ export async function setupCustomCaFile(path: string | undefined) {
         if (x509.checkIssued(caCert)) {
           return x509.verify(caCert.publicKey);
         }
-      } catch (e) {}
+      } catch (_e) {}
       cert = cert.issuerCert; // Try next certificate
     }
     return false; // no more cert to try in the chain: not trusted

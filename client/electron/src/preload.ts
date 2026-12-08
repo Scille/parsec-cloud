@@ -95,7 +95,7 @@ process.once('loaded', async () => {
           const data = fs.readFileSync(fullPath);
           const buffer = data.buffer;
           resolve(buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer);
-        } catch (e) {
+        } catch (_e) {
           resolve(undefined);
         }
       });
