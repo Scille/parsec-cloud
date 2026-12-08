@@ -23,17 +23,17 @@ use store::WorkspaceStore;
 pub(crate) use store::{PathConfinementPoint, RetrievePathFromIDEntry, RetrievePathFromIDError};
 use transactions::RemoveEntryExpect;
 pub use transactions::{
-    EntryStat, FileStat, FileTimelineEntry, FileTimelineMove, FolderReader,
-    FolderReaderStatEntryError, FolderReaderStatNextOutcome, InboundSyncOutcome, MoveEntryMode,
-    OpenOptions, OutboundSyncOutcome, WorkspaceCreateFileError, WorkspaceCreateFolderError,
-    WorkspaceDecryptEditicsError, WorkspaceEncryptEditicsError, WorkspaceFdCloseError,
-    WorkspaceFdFlushError, WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError,
-    WorkspaceFdWriteError, WorkspaceGetNeedInboundSyncEntriesError,
-    WorkspaceGetNeedOutboundSyncEntriesError, WorkspaceIsFileContentLocalError,
-    WorkspaceListFileTimelineError, WorkspaceMoveEntryError, WorkspaceOpenFileError,
-    WorkspaceOpenFolderReaderError,
-    WorkspaceRemoveEntryError, WorkspaceSaveAndSyncFileWithOriginError, WorkspaceStatEntryError,
-    WorkspaceStatFolderChildrenError, WorkspaceSyncError, WorkspaceWatchEntryOneShotError,
+    EditicsPersistDocumentOutcome, EntryStat, FileStat, FileTimelineEntry, FileTimelineMove,
+    FolderReader, FolderReaderStatEntryError, FolderReaderStatNextOutcome, InboundSyncOutcome,
+    MoveEntryMode, OpenOptions, OutboundSyncOutcome, WorkspaceCreateFileError,
+    WorkspaceCreateFolderError, WorkspaceDecryptEditicsError, WorkspaceEditicsPersistDocumentError,
+    WorkspaceEncryptEditicsError, WorkspaceFdCloseError, WorkspaceFdFlushError,
+    WorkspaceFdReadError, WorkspaceFdResizeError, WorkspaceFdStatError, WorkspaceFdWriteError,
+    WorkspaceGetNeedInboundSyncEntriesError, WorkspaceGetNeedOutboundSyncEntriesError,
+    WorkspaceIsFileContentLocalError, WorkspaceListFileTimelineError, WorkspaceMoveEntryError,
+    WorkspaceOpenFileError, WorkspaceOpenFolderReaderError, WorkspaceRemoveEntryError,
+    WorkspaceStatEntryError, WorkspaceStatFolderChildrenError, WorkspaceSyncError,
+    WorkspaceWatchEntryOneShotError,
 };
 
 use self::{store::FileUpdater, transactions::FdWriteStrategy};
@@ -657,13 +657,35 @@ impl WorkspaceOps {
             .await
     }
 
-    pub async fn save_and_sync_file_with_origin(
+    /// Persists the content of an editics collaborative document session
+    /// into the workspace file the document was opened from:
+    /// - Update the file in local and mark its editics origin (to better handle
+    ///   sync conflicts).
+    /// - Trigger an outbound sync.
+    ///
+    /// Notes:
+    /// - This operation errors out if the file is no longer accessible or is
+    ///   confined, as in this case the document should no longer be edited
+    ///   collaboratively!
+    /// - The local overwrite of the file content requires the file's update lock,
+    ///   which can be held for an arbitrary duration (typically when the file is
+    ///   opened in write mode in the mountpoint). Hence this operation errors out
+    ///   if the update lock cannot be acquired fast enough.
+    pub async fn editics_persist_document(
         &self,
         entry_id: VlobID,
-        origin: FileManifestOrigin,
+        timestamp: DateTime,
         content: &[u8],
-    ) -> Result<(), WorkspaceSaveAndSyncFileWithOriginError> {
-        transactions::save_and_sync_file_with_origin(self, entry_id, origin, content).await
+        update_lock_acquire_timeout: Duration,
+    ) -> Result<EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError> {
+        transactions::editics_persist_document(
+            self,
+            entry_id,
+            timestamp,
+            content,
+            update_lock_acquire_timeout,
+        )
+        .await
     }
 }
 
