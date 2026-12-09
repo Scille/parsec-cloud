@@ -15,7 +15,6 @@ from parsec.components.postgresql.account import PGAccountComponent
 from parsec.components.postgresql.async_enrollment import PGAsyncEnrollmentComponent
 from parsec.components.postgresql.auth import PGAuthComponent
 from parsec.components.postgresql.block import PGBlockComponent
-from parsec.components.postgresql.cryptpad import PGCryptpadComponent
 from parsec.components.postgresql.events import PGEventsComponent, event_bus_factory
 from parsec.components.postgresql.handler import asyncpg_pool_factory
 from parsec.components.postgresql.invite import PGInviteComponent
@@ -57,7 +56,6 @@ async def components_factory(
                 async_enrollment = PGAsyncEnrollmentComponent(pool=pool, config=config)
                 auth = PGAuthComponent(pool=pool, event_bus=event_bus, config=config)
                 block = PGBlockComponent(pool=pool, blockstore=blockstore)
-                cryptpad = PGCryptpadComponent(pool=pool, config=config)
                 events = PGEventsComponent(pool=pool, config=config, event_bus=event_bus)
                 invite = PGInviteComponent(pool=pool, config=config)
                 organization = PGOrganizationComponent(pool=pool, webhooks=webhooks, config=config)
@@ -77,7 +75,6 @@ async def components_factory(
                         "auth": auth,
                         "block": block,
                         "blockstore": blockstore,
-                        "cryptpad": cryptpad,
                         "editics": editics,
                         "event_bus": event_bus,
                         "events": events,
