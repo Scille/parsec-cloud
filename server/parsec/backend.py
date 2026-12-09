@@ -31,7 +31,6 @@ from parsec.components.async_enrollment import BaseAsyncEnrollmentComponent
 from parsec.components.auth import BaseAuthComponent
 from parsec.components.block import BaseBlockComponent
 from parsec.components.blockstore import BaseBlockStoreComponent
-from parsec.components.cryptpad import BaseCryptpadComponent
 from parsec.components.editics import EditicsComponent
 from parsec.components.events import BaseEventsComponent, EventBus
 from parsec.components.invite import BaseInviteComponent
@@ -83,7 +82,6 @@ async def backend_factory(config: BackendConfig) -> AsyncGenerator[Backend, None
             auth=components["auth"],
             block=components["block"],
             blockstore=components["blockstore"],
-            cryptpad=components["cryptpad"],
             editics=components["editics"],
             event_bus=components["event_bus"],
             events=components["events"],
@@ -114,7 +112,6 @@ class Backend:
     auth: BaseAuthComponent
     block: BaseBlockComponent
     blockstore: BaseBlockStoreComponent
-    cryptpad: BaseCryptpadComponent
     editics: EditicsComponent
     events: BaseEventsComponent
     invite: BaseInviteComponent
@@ -140,7 +137,6 @@ class Backend:
             self.async_enrollment,
             self.block,
             self.blockstore,
-            self.cryptpad,
             self.events,
             self.invite,
             self.organization,
