@@ -1,28 +1,41 @@
 # Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
 
+import dataclasses as dt
 import json
-from contextlib import contextmanager
+from typing import Any
 
+import httpx
 import pytest
+
+from parsec.backend import Backend
+
+
+@dt.dataclass
+class WebhookEvent:
+    url: httpx.URL
+    payload: Any
+
+
+MOCK_WEBHOOK_URL = "https://example.com/webhooks"
+
+
+@dt.dataclass
+class MockWebhook:
+    transport: httpx.MockTransport
+    events: list[WebhookEvent]
 
 
 @pytest.fixture
-def webhook_spy(monkeypatch):
+def with_mock_webhook(backend: Backend) -> MockWebhook:
+    backend.config.webhook_url = MOCK_WEBHOOK_URL
     events = []
 
-    class MockedRep:
-        @property
-        def status(self):
-            return 200
+    async def handler(req: httpx.Request) -> httpx.Response:
+        req.url
+        events.append(WebhookEvent(url=req.url, payload=json.loads(await req.aread())))
+        return httpx.Response(status_code=200)
 
-    @contextmanager
-    def _mock_urlopen(req, **kwargs):
-        # Webhook are alway POST with utf-8 JSON body
-        assert req.method == "POST"
-        assert req.headers == {"Content-type": "application/json; charset=utf-8"}
-        cooked_data = json.loads(req.data.decode("utf-8"))
-        events.append((req.full_url, cooked_data))
-        yield MockedRep()
+    mocked_transport = httpx.MockTransport(handler)
+    backend.webhooks._http_client = httpx.AsyncClient(transport=mocked_transport)
 
-    monkeypatch.setattr("parsec.webhooks.urlopen", _mock_urlopen)
-    return events
+    return MockWebhook(mocked_transport, events)

@@ -354,7 +354,36 @@ impl DeviceLabel {
     fn str(&self) -> &str {
         self.0.as_ref()
     }
+
+    #[classmethod]
+    #[pyo3(name = "__get_pydantic_core_schema__")]
+    fn get_pydantic_core_schema<'py>(
+        cls: &Bound<'py, PyType>,
+        _source_type: &Bound<'_, PyType>,
+        _handler: &Bound<'py, PyAny>,
+        py: Python<'py>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        use crate::pydantic_support::{inner::CoreSchemaModule, str_like_validator};
+        let core_schema = CoreSchemaModule::new(py)?;
+
+        str_like_validator!(
+            core_schema,
+            cls,
+            // Indicate to pydantic that it just need to call `str(val)` to serialize the value
+            ser = core_schema.to_string_ser_schema()?,
+            // Use constructor to deserialize the value
+            der = cls,
+            py
+        )
+    }
 }
+
+crate::pydantic_support::pydantic_json_schema!(
+    DeviceLabel,
+    type = "string",
+    description = "The label of a device",
+    examples = ["Alice Device"]
+);
 
 crate::binding_utils::gen_py_wrapper_class_for_id!(
     DeviceID,

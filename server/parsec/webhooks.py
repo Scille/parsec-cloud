@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 from base64 import b64encode
-from typing import Annotated
+from typing import Literal
 
 import httpx
-from pydantic import BaseModel, PlainSerializer
+from fastapi.routing import APIRouter
+from pydantic import BaseModel
 
 from parsec._parsec import (
     DateTime,
@@ -26,20 +27,28 @@ from parsec.logging import get_logger
 
 logger = get_logger()
 
-
-OrganizationIDField = Annotated[OrganizationID, PlainSerializer(lambda x: x.str, return_type=str)]
-DeviceIDField = Annotated[DeviceID, PlainSerializer(lambda x: x.str, return_type=str)]
-DeviceLabelField = Annotated[DeviceLabel, PlainSerializer(lambda x: x.str, return_type=str)]
+webhooks_router = APIRouter()
 
 
-class OrganizationBootstrapWebhook(BaseModel):
-    model_config = {"arbitrary_types_allowed": True}
+class WebhookData(BaseModel):
+    type: str
 
-    organization_id: OrganizationIDField
-    device_id: DeviceIDField
-    device_label: DeviceLabelField
+
+class OrganizationBootstrapWebhook(WebhookData):
+    type: Literal["organization-bootstrapped"] = "organization-bootstrapped"  # type: ignore[reportIncompatibleVariableOverride]
+    organization_id: OrganizationID
+    device_id: DeviceID
+    device_label: DeviceLabel
     human_email: EmailAddress
     human_label: str
+
+
+@webhooks_router.post("organization-bootstrapped")
+def organization_bootstrapped(body: OrganizationBootstrapWebhook):
+    """
+    When an organization is bootstrapped we'll send you a POST request with this data to the URL that you configured in `PARSEC_WEBHOOK_URL`
+    """
+    pass
 
 
 class WebhooksComponent:
@@ -72,14 +81,8 @@ class WebhooksComponent:
                 content=data,
                 headers={"Content-Type": "application/json; charset=utf-8"},
             )
-            if not ret.is_success:
-                logger.warning(
-                    "webhook bad return status",
-                    url=self._config.webhook_url,
-                    data=data,
-                    return_status=ret.status_code,
-                )
-        except OSError as exc:
+            ret.raise_for_status()
+        except (httpx.HTTPError, OSError) as exc:
             logger.warning(
                 "webhook failure",
                 url=self._config.webhook_url,

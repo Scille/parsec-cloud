@@ -28,6 +28,7 @@ from parsec.asgi.redirect import redirect_router
 from parsec.asgi.rpc import Backend, rpc_router
 from parsec.config import BackendConfig
 from parsec.logging import get_logger
+from parsec.webhooks import webhooks_router
 
 logger = get_logger()
 
@@ -223,6 +224,7 @@ def app_factory(
         title="Parsec Server",
         version=parsec_version,
         openapi_tags=openapi_tags,
+        webhooks=webhooks_router,
     )
     app.add_middleware(
         CORSMiddleware,
