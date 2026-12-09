@@ -98,20 +98,26 @@ SELECT
 """
 )
 
-
-_q_get_vlob_at_version = Q(
+# Note this request unnest two parallel arrays ($vlob_ids and $versions)
+# and join against vlob_atom in a single query.
+# Using UNNEST (which turns array into rows) lets PostgreSQL match exact
+# (vlob_id, version) pairs using the (realm, vlob_id, version) index
+# without returning unwanted cross-product matches.
+_q_get_vlobs_at_versions = Q(
     f"""
 SELECT
-    key_index,
-    version,
-    created_on,
-    blob,
+    vlob_atom.vlob_id,
+    vlob_atom.key_index,
+    vlob_atom.version,
+    vlob_atom.created_on,
+    vlob_atom.blob,
     {q_device(select="device_id", _id="vlob_atom.author")} AS author  -- noqa: LT14
-FROM vlob_atom
-WHERE
-    realm = $realm_internal_id
-    AND vlob_id = $vlob_id
-    AND version = $version
+FROM UNNEST($vlob_ids::UUID[], $versions::INT[]) AS req (vlob_id, version)
+INNER JOIN vlob_atom
+    ON
+        vlob_atom.realm = $realm_internal_id
+        AND req.vlob_id = vlob_atom.vlob_id
+        AND req.version = vlob_atom.version
 """
 )
 
@@ -213,32 +219,43 @@ async def vlob_read_versions(
 
     # 2) Checks are good, we can retrieve the vlobs
 
-    output = []
-    for vlob_id, vlob_version in items:
-        if vlob_version < 1:
-            continue
-        row = await conn.fetchrow(
-            *_q_get_vlob_at_version(
-                realm_internal_id=realm_internal_id,
-                vlob_id=vlob_id,
-                version=vlob_version,
-            )
+    # Filter out invalid versions before performing any request
+    valid_items = [(vlob_id, vlob_version) for vlob_id, vlob_version in items if vlob_version >= 1]
+    if not valid_items:
+        return VlobReadResult(
+            items=[],
+            needed_common_certificate_timestamp=last_common_certificate_timestamp,
+            needed_realm_certificate_timestamp=last_realm_certificate_timestamp,
         )
+
+    vlob_ids, versions = zip(*valid_items)
+    rows = await conn.fetch(
+        *_q_get_vlobs_at_versions(
+            realm_internal_id=realm_internal_id,
+            vlob_ids=list(vlob_ids),
+            versions=list(versions),
+        )
+    )
+
+    # Note that vlobs and versions are retrieved in a single SQL request above and sorted here
+    # to preserve the (expected) original order in `vlobs`.
+    rows_by_key = {(VlobID.from_hex(row["vlob_id"]), row["version"]): row for row in rows}
+    output = []
+    for vlob_id, vlob_version in valid_items:
+        # Duplicate IDs in `items` list (if any) are included in the response
+        # as vlob_read_versions always behaved like that
+        row = rows_by_key.get((vlob_id, vlob_version))
+        # Missing items can be skipped (caller can assume is missing if not included in VlobReadResult items)
         if row is None:
             continue
-        key_index = row["key_index"]
-        vlob_author = DeviceID.from_hex(row["author"])
-        version = row["version"]
-        created_on = row["created_on"]
-        blob = row["blob"]
         output.append(
             (
                 vlob_id,
-                key_index,
-                vlob_author,
-                version,
-                created_on,
-                blob,
+                row["key_index"],
+                DeviceID.from_hex(row["author"]),
+                row["version"],
+                row["created_on"],
+                row["blob"],
             )
         )
 
