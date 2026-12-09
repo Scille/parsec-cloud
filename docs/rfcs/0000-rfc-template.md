@@ -52,7 +52,7 @@
 > What known risks exist? What factors may complicate your project?
 > Include: security, complexity, compatibility, latency, service immaturity, lack of team expertise, etc.
 
-## Remarks & open questions
+## Remarks & Open Questions
 
 > Highlight the biggest open questions. After going through everything,
 > it can be helpful for the reader to be reminded of where his attention can be most valuable.
