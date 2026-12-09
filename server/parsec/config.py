@@ -362,7 +362,7 @@ class BackendConfig:
 
     advisory_device_file_protection: tuple[AdvisoryDeviceFileProtection, ...] = ()
 
-    organization_bootstrap_webhook_url: str | None = None
+    webhook_url: str | None = None
     organization_spontaneous_bootstrap: bool = False
     organization_initial_active_users_limit: ActiveUsersLimit = field(
         default_factory=lambda: ActiveUsersLimit.NO_LIMIT

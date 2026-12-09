@@ -97,7 +97,7 @@ def backend_config(
         administration_token="s3cr3t",
         fake_account_password_algorithm_seed=SecretKey(b"F" * 32),
         organization_spontaneous_bootstrap=False,
-        organization_bootstrap_webhook_url=None,
+        webhook_url=None,
         backend_mocked_data=backend_mocked_data,
         email_rate_limit_cooldown_delay=60,
         email_rate_limit_max_per_hour=3,
