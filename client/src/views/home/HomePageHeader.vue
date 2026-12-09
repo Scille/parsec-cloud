@@ -297,6 +297,7 @@ const emits = defineEmits<{
   cursor: pointer;
   position: relative;
   overflow: hidden;
+  -webkit-app-region: no-drag;
 
   &:hover {
     --background-hover: none;

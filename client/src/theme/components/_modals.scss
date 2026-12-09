@@ -641,6 +641,13 @@ ion-modal {
   }
 }
 
+// Modals with a full gradient background
+ion-modal:has(.final-step, .created-page, .creation-page) {
+  &::part(content) {
+    border: none;
+  }
+}
+
 .choose-authentication-modal {
   --width: 43.5rem;
 }
@@ -690,6 +697,10 @@ ion-modal {
     justify-content: center;
     background: linear-gradient(113deg, ms.color('surface-gradient-from') -1.49%, ms.color('surface-gradient-to') 100%);
 
+    body.ms-theme-dark & {
+      background: linear-gradient(113deg, ms.color('surface-brand-default-subtle-pressed') -1.49%, ms.color('surface-base-page') 100%);
+    }
+
     @include ms.responsive-breakpoint('sm') {
       padding: ms.spacing('padding-5xl') ms.spacing('padding-3xl') 6rem;
       height: 100vh;
@@ -736,6 +747,8 @@ ion-modal {
       width: auto;
       position: relative;
       z-index: 3;
+      --color: #{ms.color('text-brand-default')};
+      --color-hover: #{ms.color('text-brand-default')};
 
       @include ms.responsive-breakpoint('sm') {
         width: 100%;
@@ -745,7 +758,6 @@ ion-modal {
         border-radius: ms.radius('lg');
         --background-hover: #{ms.color('surface-neutral-default-subtle-hover')};
         font-size: 1rem;
-        color: ms.color('text-brand-default');
         background: ms.color('surface-base-default');
       }
     }

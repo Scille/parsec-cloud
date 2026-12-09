@@ -181,14 +181,15 @@
     </div>
     <ion-button
       slot="footer"
-      class="create-folder-button button-default"
+      fill="outline"
+      class="create-folder-button color-secondary"
       @click="createNewFolder()"
       :disabled="isCreatingFolder"
       v-if="isLargeDisplay"
     >
       <ms-image
         :image="NewFolder"
-        class="button-icon"
+        class="button-icon button-icon-left"
       />
       {{ $msTranslate('FoldersPage.createFolder') }}
     </ion-button>
@@ -606,32 +607,10 @@ async function cancel(): Promise<boolean> {
   position: absolute;
   left: 1.5rem;
   bottom: 1.5rem;
-  background: ms.color('surface-base-page-secondary');
-  border: ms.border('thin') solid ms.color('border-neutral-default-subtle-hover');
-  color: ms.color('text-base-body');
-  cursor: pointer;
-  border-radius: ms.radius('lg');
   z-index: 20;
-  transition:
-    background 0.2s ease,
-    box-shadow 0.2s ease;
 
   .button-icon {
-    width: 1.125rem;
-    margin-right: 0.5rem;
     --fill-color: #{ms.color('text-base-body')};
-  }
-
-  &::part(native) {
-    background: none;
-    --background-hover: none;
-    padding: ms.spacing('padding-lg') ms.spacing('padding-3xl');
-    border-color: ms.color('border-elevated-subtle');
-  }
-
-  &:hover {
-    background: ms.color('surface-disabled-default');
-    box-shadow: ms.shadow('input');
   }
 }
 
