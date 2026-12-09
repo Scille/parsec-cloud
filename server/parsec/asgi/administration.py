@@ -899,7 +899,7 @@ async def administration_organization_sequester_services(
 
 class SequesterServiceConfigInStorage(BaseModel):
     model_config = ConfigDict(strict=True)
-    type: Literal["storage"]
+    type: Literal["storage"] = "storage"
 
     @property
     def cooked(self) -> SequesterServiceConfig:
@@ -908,7 +908,7 @@ class SequesterServiceConfigInStorage(BaseModel):
 
 class SequesterServiceConfigInWebhook(BaseModel):
     model_config = ConfigDict(strict=True)
-    type: Literal["webhook"]
+    type: Literal["webhook"] = "webhook"
     webhook_url: str
 
     @property

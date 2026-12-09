@@ -7,7 +7,7 @@ from collections.abc import Buffer
 from enum import Enum, auto
 from typing import Annotated, Final
 
-from pydantic import GetPydanticSchema, PlainSerializer, PlainValidator
+from pydantic import Field, GetPydanticSchema, PlainSerializer, PlainValidator
 from pydantic_core.core_schema import (
     chain_schema,
     is_instance_schema,
@@ -160,5 +160,12 @@ def base64_bytes_serializer(val: Buffer) -> str:
 
 # TODO: Move annotations to rust code
 Base64BytesField = Annotated[
-    bytes, PlainValidator(base64_bytes_validator), PlainSerializer(base64_bytes_serializer)
+    bytes,
+    PlainValidator(base64_bytes_validator),
+    PlainSerializer(base64_bytes_serializer),
+    Field(
+        description="Data in base64",
+        examples=["SGVsbG8gd29ybGQK"],
+        json_schema_extra={"type": "string"},
+    ),
 ]

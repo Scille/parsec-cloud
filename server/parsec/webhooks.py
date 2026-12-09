@@ -7,6 +7,7 @@ from base64 import b64encode
 from typing import Literal
 
 import httpx
+import pydantic
 from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
@@ -24,6 +25,7 @@ from parsec._parsec import (
 from parsec.components.sequester import RejectedBySequesterService, SequesterServiceUnavailable
 from parsec.config import BackendConfig
 from parsec.logging import get_logger
+from parsec.types import Base64BytesField
 
 logger = get_logger()
 
@@ -43,10 +45,45 @@ class OrganizationBootstrapWebhook(WebhookData):
     human_label: str
 
 
-@webhooks_router.post("organization-bootstrapped")
+@webhooks_router.post("organization-bootstrapped", tags=["Webhooks"])
 def organization_bootstrapped(body: OrganizationBootstrapWebhook):
     """
     When an organization is bootstrapped we'll send you a POST request with this data to the URL that you configured in `PARSEC_WEBHOOK_URL`
+    """
+    pass
+
+
+class SequesterVlobCreateOrUpdate(WebhookData):
+    type: Literal["vlob_create_or_update"] = "vlob_create_or_update"  # type: ignore[reportIncompatibleVariableOverride]
+    author: DeviceID
+    content: Base64BytesField
+    key_index: int
+    organization_id: OrganizationID
+    realm_id: VlobID
+    service_id: SequesterServiceID
+    timestamp: DateTime
+    version: int
+    vlob_id: VlobID
+
+
+class SequesterWebhookUnauthorizedRep(BaseModel):
+    reason: str | None
+
+
+@webhooks_router.post(
+    "vlob-create-or-update",
+    tags=["Sequester", "Webhooks"],
+    responses={
+        200: {"description": "The service accept the Vlob"},
+        400: {
+            "model": SequesterWebhookUnauthorizedRep,
+            "description": "The service reject the Vlob",
+        },
+    },
+)
+def sequester_vlob_create_or_update(body: SequesterVlobCreateOrUpdate):
+    """
+    When a Vlob is created or updated, we will send a POST request with this data to the URL of configured Webhook Sequester for the given organization.
     """
     pass
 
@@ -82,7 +119,7 @@ class WebhooksComponent:
                 headers={"Content-Type": "application/json; charset=utf-8"},
             )
             ret.raise_for_status()
-        except (httpx.HTTPError, OSError) as exc:
+        except httpx.HTTPError as exc:
             logger.warning(
                 "webhook failure",
                 url=self._config.webhook_url,
@@ -107,31 +144,36 @@ class WebhooksComponent:
         try:
             ret = await self._http_client.post(
                 webhook_url,
-                params={
-                    "type": "vlob_create_or_update",
-                    "service_id": service_id.hex,
-                    "organization_id": organization_id.str,
-                    "author": author.hex,
-                    "realm_id": realm_id.hex,
-                    "vlob_id": vlob_id.hex,
-                    "key_index": key_index,
-                    "version": version,
-                    "timestamp": timestamp.to_rfc3339(),
-                },
-                content=blob,
+                content=SequesterVlobCreateOrUpdate(
+                    author=author,
+                    content=blob,
+                    key_index=key_index,
+                    organization_id=organization_id,
+                    realm_id=realm_id,
+                    service_id=service_id,
+                    timestamp=timestamp,
+                    version=version,
+                    vlob_id=vlob_id,
+                ).model_dump_json(),
             )
+
+        except httpx.HTTPError as exc:
+            logger.warning(
+                "Cannot reach webhook server",
+                organization_id=organization_id.str,
+                service_id=service_id.hex,
+                exc_info=exc,
+            )
+            return SequesterServiceUnavailable(
+                service_id=service_id,
+            )
+        else:
             if ret.status_code == 400:
                 raw_body = await ret.aread()
                 try:
-                    match json.loads(raw_body):
-                        case {"reason": str() as reason}:
-                            pass
-                        case {} | {"reason": None}:
-                            reason = None
-                        case _:
-                            raise ValueError
-
-                except (json.JSONDecodeError, ValueError):
+                    data = SequesterWebhookUnauthorizedRep.model_validate_json(raw_body)
+                    reason = data.reason
+                except pydantic.ValidationError:
                     logger.warning(
                         "Invalid rejection reason body returned by webhook",
                         organization_id=organization_id.str,
@@ -151,17 +193,6 @@ class WebhooksComponent:
                 return SequesterServiceUnavailable(
                     service_id=service_id,
                 )
-
-        except OSError as exc:
-            logger.warning(
-                "Cannot reach webhook server",
-                organization_id=organization_id.str,
-                service_id=service_id.hex,
-                exc_info=exc,
-            )
-            return SequesterServiceUnavailable(
-                service_id=service_id,
-            )
 
     async def sequester_service_on_realm_rotate_key(
         self,
