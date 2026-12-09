@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import json
-from base64 import b64encode
 from typing import Literal
 
 import httpx
@@ -84,6 +82,39 @@ class SequesterWebhookUnauthorizedRep(BaseModel):
 def sequester_vlob_create_or_update(body: SequesterVlobCreateOrUpdate):
     """
     When a Vlob is created or updated, we will send a POST request with this data to the URL of configured Webhook Sequester for the given organization.
+    """
+    pass
+
+
+class SequesterRealmRotateKey(WebhookData):
+    type: Literal["realm_rotate_key"] = "realm_rotate_key"  # type: ignore[reportIncompatibleVariableOverride]
+    author: DeviceID
+    encryption_algorithm: SecretKeyAlgorithm
+    hash_algorithm: HashAlgorithm
+    key_canary: Base64BytesField
+    key_index: int
+    keys_bundle: Base64BytesField
+    keys_bundle_access: Base64BytesField
+    organization_id: OrganizationID
+    realm_id: VlobID
+    service_id: SequesterServiceID
+    timestamp: DateTime
+
+
+@webhooks_router.post(
+    "realm-rotate-key",
+    tags=["Sequester", "Webhooks"],
+    responses={
+        200: {"description": "The service accept the key rotation"},
+        400: {
+            "model": SequesterWebhookUnauthorizedRep,
+            "description": "The service reject the key rotation",
+        },
+    },
+)
+def sequester_realm_rotate_key(body: SequesterRealmRotateKey):
+    """
+    When a key rotation happens, we will send a POST request with this data to the URL of configured Webhook Sequester for the given organization.
     """
     pass
 
@@ -213,33 +244,37 @@ class WebhooksComponent:
         try:
             ret = await self._http_client.post(
                 webhook_url,
-                params={
-                    "type": "realm_rotate_key",
-                    "service_id": service_id.hex,
-                    "organization_id": organization_id.str,
-                    "author": author.hex,
-                    "timestamp": timestamp.to_rfc3339(),
-                    "realm_id": realm_id.hex,
-                    "key_index": key_index,
-                    "encryption_algorithm": encryption_algorithm.str,
-                    "hash_algorithm": hash_algorithm.str,
-                    "key_canary": b64encode(key_canary),
-                    "keys_bundle": b64encode(keys_bundle),
-                    "keys_bundle_access": b64encode(keys_bundle_access),
-                },
+                content=SequesterRealmRotateKey(
+                    author=author,
+                    encryption_algorithm=encryption_algorithm,
+                    hash_algorithm=hash_algorithm,
+                    key_canary=key_canary,
+                    key_index=key_index,
+                    keys_bundle=keys_bundle,
+                    keys_bundle_access=keys_bundle_access,
+                    organization_id=organization_id,
+                    realm_id=realm_id,
+                    service_id=service_id,
+                    timestamp=timestamp,
+                ).model_dump_json(),
             )
+        except httpx.HTTPError as exc:
+            logger.warning(
+                "Cannot reach webhook server",
+                organization_id=organization_id.str,
+                service_id=service_id.hex,
+                exc_info=exc,
+            )
+            return SequesterServiceUnavailable(
+                service_id=service_id,
+            )
+        else:
             if ret.status_code == 400:
                 raw_body = await ret.aread()
                 try:
-                    match json.loads(raw_body):
-                        case {"reason": str() as reason}:
-                            pass
-                        case {} | {"reason": None}:
-                            reason = None
-                        case _:
-                            raise ValueError
-
-                except (json.JSONDecodeError, ValueError):
+                    data = SequesterWebhookUnauthorizedRep.model_validate_json(raw_body)
+                    reason = data.reason
+                except pydantic.ValidationError:
                     logger.warning(
                         "Invalid rejection reason body returned by webhook",
                         organization_id=organization_id.str,
@@ -259,17 +294,6 @@ class WebhooksComponent:
                 return SequesterServiceUnavailable(
                     service_id=service_id,
                 )
-
-        except OSError as exc:
-            logger.warning(
-                "Cannot reach webhook server",
-                organization_id=organization_id.str,
-                service_id=service_id.hex,
-                exc_info=exc,
-            )
-            return SequesterServiceUnavailable(
-                service_id=service_id,
-            )
 
 
 class MockedWebhooksComponent(WebhooksComponent):
