@@ -2,6 +2,20 @@
 
 // `desktop-app-titlebar-*` is set once on <ion-app> (see App.vue).
 
+// Interactive elements stay clickable when they sit under the window drag region.
+.desktop-app-titlebar-macos,
+.desktop-app-titlebar-windows,
+.desktop-app-titlebar-linux {
+  ion-button,
+  ion-item[button],
+  button,
+  a,
+  input,
+  [role='button'] {
+    -webkit-app-region: no-drag;
+  }
+}
+
 // macOS
 .desktop-app-titlebar-macos {
   ion-backdrop {

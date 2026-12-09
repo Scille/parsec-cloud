@@ -170,7 +170,7 @@
           <ion-item
             button
             @click="onClick(FileAction.Delete)"
-            class="ion-no-padding list-group-item"
+            class="ion-no-padding list-group-item item-danger"
             v-if="!isReadOnly"
           >
             <ion-icon

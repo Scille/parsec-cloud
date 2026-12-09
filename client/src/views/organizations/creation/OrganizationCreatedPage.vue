@@ -112,16 +112,15 @@ defineEmits<{
   &-footer {
     .footer-button {
       width: auto;
+      --color: #{ms.color('text-brand-default')};
+      --color-hover: #{ms.color('text-brand-default')};
 
       @include ms.responsive-breakpoint('sm') {
         width: 100%;
       }
 
       &::part(native) {
-        border-radius: ms.radius('lg');
         --background-hover: #{ms.color('surface-neutral-default-subtle-hover')};
-        @include ms.font('label-lg-medium');
-        color: ms.color('text-brand-default');
         background: ms.color('surface-base-default');
       }
     }
