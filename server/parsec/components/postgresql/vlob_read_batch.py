@@ -98,9 +98,10 @@ SELECT
 )
 
 
-_q_get_latest_vlob = Q(
+_q_get_latest_vlobs = Q(
     f"""
-SELECT
+SELECT DISTINCT ON (vlob_id)
+    vlob_id,
     key_index,
     version,
     created_on,
@@ -109,16 +110,16 @@ SELECT
 FROM vlob_atom
 WHERE
     realm = $realm_internal_id
-    AND vlob_id = $vlob_id
-ORDER BY version DESC
-LIMIT 1
+    AND vlob_id = ANY($vlob_ids)
+ORDER BY vlob_id ASC, version DESC
 """
 )
 
 
-_q_get_vlob_at_timestamp = Q(
+_q_get_vlobs_at_timestamp = Q(
     f"""
-SELECT
+SELECT DISTINCT ON (vlob_id)
+    vlob_id,
     key_index,
     version,
     created_on,
@@ -127,11 +128,9 @@ SELECT
 FROM vlob_atom
 WHERE
     realm = $realm_internal_id
-    AND vlob_id = $vlob_id
-    AND vlob_id = $vlob_id
+    AND vlob_id = ANY($vlob_ids)
     AND created_on <= $timestamp
-ORDER BY version DESC
-LIMIT 1
+ORDER BY vlob_id ASC, version DESC
 """
 )
 
@@ -234,38 +233,48 @@ async def vlob_read_batch(
 
     # 2) Checks are good, we can retrieve the vlobs
 
+    if not vlobs:
+        return VlobReadResult(
+            items=[],
+            needed_common_certificate_timestamp=last_common_certificate_timestamp,
+            needed_realm_certificate_timestamp=last_realm_certificate_timestamp,
+        )
+
+    if at is None:
+        rows = await conn.fetch(
+            *_q_get_latest_vlobs(
+                realm_internal_id=realm_internal_id,
+                vlob_ids=vlobs,
+            )
+        )
+    else:
+        rows = await conn.fetch(
+            *_q_get_vlobs_at_timestamp(
+                realm_internal_id=realm_internal_id,
+                vlob_ids=vlobs,
+                timestamp=at,
+            )
+        )
+
+    # Note that vlobs are retrieved in a single SQL request above and sorted here
+    # to preserve the (expected) original order in `vlobs`.
+    rows_by_vlob_id = {VlobID.from_hex(row["vlob_id"]): row for row in rows}
     output = []
     for vlob_id in vlobs:
-        if at is None:
-            row = await conn.fetchrow(
-                *_q_get_latest_vlob(
-                    realm_internal_id=realm_internal_id,
-                    vlob_id=vlob_id,
-                )
-            )
-        else:
-            row = await conn.fetchrow(
-                *_q_get_vlob_at_timestamp(
-                    realm_internal_id=realm_internal_id,
-                    vlob_id=vlob_id,
-                    timestamp=at,
-                )
-            )
+        # Duplicate IDs in `vlobs` list (if any) are included in the response
+        # as vlob_read_batch always behaved like that
+        row = rows_by_vlob_id.get(vlob_id)
+        # Missing vlobs can be skipped (caller can assume is missing if not included in VlobReadResult items)
         if row is None:
             continue
-        key_index = row["key_index"]
-        vlob_author = DeviceID.from_hex(row["author"])
-        version = row["version"]
-        created_on = row["created_on"]
-        blob = row["blob"]
         output.append(
             (
                 vlob_id,
-                key_index,
-                vlob_author,
-                version,
-                created_on,
-                blob,
+                row["key_index"],
+                DeviceID.from_hex(row["author"]),
+                row["version"],
+                row["created_on"],
+                row["blob"],
             )
         )
 
