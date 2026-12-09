@@ -55,7 +55,7 @@ class WebhooksComponent:
         human_email: EmailAddress,
         human_label: str,
     ) -> None:
-        if not self._config.organization_bootstrap_webhook_url:
+        if not self._config.webhook_url:
             return
 
         data = OrganizationBootstrapWebhook(
@@ -68,21 +68,21 @@ class WebhooksComponent:
 
         try:
             ret = await self._http_client.post(
-                self._config.organization_bootstrap_webhook_url,
+                self._config.webhook_url,
                 content=data,
                 headers={"Content-Type": "application/json; charset=utf-8"},
             )
             if not ret.is_success:
                 logger.warning(
                     "webhook bad return status",
-                    url=self._config.organization_bootstrap_webhook_url,
+                    url=self._config.webhook_url,
                     data=data,
                     return_status=ret.status_code,
                 )
         except OSError as exc:
             logger.warning(
                 "webhook failure",
-                url=self._config.organization_bootstrap_webhook_url,
+                url=self._config.webhook_url,
                 data=data,
                 exc_info=exc,
             )

@@ -355,16 +355,15 @@ reservation and change the bootstrap token)
 """,
 )
 @click.option(
-    "--organization-bootstrap-webhook",
-    envvar="PARSEC_ORGANIZATION_BOOTSTRAP_WEBHOOK",
+    "--webhook-url",
+    envvar="PARSEC_WEBHOOK_URL",
     show_envvar=True,
     metavar="URL",
-    help="""URL to notify 3rd party service that a new organization has been bootstrapped.
+    help="""
+    URL to notify 3rd party service about server events (organization bootstrapped, ...)
 
-Each time an organization is bootstrapped, an HTTP POST will be send to the URL
-with an `application/json` body with the following fields:
-organization_id, device_id, device_label (can be null), human_email (can be null), human_label (can be null)
-""",
+    The server will send a JSON payload to the configured URL, for more information read the OpenAPI specification about webhook events.
+    """,
 )
 @click.option(
     "--organization-initial-active-users-limit",
@@ -665,7 +664,7 @@ async def run_cmd(
     openbao_transit_mount_path: str,
     openbao_auths: list[OpenBaoAuthConfig] | None,
     spontaneous_organization_bootstrap: bool,
-    organization_bootstrap_webhook: str | None,
+    webhook_url: str | None,
     organization_initial_active_users_limit: int | None,
     organization_initial_user_profile_outsider_allowed: bool,
     organization_initial_realm_deletion_min_archiving_period: int,
@@ -769,7 +768,7 @@ async def run_cmd(
             cryptpad_config=cryptpad_config,
             openbao_config=openbao_config,
             scws_config=scws_config,
-            organization_bootstrap_webhook_url=organization_bootstrap_webhook,
+            webhook_url=webhook_url,
             organization_spontaneous_bootstrap=spontaneous_organization_bootstrap,
             x509_trust_anchor=trusted_x509_root_dir,
             organization_initial_active_users_limit=ActiveUsersLimit.limited_to(
