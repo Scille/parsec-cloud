@@ -24,7 +24,7 @@ from tests.common.utils import generate_new_device_certificates, generate_new_us
 from tests.common.webhook import MOCK_WEBHOOK_URL, MockWebhook, WebhookEvent
 
 
-async def test_organization_bootstrap_webhook(backend: Backend, with_mock_webhook: MockWebhook):
+async def test_webhook_ok(backend: Backend, with_mock_webhook: MockWebhook):
     now = DateTime.now()
     org_id = OrganizationID("webhook")
     access_token = await backend.organization.create(now, org_id)
