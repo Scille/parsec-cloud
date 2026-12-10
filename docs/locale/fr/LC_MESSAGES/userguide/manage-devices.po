@@ -6,17 +6,16 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Parsec 3.0.0-rc.1+dev\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-05-04 12:43+0200\n"
+"POT-Creation-Date: 2026-12-11 09:09+0000\n"
 "PO-Revision-Date: 2026-05-04 12:44+0200\n"
 "Last-Translator: Marcos Medrano <marcos.medrano@scille.fr>\n"
-"Language-Team: fr <dev-parsec@scille.fr>\n"
 "Language: fr\n"
+"Language-Team: fr <dev-parsec@scille.fr>\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Plural-Forms: nplurals=2; plural=(n > 1);\n"
-"Generated-By: Babel 2.17.0\n"
-"X-Generator: Poedit 3.9\n"
+"Generated-By: Babel 2.18.0\n"
 
 #: ../../userguide/manage-devices.rst:6
 msgid "Manage your devices"
@@ -72,31 +71,31 @@ msgstr ""
 "<doc_userguide_recovery_files>` ou de désigner des :ref:`contacts de "
 "récupération <doc_userguide_recovery_contacts>`."
 
-#: ../../userguide/manage-devices.rst:30
+#: ../../userguide/manage-devices.rst:31
 msgid "Add a new device"
 msgstr "Ajouter un nouvel appareil"
 
-#: ../../userguide/manage-devices.rst:32
+#: ../../userguide/manage-devices.rst:33
 msgid "You can add a new device from your profile page."
 msgstr ""
 "Vous pouvez ajouter un nouvel appareil à partir de votre page de profil."
 
-#: ../../userguide/manage-devices.rst:34
+#: ../../userguide/manage-devices.rst:35
 msgid ""
 "Click on your name on the main menu (top-right) and select ``My devices``."
 msgstr ""
 "Cliquez sur votre nom dans le menu principal (en haut à droite) et "
 "sélectionnez ``Mes appareils``."
 
-#: ../../userguide/manage-devices.rst:35
+#: ../../userguide/manage-devices.rst:36
 msgid "In ``My devices`` tab, click ``+ Add a new device``."
 msgstr "Dans ``Mes appareils``, cliquez sur ``+ Ajouter un nouvel appareil``."
 
-#: ../../userguide/manage-devices.rst:37
+#: ../../userguide/manage-devices.rst:38
 msgid "Device invitation link"
 msgstr "Lien d'invitation à l'appareil"
 
-#: ../../userguide/manage-devices.rst:41
+#: ../../userguide/manage-devices.rst:42
 msgid ""
 "Send the link to your new device, either by email or by any other means. "
 "Always :ref:`verify the link <userguide-verify-parsec-link>`."
@@ -105,11 +104,11 @@ msgstr ""
 "moyens de communication. Toujours :ref:`vérifiez le lien <userguide-verify-"
 "parsec-link>`."
 
-#: ../../userguide/manage-devices.rst:46
+#: ../../userguide/manage-devices.rst:47
 msgid "If you do not trust the link, do not proceed."
 msgstr "Si vous n'avez pas confiance en le lien, ne continuez pas."
 
-#: ../../userguide/manage-devices.rst:48
+#: ../../userguide/manage-devices.rst:49
 msgid ""
 "Once the verification done, on the new device, you can simply click on the "
 "link to start Parsec. Otherwise, you can copy the link, start Parsec, paste "
@@ -123,7 +122,7 @@ msgstr ""
 "avez un lien Parsec ?`` et cliquer sur ``Continuer``. Ensuite, suivez les "
 "instructions pour effectuer l'échange de code entre vos appareils."
 
-#: ../../userguide/manage-devices.rst:55
+#: ../../userguide/manage-devices.rst:56
 msgid ""
 "Always keep an eye on both devices during the process and not let anyone "
 "interfere. This includes notably the step of copying the link to the new "
@@ -133,15 +132,15 @@ msgstr ""
 "laissez personne interférer. Cela inclut notamment l'étape de copie du lien "
 "vers le nouvel appareil."
 
-#: ../../userguide/manage-devices.rst:58
+#: ../../userguide/manage-devices.rst:59
 msgid "Adding a device"
 msgstr "Ajout d'un appareil"
 
-#: ../../userguide/manage-devices.rst:62
+#: ../../userguide/manage-devices.rst:63
 msgid "Your new device is ready to access Parsec!"
 msgstr "Votre nouvel appareil est prêt à accéder à Parsec !"
 
-#: ../../userguide/manage-devices.rst:66
+#: ../../userguide/manage-devices.rst:67
 msgid ""
 "If one of the codes to share is not present in the other's list, it means "
 "there is a very high probability you are victim of a `Man-in-the-middle "
@@ -152,11 +151,11 @@ msgstr ""
 "d'une attaque de type `Man-in-the-middle <https://fr.wikipedia.org/wiki/"
 "Attaque_de_l%27homme_du_milieu>`_."
 
-#: ../../userguide/manage-devices.rst:74
+#: ../../userguide/manage-devices.rst:75
 msgid "Recovery files"
 msgstr "Fichiers de récupération"
 
-#: ../../userguide/manage-devices.rst:76
+#: ../../userguide/manage-devices.rst:77
 msgid ""
 "A recovery file allows you to get back access to your data in case your "
 "forgot your password or lose your computer."
@@ -164,15 +163,15 @@ msgstr ""
 "Un fichier de récupération vous permet de récupérer l'accès à vos données si "
 "vous oubliez votre mot de passe ou perdez votre ordinateur."
 
-#: ../../userguide/manage-devices.rst:79
+#: ../../userguide/manage-devices.rst:80
 msgid "You will need:"
 msgstr "Vous aurez besoin :"
 
-#: ../../userguide/manage-devices.rst:81
+#: ../../userguide/manage-devices.rst:82
 msgid "the Recovery File, ending with `.psrk`"
 msgstr "un fichier de récupération qui se termine par `.psrk`"
 
-#: ../../userguide/manage-devices.rst:82
+#: ../../userguide/manage-devices.rst:83
 msgid ""
 "the Secret Key, a passphrase composed of letters and numbers separated by "
 "dashes."
@@ -180,7 +179,7 @@ msgstr ""
 "une clé secrète, une combinaison de lettres et de chiffres séparés par des "
 "tirets."
 
-#: ../../userguide/manage-devices.rst:84
+#: ../../userguide/manage-devices.rst:85
 msgid ""
 "The Secret Key is used to unlock the Recovery File and get access to your "
 "data."
@@ -188,7 +187,7 @@ msgstr ""
 "La clé secrète est utilisée pour déverrouiller le fichier et accéder à vos "
 "données."
 
-#: ../../userguide/manage-devices.rst:88
+#: ../../userguide/manage-devices.rst:89
 msgid ""
 "A recovery file is linked to a specific organization. If you have multiple "
 "organizations, you need to create multiple recovery files."
@@ -197,7 +196,7 @@ msgstr ""
 "plusieurs organisations, vous devrez créer plusieurs fichiers de "
 "récupération."
 
-#: ../../userguide/manage-devices.rst:93
+#: ../../userguide/manage-devices.rst:94
 msgid ""
 "If someone gets access to both the recovery file and the secret key, they "
 "can get full access to your data as if they were you. We **strongly** "
@@ -209,11 +208,11 @@ msgstr ""
 "recommandons **fortement** de les stocker séparément dans un endroit sûr. "
 "Ils sont aussi précieux and secrets que votre mot de passe."
 
-#: ../../userguide/manage-devices.rst:99
-msgid "Create a recovery files"
-msgstr "Créer un fichier de récupération"
+#: ../../userguide/manage-devices.rst:100
+msgid "Create recovery files"
+msgstr "Créer des fichiers de récupération"
 
-#: ../../userguide/manage-devices.rst:101
+#: ../../userguide/manage-devices.rst:102
 msgid ""
 "When you access your profile, in the ``Recovery file`` page, click on "
 "``Create a recovery file``."
@@ -221,21 +220,21 @@ msgstr ""
 "Quand vous accédez à votre profil, sur la page ``Fichier de récupération``, "
 "cliquez sur ``Créer un fichier de récupération``."
 
-#: ../../userguide/manage-devices.rst:103
+#: ../../userguide/manage-devices.rst:104
 msgid "Access your profile"
 msgstr "Accédez à votre profil"
 
-#: ../../userguide/manage-devices.rst:108
+#: ../../userguide/manage-devices.rst:109
 msgid "Create a recovery file"
 msgstr "Créer un fichier de récupération"
 
-#: ../../userguide/manage-devices.rst:113
+#: ../../userguide/manage-devices.rst:114
 msgid ""
 "You'll be able to download both the Recovery File and the Secret Key. Make "
 "sure to get them both."
 msgstr "Téléchargez le fichier et la clé secrète. Les deux sont essentiels."
 
-#: ../../userguide/manage-devices.rst:117
+#: ../../userguide/manage-devices.rst:118
 msgid ""
 "As mentioned before, these two files combined will allow someone to access "
 "your data. Store them separately and don't let someone access them."
@@ -244,44 +243,48 @@ msgstr ""
 "quelqu'un d'accéder à vos données. Stockez les séparément et ne laissez "
 "personne y avoir accès."
 
-#: ../../userguide/manage-devices.rst:120
+#: ../../userguide/manage-devices.rst:121
 msgid "Download the recovery file and passphrase"
 msgstr "Téléchargez le fichier de récupération et la clé secrète"
 
-#: ../../userguide/manage-devices.rst:129
-msgid "Use a recovery file to get back access"
-msgstr "Utiliser un fichier de récupération pour rétablir l'accès"
+#: ../../userguide/manage-devices.rst:130
+msgid "Use a recovery file to restore your access"
+msgstr "Utiliser un fichier de récupération pour rétablir votre accès"
 
-#: ../../userguide/manage-devices.rst:131
+#: ../../userguide/manage-devices.rst:132
 msgid ""
-"If you forget your password and you have both the Recovery File and the "
-"Secret Key, you can use them and gain access back."
+"If you lose your access and you have both the Recovery File and the Secret "
+"Key, you can use them and gain access back."
 msgstr ""
-"Si vous oubliez votre mot de passe et que vous avez en votre possession le "
-"fichier de récupération et la clé secrète, vous pouvez les importer pour "
-"récupérer l'accès à vos données."
+"Si vous perdez votre accès et que vous avez en votre possession le fichier "
+"de récupération et la clé secrète, vous pouvez les importer pour rétablir "
+"l'accès à vos données."
 
-#: ../../userguide/manage-devices.rst:134
-msgid "When trying to log in, click on ``Forgot your password?``."
-msgstr "Au moment de la connexion, cliquez sur ``Mot de passe oublié ?``."
+#: ../../userguide/manage-devices.rst:135
+msgid ""
+"Either click on ``I lost my access`` from the home page, or click on "
+"``Forgot your password?`` when trying to log in."
+msgstr ""
+"Cliquez soit sur ``J'ai perdu mon accès`` depuis la page d'accueil, soit sur "
+"``Mot de passe oublié`` sur la page de connexion."
 
-#: ../../userguide/manage-devices.rst:136
-#: ../../userguide/manage-devices.rst:148
-#: ../../userguide/manage-devices.rst:153
+#: ../../userguide/manage-devices.rst:137
+#: ../../userguide/manage-devices.rst:149
+#: ../../userguide/manage-devices.rst:154
 msgid "Click on password forgotten"
 msgstr "Cliquez sur mot de passe oublié"
 
-#: ../../userguide/manage-devices.rst:141
+#: ../../userguide/manage-devices.rst:142
 msgid ""
 "You will be able to import the Recovery File and type in the Secret Key."
 msgstr ""
 "Vous pouvez importer le fichier de récupération et entrer la clé secrète."
 
-#: ../../userguide/manage-devices.rst:143
+#: ../../userguide/manage-devices.rst:144
 msgid "Choose recovery device method"
-msgstr ""
+msgstr "Choisir la méthode de récupération"
 
-#: ../../userguide/manage-devices.rst:159
+#: ../../userguide/manage-devices.rst:160
 msgid ""
 "Once imported, Parsec will create a new device and you will be able to log "
 "into your organization by clicking ``Next``."

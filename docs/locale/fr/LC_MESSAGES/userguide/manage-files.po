@@ -6,7 +6,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: Parsec 3.2.5-a.0+dev\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-06-22 13:19+0200\n"
+"POT-Creation-Date: 2026-12-11 10:58+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: Parsec dev <dev-parsec@scille.fr>\n"
 "Language: fr\n"
@@ -15,7 +15,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.17.0\n"
+"Generated-By: Babel 2.18.0\n"
 
 #: ../../userguide/manage-files.rst:6
 msgid "Files and folders"
@@ -105,17 +105,32 @@ msgstr "Capture d'écran de la fenêtre d'import"
 #: ../../userguide/manage-files.rst:43
 msgid ""
 "When a file is imported, Parsec will start synchronizing it right away with "
-"the server. The cloud icon next to the file name indicates its "
-"synchronization status:"
+"the server. You can track the synchronization on the import window."
 msgstr ""
 "Quand un fichier est importé, Parsec commencera à le synchroniser avec le "
-"serveur. L'icône de nuage à côté du nom indique sont statut :"
+"serveur. Vous pouvez suivre la synchronisation sur la fenêtre d'import."
 
 #: ../../userguide/manage-files.rst:45
+msgid "synchronizing window screenshot"
+msgstr "Capture d'écran de la fenêtre d'import en synchronisation"
+
+#: ../../userguide/manage-files.rst:50
+msgid "synchronized window screenshot"
+msgstr "Capture d'écran de la fenêtre d'import synchronisée"
+
+#: ../../userguide/manage-files.rst:55
+msgid ""
+"On the file list, the cloud icon next to the file name indicates its "
+"synchronization status:"
+msgstr ""
+"Sur la liste des fichiers, l'icône de nuage à côté du nom indique son "
+"statut :"
+
+#: ../../userguide/manage-files.rst:57
 msgid "File/Folder has not yet been synchronized yet."
 msgstr "Le fichier/dossier n'est pas encore synchronisé."
 
-#: ../../userguide/manage-files.rst:51
+#: ../../userguide/manage-files.rst:63
 msgid ""
 "File/Folder has been fully synchronized with the server and is available to "
 "other users in the workspace."
@@ -123,15 +138,15 @@ msgstr ""
 "Le fichier/dossier a été synchronisé avec le serveur et est disponible pour "
 "les autres utilisateurs de l'espace"
 
-#: ../../userguide/manage-files.rst:58
+#: ../../userguide/manage-files.rst:70
 msgid "Working with files and folders"
 msgstr "Travailler avec des fichiers et dossiers"
 
-#: ../../userguide/manage-files.rst:61
+#: ../../userguide/manage-files.rst:73
 msgid "Creating a folder"
 msgstr "Créer un dossier"
 
-#: ../../userguide/manage-files.rst:63
+#: ../../userguide/manage-files.rst:75
 msgid ""
 "To create a new folder, simply click the ``New folder`` button, or right-"
 "click in an empty space in the file list to bring out the context menu and "
@@ -141,15 +156,35 @@ msgstr ""
 "clic droit sur un espace vide de la liste des fichiers pour afficher le menu "
 "contextuel et cliquez sur ``Nouveau dossier``"
 
-#: ../../userguide/manage-files.rst:65
+#: ../../userguide/manage-files.rst:77
 msgid "create folder screenshot"
 msgstr "Capture d'écran de la création de dossier"
 
-#: ../../userguide/manage-files.rst:70
+#: ../../userguide/manage-files.rst:82
+msgid "Creating files"
+msgstr "Créer des fichiers"
+
+#: ../../userguide/manage-files.rst:84
+msgid ""
+"To create a new file, simply click the ``New file`` button, or right-click "
+"in an empty space in the file list to bring out the context menu and click "
+"on the file type you wish to create. Available types are ``.docx``, ``."
+"xlsx``, ``.pptx``, and ``.txt``."
+msgstr ""
+"Pour créer un nouveau fichier, cliquez sur ``Nouveau fichier``, ou faites un "
+"clic droit sur un espace vide de la liste des fichiers pour afficher le menu "
+"contextuel et cliquez sur le type de fichier que vous souhaitez créer. Les "
+"types disponibles sont ``.docx``, ``.xlsx``, ``.pptx`` et ``.txt``."
+
+#: ../../userguide/manage-files.rst:86
+msgid "create file screenshot"
+msgstr "Capture d'écran de la création de fichier"
+
+#: ../../userguide/manage-files.rst:91
 msgid "Deleting files"
 msgstr "Supprimer des fichiers"
 
-#: ../../userguide/manage-files.rst:72
+#: ../../userguide/manage-files.rst:93
 msgid ""
 "Either right-click on a file and select ``Delete``, or select a file and "
 "click ``Delete`` in the action bar, and then answer ``Yes`` when asked for "
@@ -160,15 +195,15 @@ msgstr ""
 "d'action, puis répondre ``Oui`` quand une confirmation vous est demandée. "
 "Vous pouvez supprimer plusieurs fichiers simultanément."
 
-#: ../../userguide/manage-files.rst:74
+#: ../../userguide/manage-files.rst:95
 msgid "delete files screenshot"
 msgstr "Capture d'écran de la suppression de fichiers"
 
-#: ../../userguide/manage-files.rst:79
+#: ../../userguide/manage-files.rst:100
 msgid "Renaming files"
 msgstr "Renommer des fichiers"
 
-#: ../../userguide/manage-files.rst:81
+#: ../../userguide/manage-files.rst:102
 msgid ""
 "Either right-click on a file and select ``Rename``, or select a file and "
 "click ``Rename`` in the action bar. Enter the file's new name in the pop-up. "
@@ -179,15 +214,15 @@ msgstr ""
 "d'action, puis entrez le nouveau nom du fichier dans la fenêtre qui "
 "apparait. Vous ne pouvez renommer qu'un fichier à la fois."
 
-#: ../../userguide/manage-files.rst:83
+#: ../../userguide/manage-files.rst:104
 msgid "rename files screenshot"
 msgstr "Capture d'écran du renommage de fichiers"
 
-#: ../../userguide/manage-files.rst:88
+#: ../../userguide/manage-files.rst:109
 msgid "Copying files"
 msgstr "Copier des fichiers"
 
-#: ../../userguide/manage-files.rst:90
+#: ../../userguide/manage-files.rst:111
 msgid ""
 "Either right-click on a file and select ``Copy``, or select a file and click "
 "``Copy`` in the action bar. In the pop-up, select the folder you want to "
@@ -200,15 +235,15 @@ msgstr ""
 "apparait. Vous pouvez copier plusieurs fichiers à la fois. Vous ne pouvez "
 "copier des fichiers qu'à l'intérieur d'un même espace de travail."
 
-#: ../../userguide/manage-files.rst:92
+#: ../../userguide/manage-files.rst:113
 msgid "copy files screenshot"
 msgstr "Capture d'écran de la copie de fichiers"
 
-#: ../../userguide/manage-files.rst:97
+#: ../../userguide/manage-files.rst:118
 msgid "Moving files"
 msgstr "Déplacer des fichiers"
 
-#: ../../userguide/manage-files.rst:99
+#: ../../userguide/manage-files.rst:120
 msgid ""
 "Either right-click on a file and select ``Move``, or select a file and click "
 "``Move`` in the action bar. In the pop-up, select the folder you want to "
@@ -222,15 +257,15 @@ msgstr ""
 "Vous ne pouvez déplacer des fichiers qu'à l'intérieur d'un même espace de "
 "travail."
 
-#: ../../userguide/manage-files.rst:101
+#: ../../userguide/manage-files.rst:122
 msgid "move files screenshot"
 msgstr "Capture d'écran du déplacement des fichiers"
 
-#: ../../userguide/manage-files.rst:108
+#: ../../userguide/manage-files.rst:129
 msgid "Share a link to a file"
 msgstr "Partager un lien vers un fichier"
 
-#: ../../userguide/manage-files.rst:110
+#: ../../userguide/manage-files.rst:131
 msgid ""
 "You can securely share a link to a file with other users. Parsec ensures "
 "only users from the organization having access to the workspace will be able "
@@ -240,7 +275,7 @@ msgstr ""
 "Parsec s'assure que seuls les utilisateurs de l'organisation qui ont accès à "
 "l'espace contenant le fichier peuvent ouvrir le fichier."
 
-#: ../../userguide/manage-files.rst:112
+#: ../../userguide/manage-files.rst:133
 msgid ""
 "When a user clicks on the link, if they have the proper access and "
 "permissions, Parsec will open and point to the specific file."
@@ -248,7 +283,7 @@ msgstr ""
 "Quand un utilisateur clique sur le lien, s'il dispose des droits d'accès, "
 "Parsec s'ouvrira et pointera le fichier."
 
-#: ../../userguide/manage-files.rst:114
+#: ../../userguide/manage-files.rst:135
 msgid ""
 "In order to get a link to a file, either right-click on a file and select "
 "``Copy link``, or select a file and click ``Copy link`` in the action bar. "
@@ -261,15 +296,15 @@ msgstr ""
 "dans le presse-papier et vous pouvez le partager avec d'autres utilisateurs "
 "de l'espace (dans un email par exemple)."
 
-#: ../../userguide/manage-files.rst:116
+#: ../../userguide/manage-files.rst:137
 msgid "share file link screenshot"
 msgstr "Capture d'écran du lien de partager"
 
-#: ../../userguide/manage-files.rst:121
+#: ../../userguide/manage-files.rst:142
 msgid "File explorer integration"
 msgstr "Intégration avec l'explorateur de fichier"
 
-#: ../../userguide/manage-files.rst:123
+#: ../../userguide/manage-files.rst:144
 msgid ""
 "When you're logged-in to Parsec, your workspaces are available from the file "
 "explorer so you can access your data directly from your computer."
@@ -277,7 +312,7 @@ msgstr ""
 "Quand vous êtes connecté à Parsec, vos espaces de travail sont disponibles "
 "depuis votre explorateur de fichiers."
 
-#: ../../userguide/manage-files.rst:125
+#: ../../userguide/manage-files.rst:146
 msgid ""
 "Each workspace is exposed in a specific folder matching the workspace name. "
 "You can add, delete, rename or open files, or any other other operations "
@@ -289,7 +324,7 @@ msgstr ""
 "toute autre opération que vous feriez normalement, comme si l'espace n'était "
 "qu'un dossier quelconque sur votre ordinateur."
 
-#: ../../userguide/manage-files.rst:127
+#: ../../userguide/manage-files.rst:148
 msgid ""
 "Any operation performed in the file explorer will be automatically "
 "synchronized in Parsec."
@@ -297,7 +332,7 @@ msgstr ""
 "Toutes les opérations dans l'explorateur de fichier seront automatiquement "
 "synchronisées dans Parsec."
 
-#: ../../userguide/manage-files.rst:129
+#: ../../userguide/manage-files.rst:150
 msgid ""
 "If you logout or quit Parsec, your workspaces will no longer be accessible "
 "from the file explorer, until you log back in."
@@ -305,15 +340,15 @@ msgstr ""
 "Si vous vous déconnecter ou fermez Parsec, vos espaces de travail ne seront "
 "plus accessibles dans l'explorateur de fichiers, jusqu'à votre reconnexion."
 
-#: ../../userguide/manage-files.rst:131
+#: ../../userguide/manage-files.rst:152
 msgid "file explorer screenshot"
 msgstr "Capture d'écran de l'explorateur de fichier"
 
-#: ../../userguide/manage-files.rst:136
+#: ../../userguide/manage-files.rst:157
 msgid "Opening a file"
 msgstr "Ouvrir un fichier"
 
-#: ../../userguide/manage-files.rst:138
+#: ../../userguide/manage-files.rst:159
 msgid ""
 "When you open a file in Parsec, it will be downloaded and stored locally so "
 "files that you open often will not have to be downloaded again. Large files "
@@ -327,11 +362,11 @@ msgstr ""
 "longs à ouvrir. Si vous êtes hors-ligne, vous ne pourrez ouvrir que les "
 "fichiers que vous aviez téléchargés précédemment."
 
-#: ../../userguide/manage-files.rst:141
+#: ../../userguide/manage-files.rst:162
 msgid "Using an external application"
 msgstr "En utilisant une application externe"
 
-#: ../../userguide/manage-files.rst:143
+#: ../../userguide/manage-files.rst:164
 msgid ""
 "When you double-click on a file, it will be opened with the default "
 "application that is associated with the file type on your system. This is "
@@ -341,11 +376,11 @@ msgstr ""
 "l'application par défaut qui est associée à ce type de fichier sur votre "
 "système. Cette application est choisie par votre système, et non par Parsec."
 
-#: ../../userguide/manage-files.rst:146
+#: ../../userguide/manage-files.rst:167
 msgid "Using Parsec preview"
 msgstr "En utilisant la visualisation de fichiers de Parsec"
 
-#: ../../userguide/manage-files.rst:148
+#: ../../userguide/manage-files.rst:169
 msgid ""
 "Some files can be displayed directly in Parsec without using an external "
 "application. The preview is available to all users of a workspace, by "
@@ -356,11 +391,11 @@ msgstr ""
 "utilisateurs d'un espace de travail, en sélectionnant ``Aperçu`` dans le "
 "menu de fichier."
 
-#: ../../userguide/manage-files.rst:150
+#: ../../userguide/manage-files.rst:171
 msgid "Context menu preview"
 msgstr "Menu contextuel aperçu"
 
-#: ../../userguide/manage-files.rst:154
+#: ../../userguide/manage-files.rst:175
 msgid ""
 "If the file type is supported (see below), Parsec will display a preview of "
 "it. While this preview does not allow you to make any change, and may lack "
@@ -373,51 +408,47 @@ msgstr ""
 "applications externes. Il s'agit de la manière la plus sécurisée d'ouvrir un "
 "fichier, puisque ceux-ci ne sortiront pas de Parsec."
 
-#: ../../userguide/manage-files.rst:156
+#: ../../userguide/manage-files.rst:177
 msgid "PDF viewer screenshot"
 msgstr "Capture d'écran de la visualisation de PDF"
 
-#: ../../userguide/manage-files.rst:160
-msgid ""
-"Parsec preview is limited to files with size inferior to 15MB. The following "
-"file formats are supported:"
-msgstr ""
-"La visualisation est limitée aux fichiers d'une taille inférieure à 15Mo. "
-"Les formats suivants sont supportés :"
+#: ../../userguide/manage-files.rst:181 ../../userguide/manage-files.rst:217
+msgid "The following file formats are supported:"
+msgstr "Les types de fichiers suivants sont supportés :"
 
-#: ../../userguide/manage-files.rst:162
+#: ../../userguide/manage-files.rst:183
 msgid "PDF"
 msgstr "PDF"
 
-#: ../../userguide/manage-files.rst:163 ../../userguide/manage-files.rst:200
+#: ../../userguide/manage-files.rst:184 ../../userguide/manage-files.rst:219
 msgid "Documents: DOCX (Microsoft Word), ODT (OpenOffice)"
 msgstr "Documents : DOCX (Microsoft Word), ODT (OpenOffice)"
 
-#: ../../userguide/manage-files.rst:164 ../../userguide/manage-files.rst:201
+#: ../../userguide/manage-files.rst:185 ../../userguide/manage-files.rst:220
 msgid "Spreadsheet: XLSX (Microsoft Excel), XLS, ODS (OpenOffice)"
 msgstr "Feuille de calcul: XLSX (Microsoft Excel), XLS, ODS (OpenOffice)"
 
-#: ../../userguide/manage-files.rst:165 ../../userguide/manage-files.rst:202
+#: ../../userguide/manage-files.rst:186 ../../userguide/manage-files.rst:221
 msgid "Presentation: PPTX (Microsoft Powerpoint), ODP (OpenOffice)"
 msgstr "Présentation : PPTX (Microsoft Powerpoint), ODP (OpenOffice)"
 
-#: ../../userguide/manage-files.rst:166 ../../userguide/manage-files.rst:203
+#: ../../userguide/manage-files.rst:187 ../../userguide/manage-files.rst:222
 msgid "Plain Text and Code file formats: TXT, MD, CSV, RST, JSON..."
 msgstr "Fichiers Texte et Code : TXT, MD, CSV, RST, JSON..."
 
-#: ../../userguide/manage-files.rst:167
-msgid "Audio: MP3, OGG, WAV"
-msgstr "Audio : MP3, OGG, WAV"
+#: ../../userguide/manage-files.rst:188
+msgid "Audio: MP3, OGG, WAV, FLAC, AAC, M4A, OPUS, OGA"
+msgstr "Audio : MP3, OGG, WAV, FLAC, AAC, M4A, OPUS, OGA"
 
-#: ../../userguide/manage-files.rst:168
-msgid "Video: MP4, WEBM"
-msgstr "Vidéo : MP4, WEBM"
+#: ../../userguide/manage-files.rst:189
+msgid "Video: MP4, WEBM, MPEG, MOV, MKV"
+msgstr "Vidéo : MP4, WEBM, MPEG, MOV, MKV"
 
-#: ../../userguide/manage-files.rst:169
-msgid "Images: PNG, JPG, JPEG, WEBP, GIF"
-msgstr "Images : PNG, JPG, JPEG, WEBP, GIF"
+#: ../../userguide/manage-files.rst:190
+msgid "Images: PNG, JPG, JPEG, WEBP, GIF, SVG, BMP, AVIF"
+msgstr "Images : PNG, JPG, JPEG, WEBP, GIF, SVG, BMP, AVIF"
 
-#: ../../userguide/manage-files.rst:171
+#: ../../userguide/manage-files.rst:192
 msgid ""
 "On the desktop app, Parsec preview can be disabled in the application "
 "settings."
@@ -425,15 +456,15 @@ msgstr ""
 "La visualisation peut être désactivée dans les paramètres de l'application "
 "de bureau."
 
-#: ../../userguide/manage-files.rst:173
+#: ../../userguide/manage-files.rst:194
 msgid "Disable viewers screenshot"
 msgstr "Désactiver la visualisation de fichiers"
 
-#: ../../userguide/manage-files.rst:180
+#: ../../userguide/manage-files.rst:201
 msgid "File editing in Parsec"
 msgstr "Éditer un fichier dans Parsec"
 
-#: ../../userguide/manage-files.rst:182
+#: ../../userguide/manage-files.rst:203
 msgid ""
 "Some files can be edited directly in Parsec without using an external "
 "application."
@@ -441,7 +472,7 @@ msgstr ""
 "Certains fichiers peuvent être édités directement dans Parsec sans passer "
 "par une application externe."
 
-#: ../../userguide/manage-files.rst:184
+#: ../../userguide/manage-files.rst:205
 msgid ""
 "The editor is available to **Owners**, **Managers** and **Contributors** of "
 "a workspace, by clicking on ``Edit`` in the file menu, clicking the file "
@@ -452,30 +483,22 @@ msgstr ""
 "menu d'un fichier, en cliquant sur son nom, ou en double-cliquant sur le "
 "fichier."
 
-#: ../../userguide/manage-files.rst:186
+#: ../../userguide/manage-files.rst:207
 msgid "Context menu edit"
 msgstr "Menu contextuel éditer"
 
-#: ../../userguide/manage-files.rst:190
+#: ../../userguide/manage-files.rst:211
 msgid ""
 "If the file type is supported (see below), Parsec will open it in the editor."
 msgstr ""
 "Si le type du fichier est compatible (voir ci-dessous), Parsec l'ouvrira "
 "dans l'éditeur."
 
-#: ../../userguide/manage-files.rst:192
+#: ../../userguide/manage-files.rst:213
 msgid "DOCX editor screenshot"
 msgstr "Capture d'écran de l'éditeur DOCX"
 
-#: ../../userguide/manage-files.rst:196
-msgid "File editing in Parsec is limited to files with size inferior to 15MB."
-msgstr "L'édition est limitée aux fichiers d'une taille inférieure à 15Mo."
-
-#: ../../userguide/manage-files.rst:198
-msgid "The following file formats are supported:"
-msgstr "Les types de fichiers suivants sont supportés :"
-
-#: ../../userguide/manage-files.rst:207
+#: ../../userguide/manage-files.rst:226
 msgid ""
 "File editing is currently in active development. For the moment, if two "
 "users edit a file simultaneously, you might see conflict files appear on one "
@@ -487,7 +510,7 @@ msgstr ""
 "peuvent apparaître sur un client ou les deux, et les changements appliqués "
 "au fichier peuvent ne pas correspondre aux vôtres."
 
-#: ../../userguide/manage-files.rst:209
+#: ../../userguide/manage-files.rst:228
 msgid ""
 "On the desktop app, file editing in Parsec can be disabled from the "
 "application settings using the same option shown for preview."
@@ -495,15 +518,15 @@ msgstr ""
 "Sur l'application de bureau, l'éditeur de Parsec peut être désactivé dans "
 "les paramètres avec la même option que pour le visualiseur."
 
-#: ../../userguide/manage-files.rst:211
+#: ../../userguide/manage-files.rst:230
 msgid "Disable file editing in Parsec screenshot"
 msgstr "Désactiver l'édition de fichiers"
 
-#: ../../userguide/manage-files.rst:217
+#: ../../userguide/manage-files.rst:236
 msgid "Recent documents"
 msgstr "Documents récents"
 
-#: ../../userguide/manage-files.rst:219
+#: ../../userguide/manage-files.rst:238
 msgid ""
 "Files you have recently opened are shown in the quick access menu in the "
 "sidebar for convenience."
@@ -511,19 +534,19 @@ msgstr ""
 "Les fichiers que vous avez ouverts récemment sont affichés dans le menu "
 "d'accès rapide dans la barre latérale."
 
-#: ../../userguide/manage-files.rst:221
+#: ../../userguide/manage-files.rst:240
 msgid "Quick access screenshot"
 msgstr "Capture d'écran de l'accès rapide"
 
-#: ../../userguide/manage-files.rst:228
+#: ../../userguide/manage-files.rst:247
 msgid "Operational limits and tested volumes"
 msgstr "Limites opérationnelles et volumes testés"
 
-#: ../../userguide/manage-files.rst:231
+#: ../../userguide/manage-files.rst:250
 msgid "Tested capacity"
 msgstr "Capacité testée"
 
-#: ../../userguide/manage-files.rst:233
+#: ../../userguide/manage-files.rst:252
 msgid ""
 "The application does not impose any hardcoded limits of the number of files, "
 "folders, or total volume of data that can be transferred (either uploaded or "
@@ -541,11 +564,11 @@ msgstr ""
 "montage ou par glisser-déposer dans la :abbr:`GUI (Interface Graphique "
 "Utilisateur)`."
 
-#: ../../userguide/manage-files.rst:235
+#: ../../userguide/manage-files.rst:254
 msgid "The largest workloads validated during testing are:"
 msgstr ""
 
-#: ../../userguide/manage-files.rst:237
+#: ../../userguide/manage-files.rst:256
 msgid ""
 "Import of 100,000 files averaging 160 KB each, distributed across ~4,000 "
 "folders, for a total volume of approximately 15 GB, using drag&drop in the "
@@ -555,13 +578,13 @@ msgstr ""
 "environ 4 000 dossiers, pour un volume total d'environ 15 Go, via glisser-"
 "déposer dans l'interface web."
 
-#: ../../userguide/manage-files.rst:238
+#: ../../userguide/manage-files.rst:257
 msgid "Import of a single ~4 GB file, using drag&drop in the web GUI."
 msgstr ""
 "Import d'un fichier unique d'environ 4 Go, via glisser-déposer dans "
 "l'interface web."
 
-#: ../../userguide/manage-files.rst:239
+#: ../../userguide/manage-files.rst:258
 msgid ""
 "Download of an archive containing 3885 files, distributed across ~150 "
 "folders, for a total volume of approximately 600 MB."
@@ -569,17 +592,17 @@ msgstr ""
 "Téléchargement d'une archive contenant 3 885 fichiers répartis dans environ "
 "150 dossiers, pour un volume total d'environ 600 Mo."
 
-#: ../../userguide/manage-files.rst:243
+#: ../../userguide/manage-files.rst:262
 msgid "Larger volumes are expected to work but have not yet been tested."
 msgstr ""
 "Des volumes plus larges devraient également fonctionner, mais n'ont pas "
 "encore été évalués dans nos tests."
 
-#: ../../userguide/manage-files.rst:246
+#: ../../userguide/manage-files.rst:265
 msgid "Resource usage"
 msgstr "Utilisation des ressources"
 
-#: ../../userguide/manage-files.rst:248
+#: ../../userguide/manage-files.rst:267
 msgid ""
 "Testing has not shown any significant increase in CPU or memory consumption "
 "as the number of files or total data volume increases. Resource usage "
@@ -590,7 +613,7 @@ msgstr ""
 "fichiers ou du volume total de données. La consommation de ressources reste "
 "globalement stable sur les charges validées."
 
-#: ../../userguide/manage-files.rst:250
+#: ../../userguide/manage-files.rst:269
 msgid ""
 "The application does however require temporary storage space while "
 "processing imported data. As a rule of thumb, sufficient free disk space "
@@ -604,11 +627,11 @@ msgstr ""
 "importées. Par exemple, l'import de 15 Go de données a nécessité environ 15 "
 "Go d'espace de stockage supplémentaire temporaire pendant le traitement."
 
-#: ../../userguide/manage-files.rst:253
+#: ../../userguide/manage-files.rst:272
 msgid "Processing time"
 msgstr "Temps de traitement"
 
-#: ../../userguide/manage-files.rst:255
+#: ../../userguide/manage-files.rst:274
 msgid ""
 "Observed throughput during testing was approximately 2 MB/s for import and "
 "encryption and 0.5 MB/s for upload (regardless of internet bandwidth)."
@@ -617,10 +640,13 @@ msgstr ""
 "partitionnement et le chiffrement des données, et d'environ 0,5 Mo/s pour le "
 "téléversement (indépendamment de la bande passante Internet disponible)."
 
-#: ../../userguide/manage-files.rst:258
+#: ../../userguide/manage-files.rst:277
 msgid ""
 "The current implementation prioritizes data integrity and reliability over "
 "raw performance."
 msgstr ""
 "L'implémentation actuelle privilégie l'intégrité des données et la fiabilité "
 "du traitement plutôt que les performances brutes."
+
+#~ msgid "Creating editable files"
+#~ msgstr "Créer un fichier éditable"
