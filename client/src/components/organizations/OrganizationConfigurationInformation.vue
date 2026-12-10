@@ -62,19 +62,34 @@
       </div>
 
       <!-- Sequester -->
-      <div class="info-list-item">
-        <ion-text class="info-list-item__title">
-          {{ $msTranslate('OrganizationPage.configuration.sequester') }}
-          {{ $msTranslate('OrganizationPage.configuration.sequesterDescription') }}
-          <a @click="Env.Links.openSequesterDocumentationLink">{{ $msTranslate('OrganizationPage.configuration.moreDetails') }}</a>
-        </ion-text>
+      <div class="info-list-item sequester">
+        <div class="sequester__content">
+          <ion-text class="info-list-item__title">
+            {{ $msTranslate('OrganizationPage.configuration.sequester') }}
+          </ion-text>
+          <i18n-t
+            scope="global"
+            keypath="OrganizationPage.configuration.sequesterDescription"
+            tag="ion-text"
+            class="sequester__description"
+          >
+            <template #link>
+              <a
+                class="sequester__link"
+                @click="Env.Links.openSequesterDocumentationLink"
+              >
+                {{ $msTranslate('OrganizationPage.configuration.moreDetails') }}
+              </a>
+            </template>
+          </i18n-t>
+        </div>
         <div
           class="info-list-item__value info-list-item__badge"
-          :class="orgInfo.clientInfo.isOrganizationSequestered ? 'success' : 'warning'"
+          :class="orgInfo.clientInfo.isOrganizationSequestered ? 'success' : 'neutral'"
         >
           {{
             orgInfo.clientInfo.isOrganizationSequestered
-              ? $msTranslate('OrganizationPage.configuration.enabled')
+              ? $msTranslate('OrganizationPage.configuration.allowed')
               : $msTranslate('OrganizationPage.configuration.forbidden')
           }}
         </div>
@@ -251,7 +266,7 @@ async function copyAddress(address: string): Promise<void> {
       gap: ms.spacing('gap-3xl');
 
       &__title {
-        @include ms.font('body-md-regular');
+        @include ms.font('label-md-medium');
         color: ms.color('text-base-label');
       }
 
@@ -282,6 +297,38 @@ async function copyAddress(address: string): Promise<void> {
         color: ms.color('text-information-default');
         background: ms.color('surface-information-default-subtle');
       }
+
+      .neutral {
+        color: ms.color('text-base-label');
+        background: ms.color('surface-neutral-default-subtle');
+      }
+    }
+  }
+
+  .sequester {
+    align-items: start;
+    gap: ms.spacing('gap-xl');
+
+    &__content {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: ms.spacing('gap-xs');
+      min-width: 0;
+    }
+
+    &__description {
+      @include ms.font('body-md-regular');
+      color: ms.color('text-base-description');
+    }
+
+    &__link {
+      @include ms.font('body-md-medium');
+      cursor: pointer;
+
+      &:hover {
+        text-decoration: underline;
+      }
     }
   }
 }
@@ -293,7 +340,6 @@ async function copyAddress(address: string): Promise<void> {
   align-items: start;
 
   &__title {
-    @include ms.font('label-md-medium');
     width: 100%;
   }
 
