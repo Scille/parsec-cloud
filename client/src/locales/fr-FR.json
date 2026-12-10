@@ -1189,8 +1189,9 @@
             "copyPath": "Copié",
             "copyFailed": "Impossible de copier l'adresse de l'organisation. Il est possible que votre navigateur ou votre appareil n'autorise pas le copier/coller.",
             "serverInformation": "Informations serveur",
-            "sequesterDescription": "Un administrateur serveur peut récupérer les données stockées dans tous les espaces de travail.",
-            "moreDetails": "Plus de détails"
+            "sequester": "Séquestre",
+            "sequesterDescription": "Un administrateur serveur peut récupérer les données stockées dans tous les espaces de travail ({link}).",
+            "moreDetails": "en savoir plus"
         }
     },
     "common": {
