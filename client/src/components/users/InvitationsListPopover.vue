@@ -163,8 +163,7 @@ async function onInviteClick(): Promise<void> {
     flex-direction: column;
     overflow-y: auto;
     padding: ms.spacing('padding-none');
-    height: 40vh;
-    max-height: 25rem;
+    max-height: min(40vh, 25rem);
     transition: all 250ms ease-in-out;
 
     &__empty {
@@ -175,6 +174,7 @@ async function onInviteClick(): Promise<void> {
       align-items: center;
       gap: ms.spacing('gap-lg');
       margin: auto;
+      padding: ms.spacing('padding-3xl');
       color: ms.color('text-base-description');
     }
   }

@@ -12,7 +12,6 @@
             class="homepage-content"
             :class="{ 'login-fullscreen': state === HomePageState.Login }"
           >
-            <app-updated-banner class="homepage-banner" />
             <!-- topbar -->
             <home-page-header
               class="homepage-header"
@@ -24,6 +23,10 @@
               :back-button-title="getBackButtonTitle()"
               :show-secondary-menu="state !== HomePageState.AccountSettings"
               :show-back-button="showBackButton"
+            />
+            <app-updated-banner
+              v-if="state === HomePageState.OrganizationList"
+              class="homepage-banner"
             />
             <slide-horizontal
               :appear-from="slidePositions.appearFrom"
@@ -1040,15 +1043,11 @@ function getBackButtonTitle(): string {
   }
 
   .homepage-banner {
-    margin: 2rem 2rem 0;
-
-    @include ms.responsive-breakpoint('md') {
-      margin: 1.5rem 3rem 0;
-    }
+    align-self: center;
+    margin-block: ms.spacing('padding-5xl') -1.5rem;
 
     @include ms.responsive-breakpoint('sm') {
-      align-self: center;
-      margin: 1rem 1.5rem 0;
+      margin: ms.spacing('padding-3xl') ms.spacing('padding-4xl') 0;
     }
   }
 
