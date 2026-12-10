@@ -7,9 +7,10 @@ from typing import Literal
 import httpx
 import pydantic
 from fastapi.routing import APIRouter
-from pydantic import BaseModel
+from pydantic import BaseModel, NonNegativeInt
 
 from parsec._parsec import (
+    ActiveUsersLimit,
     DateTime,
     DeviceID,
     DeviceLabel,
@@ -23,7 +24,7 @@ from parsec._parsec import (
 from parsec.components.sequester import RejectedBySequesterService, SequesterServiceUnavailable
 from parsec.config import BackendConfig
 from parsec.logging import get_logger
-from parsec.types import Base64BytesField
+from parsec.types import Base64BytesField, Organization, TermsOfService
 
 logger = get_logger()
 
@@ -47,6 +48,24 @@ class OrganizationBootstrapWebhook(WebhookData):
 def organization_bootstrapped(body: OrganizationBootstrapWebhook):
     """
     When an organization is bootstrapped we'll send you a POST request with this data to the URL that you configured in `PARSEC_WEBHOOK_URL`
+    """
+    pass
+
+
+class OrganizationConfigUpdated(WebhookData):
+    type: Literal["organization-config-updated"] = "organization-config-updated"  # type: ignore[reportIncompatibleVariableOverride]
+    organization_id: OrganizationID
+    expired_on: DateTime | None
+    user_profile_outsider_allowed: bool
+    active_users_limit: ActiveUsersLimit
+    realm_minimum_archiving_period_before_deletion: NonNegativeInt
+    tos: TermsOfService | None
+
+
+@webhooks_router.post("organization-config-updated", tags=["Webhooks"])
+def organization_config_updated(body: OrganizationConfigUpdated):
+    """
+    When an organization configuration is updated, we'll send you a POST request with this data to the URL that you configured in `PARSEC_WEBHOOK_URL`
     """
     pass
 
@@ -124,31 +143,14 @@ class WebhooksComponent:
         self._config = config
         self._http_client = http_client
 
-    async def on_organization_bootstrap(
-        self,
-        organization_id: OrganizationID,
-        device_id: DeviceID,
-        device_label: DeviceLabel,
-        human_email: EmailAddress,
-        human_label: str,
-    ) -> None:
+    async def send_webhook(self, data: BaseModel) -> None:
         if not self._config.webhook_url:
             return
 
-        data = OrganizationBootstrapWebhook(
-            organization_id=organization_id,
-            device_id=device_id,
-            device_label=device_label,
-            human_email=human_email,
-            human_label=human_label,
-        ).model_dump_json()
+        json = data.model_dump(mode="json")
 
         try:
-            ret = await self._http_client.post(
-                self._config.webhook_url,
-                content=data,
-                headers={"Content-Type": "application/json; charset=utf-8"},
-            )
+            ret = await self._http_client.post(self._config.webhook_url, json=json)
             ret.raise_for_status()
         except httpx.HTTPError as exc:
             logger.warning(
@@ -157,6 +159,36 @@ class WebhooksComponent:
                 data=data,
                 exc_info=exc,
             )
+
+    async def on_organization_bootstrap(
+        self,
+        organization_id: OrganizationID,
+        device_id: DeviceID,
+        device_label: DeviceLabel,
+        human_email: EmailAddress,
+        human_label: str,
+    ) -> None:
+        return await self.send_webhook(
+            OrganizationBootstrapWebhook(
+                organization_id=organization_id,
+                device_id=device_id,
+                device_label=device_label,
+                human_email=human_email,
+                human_label=human_label,
+            )
+        )
+
+    async def on_organization_config_updated(self, organization: Organization) -> None:
+        return await self.send_webhook(
+            OrganizationConfigUpdated(
+                organization_id=organization.organization_id,
+                expired_on=organization.expired_on,
+                user_profile_outsider_allowed=organization.user_profile_outsider_allowed,
+                active_users_limit=organization.active_users_limit,
+                realm_minimum_archiving_period_before_deletion=organization.realm_minimum_archiving_period_before_deletion,
+                tos=organization.tos,
+            )
+        )
 
     async def sequester_service_on_vlob_create_or_update(
         self,

@@ -31,8 +31,6 @@ from parsec.components.organization import (
     OrganizationStatsBadOutcome,
     OrganizationUpdateBadOutcome,
     TermsOfService,
-    TosLocale,
-    TosUrl,
     WipeOrganizationBadOutcome,
 )
 from parsec.components.postgresql import AsyncpgConnection, AsyncpgPool
@@ -60,7 +58,7 @@ from parsec.components.postgresql.utils import (
     transaction,
 )
 from parsec.config import BackendConfig
-from parsec.types import Unset, UnsetType
+from parsec.types import TosLocale, TosUrl, Unset, UnsetType
 from parsec.webhooks import WebhooksComponent
 
 
