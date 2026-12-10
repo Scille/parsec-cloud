@@ -153,49 +153,6 @@ def _wait_for_regex(p: subprocess.Popen, regex: str, stderr: bool = False) -> re
         raise AssertionError("Too slow")
 
 
-@asynccontextmanager
-async def cli_with_running_backend_testbed(backend_asgi_app, *devices):
-    # The cli commands are going to run in a separate thread with they own trio loop,
-    # hence we should not share memory channel / events between trio loops otherwise
-    # unexpected errors will occur !
-    async with anyio.create_task_group() as task_group:
-        listeners = await task_group.start(
-            partial(
-                # TODO !
-                trio.serve_tcp,
-                asgi_app_handle_client_factory(backend_asgi_app),
-                port=0,
-                host="127.0.0.1",
-            )
-        )
-        _, port, *_ = listeners[0].socket.getsockname()
-        server_addr = ParsecAddr("127.0.0.1", port, use_ssl=False)
-
-        # Now the local device point to an invalid server address, must fix this
-        def _correct_local_device_backend_addr(device):
-            organization_addr = ParsecOrganizationAddr.build(
-                server_addr=server_addr,
-                organization_id=device.organization_addr.organization_id,
-                root_verify_key=device.organization_addr.root_verify_key,
-            )
-            return LocalDevice(
-                organization_addr=organization_addr,
-                device_id=device.device_id,
-                device_label=device.device_label,
-                human_handle=device.human_handle,
-                signing_key=device.signing_key,
-                private_key=device.private_key,
-                profile=device.profile,
-                user_realm_id=device.user_realm_id,
-                user_realm_key=device.user_realm_key,
-                local_symkey=device.local_symkey,
-            )
-
-        yield (server_addr, *(_correct_local_device_backend_addr(d) for d in devices))
-
-        task_group.cancel_scope.cancel()
-
-
 async def cli_invoke_in_thread(
     cmd: str | Sequence[str],
     runner: CliRunner | None = None,
