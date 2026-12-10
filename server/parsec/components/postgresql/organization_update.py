@@ -10,12 +10,15 @@ from parsec._parsec import (
     OrganizationID,
 )
 from parsec.components.organization import (
+    Organization,
+    OrganizationGetBadOutcome,
     OrganizationUpdateBadOutcome,
     TosLocale,
     TosUrl,
 )
 from parsec.components.postgresql import AsyncpgConnection
 from parsec.components.postgresql.events import send_signal
+from parsec.components.postgresql.organization_get import organization_get
 from parsec.components.postgresql.utils import (
     Q,
     SqlQueryParam,
@@ -58,6 +61,19 @@ def _q_update_factory(
     )
 
 
+async def _get_updated_organization(
+    conn: AsyncpgConnection, id: OrganizationID
+) -> OrganizationUpdateBadOutcome | Organization:
+    # The organization is fetched even when there is nothing to update, so the
+    # whole organization is returned (and the organization existence is still
+    # checked, as done in `organization_get_tos` and friends).
+    match await organization_get(conn, id):
+        case Organization() as organization:
+            return organization
+        case OrganizationGetBadOutcome.ORGANIZATION_NOT_FOUND:
+            return OrganizationUpdateBadOutcome.ORGANIZATION_NOT_FOUND
+
+
 async def organization_update(
     conn: AsyncpgConnection,
     now: DateTime,
@@ -67,7 +83,7 @@ async def organization_update(
     user_profile_outsider_allowed: UnsetType | bool = Unset,
     realm_minimum_archiving_period_before_deletion: UnsetType | int = Unset,
     tos: UnsetType | dict[TosLocale, TosUrl] | None = Unset,
-) -> OrganizationUpdateBadOutcome | None:
+) -> OrganizationUpdateBadOutcome | Organization:
     with_expired_on = expired_on is not Unset
     with_active_users_limit = active_users_limit is not Unset
     with_user_profile_outsider_allowed = user_profile_outsider_allowed is not Unset
@@ -84,12 +100,13 @@ async def organization_update(
         and not with_tos
     ):
         # Nothing to update
-        return
+        return await _get_updated_organization(conn, id)
 
-    fields: dict[str, SqlQueryParam] = {}
-    # `now` is always needed given the RETURNING clause computes the
-    # organization expiration status at the time of the update.
-    fields["now"] = now
+    fields: dict[str, SqlQueryParam] = {
+        # `now` is always needed given the RETURNING clause computes the
+        # organization expiration status at the time of the update.
+        "now": now
+    }
     if with_expired_on:
         fields["expired_on"] = expired_on
     if with_active_users_limit:
@@ -132,3 +149,5 @@ async def organization_update(
 
     if tos is not Unset:
         await send_signal(conn, EventOrganizationTosUpdated(organization_id=id))
+
+    return await _get_updated_organization(conn, id)

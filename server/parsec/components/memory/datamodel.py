@@ -61,7 +61,7 @@ from parsec._parsec import (
 from parsec.components.account import ValidationCodeInfo
 from parsec.components.async_enrollment import AsyncEnrollmentPayloadSignature
 from parsec.components.invite import InvitationCreatedBy
-from parsec.components.organization import TermsOfService
+from parsec.components.organization import Organization, TermsOfService
 from parsec.components.sequester import SequesterServiceType
 from parsec.components.totp import compute_wait_until
 from parsec.locks import AdvisoryLock
@@ -480,6 +480,34 @@ class MemoryOrganization:
         # This should be enough to detect typical improper use of the primary key as
         # a list offset.
         return enumerate(all_vlob_atoms, start=200)
+
+    def to_organization(self) -> Organization:
+        if self.sequester_authority_certificate is not None:
+            assert self.cooked_sequester_authority is not None
+            sequester_authority_verify_key_der = self.cooked_sequester_authority.verify_key_der
+            assert self.sequester_services is not None
+            sequester_services_certificates = tuple(
+                s.sequester_service_certificate for s in self.sequester_services.values()
+            )
+        else:
+            sequester_authority_verify_key_der = None
+            sequester_services_certificates = None
+
+        return Organization(
+            organization_id=self.organization_id,
+            bootstrap_token=self.bootstrap_token,
+            expired_on=self.expired_on,
+            created_on=self.created_on,
+            bootstrapped_on=self.bootstrapped_on,
+            root_verify_key=self.root_verify_key,
+            user_profile_outsider_allowed=self.user_profile_outsider_allowed,
+            active_users_limit=self.active_users_limit,
+            realm_minimum_archiving_period_before_deletion=self.realm_minimum_archiving_period_before_deletion,
+            sequester_authority_certificate=self.sequester_authority_certificate,
+            sequester_authority_verify_key_der=sequester_authority_verify_key_der,
+            sequester_services_certificates=sequester_services_certificates,
+            tos=self.tos,
+        )
 
 
 @dataclass(slots=True)

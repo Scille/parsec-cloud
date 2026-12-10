@@ -7,6 +7,7 @@ from parsec._parsec import (
     UserProfile,
     authenticated_account_cmds,
 )
+from parsec.components.organization import Organization
 from tests.common import (
     AuthenticatedAccountRpcClient,
     Backend,
@@ -88,7 +89,7 @@ async def test_authenticated_account_organization_self_list_ok(
         active_users_limit=ActiveUsersLimit.limited_to(1),
         user_profile_outsider_allowed=False,
     )
-    assert outcome is None
+    assert isinstance(outcome, Organization)
 
     rep = await alice_account.organization_self_list()
     cook_and_compare(

@@ -38,6 +38,7 @@ from parsec.components.organization import (
     OrganizationStats,
     OrganizationStatsBadOutcome,
     OrganizationUpdateBadOutcome,
+    TermsOfService,
     TosLocale,
     TosUrl,
 )
@@ -321,7 +322,11 @@ async def administration_get_organization(
 
 
 class PatchOrganizationOut(BaseModel):
-    pass
+    expired_on: DateTime | None
+    user_profile_outsider_allowed: bool
+    active_users_limit: ActiveUsersLimit
+    realm_minimum_archiving_period_before_deletion: NonNegativeInt
+    tos: TermsOfService | None
 
 
 class PatchOrganizationIn(BaseModel):
@@ -391,12 +396,18 @@ async def administration_patch_organization(
         tos=body.tos,
     )
     match outcome:
-        case None:
+        case Organization() as org:
             pass
         case OrganizationUpdateBadOutcome.ORGANIZATION_NOT_FOUND:
             raise OrganizationNotFound()
 
-    return PatchOrganizationOut()
+    return PatchOrganizationOut(
+        expired_on=org.expired_on,
+        user_profile_outsider_allowed=org.user_profile_outsider_allowed,
+        active_users_limit=org.active_users_limit,
+        realm_minimum_archiving_period_before_deletion=org.realm_minimum_archiving_period_before_deletion,
+        tos=org.tos,
+    )
 
 
 org_stats_example = {

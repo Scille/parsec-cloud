@@ -3,6 +3,7 @@
 import pytest
 
 from parsec._parsec import DateTime, tos_cmds
+from parsec.components.organization import Organization
 from tests.common import (
     Backend,
     CoolorgRpcClients,
@@ -23,7 +24,7 @@ async def test_tos_tos_accept_ok(
             "en_CA": "https://parsec.invalid/tos_en.pdf",
         },
     )
-    assert outcome is None
+    assert isinstance(outcome, Organization)
 
     if already_accepted:
         outcome = await backend.user.accept_tos(
@@ -49,7 +50,7 @@ async def test_tos_tos_accept_tos_mismatch(coolorg: CoolorgRpcClients, backend: 
             "en_CA": "https://parsec.invalid/tos_en.pdf",
         },
     )
-    assert outcome is None
+    assert isinstance(outcome, Organization)
 
     match kind:
         case "too_old":

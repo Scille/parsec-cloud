@@ -37,7 +37,7 @@ from parsec.components.events import BaseEventsComponent, EventBus
 from parsec.components.invite import BaseInviteComponent
 from parsec.components.memory import components_factory as mocked_components_factory
 from parsec.components.memory.datamodel import MemoryDatamodel
-from parsec.components.organization import BaseOrganizationComponent
+from parsec.components.organization import BaseOrganizationComponent, Organization
 from parsec.components.ping import BasePingComponent
 from parsec.components.postgresql import components_factory as postgresql_components_factory
 from parsec.components.realm import BaseRealmComponent
@@ -500,7 +500,7 @@ class Backend:
                     realm_minimum_archiving_period_before_deletion=event.realm_minimum_archiving_period_before_deletion,
                     tos=event.tos,
                 )
-                assert outcome is None, outcome
+                assert isinstance(outcome, Organization), outcome
 
         # At this point we may still have in-flight events from the populate operations
         # (e.g. `EventVlob` emitted from a `vlob.update()`).

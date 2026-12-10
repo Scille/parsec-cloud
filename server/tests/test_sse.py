@@ -13,6 +13,7 @@ from parsec._parsec import (
     SigningKey,
     authenticated_cmds,
 )
+from parsec.components.organization import Organization
 from parsec.events import EventOrganizationTosUpdated, EventPinged
 from tests.common import (
     Backend,
@@ -305,7 +306,7 @@ async def test_close_on_organization_tos_updated(
         outcome = await backend.organization.update(
             now=now, id=coolorg.organization_id, tos={"fr_FR": "https://example.com/tos_fr.html"}
         )
-        assert outcome is None
+        assert isinstance(outcome, Organization)
 
         await send_ping("after-tos-update")
 

@@ -7,6 +7,7 @@ import httpx
 import pytest
 
 from parsec._parsec import ActiveUsersLimit, DateTime
+from parsec.asgi.administration import PatchOrganizationOut
 from parsec.components.organization import (
     Organization,
     OrganizationDump,
@@ -151,7 +152,6 @@ async def test_ok(
         json=params,
     )
     assert response.status_code == 200, response.content
-    assert response.json() == {}
 
     dump = await backend.organization.list_organizations()
     org = await backend.organization.get(coolorg.organization_id)
@@ -193,6 +193,15 @@ async def test_ok(
         if "tos" in params
         else None,
     )
+    assert response.json() == {
+        "expired_on": org.expired_on.to_rfc3339() if org.expired_on else None,
+        "user_profile_outsider_allowed": params.get("user_profile_outsider_allowed", True),
+        "active_users_limit": params.get("active_users_limit", None),
+        "realm_minimum_archiving_period_before_deletion": params.get(
+            "realm_minimum_archiving_period_before_deletion", 2592000
+        ),
+        "tos": {"updated_on": ANY, "per_locale_urls": params["tos"]} if "tos" in params else None,
+    }
 
 
 async def test_expire_and_cancel_expire(
@@ -202,6 +211,16 @@ async def test_expire_and_cancel_expire(
 ):
     url = f"http://parsec.invalid/administration/organizations/{coolorg.organization_id.str}"
 
+    org = await backend.organization.get(coolorg.organization_id)
+    assert isinstance(org, Organization)
+    base_response = {
+        "expired_on": org.expired_on,
+        "user_profile_outsider_allowed": org.user_profile_outsider_allowed,
+        "active_users_limit": org.active_users_limit.to_maybe_int(),
+        "realm_minimum_archiving_period_before_deletion": org.realm_minimum_archiving_period_before_deletion,
+        "tos": org.tos,
+    }
+
     with backend.event_bus.spy() as spy:
         # Expire
 
@@ -210,7 +229,7 @@ async def test_expire_and_cancel_expire(
             json={"is_expired": True},
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {**base_response, "expired_on": ANY}
 
         await spy.wait_event_occurred(
             EventOrganizationExpired(organization_id=coolorg.organization_id)
@@ -226,7 +245,7 @@ async def test_expire_and_cancel_expire(
             json={"is_expired": True},
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {**base_response, "expired_on": ANY}
 
         # Note that the event is triggered again even if it's a no-op (this is no big
         # deal and simplifies implementation)
@@ -244,7 +263,7 @@ async def test_expire_and_cancel_expire(
             json={"is_expired": False},
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {**base_response, "expired_on": None}
 
         # Cancelling the expiration doesn't trigger any event
 
@@ -258,7 +277,7 @@ async def test_expire_and_cancel_expire(
             json={"is_expired": False},
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {**base_response, "expired_on": None}
 
         # Cancelling the expiration doesn't trigger any event
 
@@ -274,7 +293,7 @@ async def test_expire_and_cancel_expire(
             json={"expired_on": scheduled_on.to_rfc3339()},
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {**base_response, "expired_on": scheduled_on.to_rfc3339()}
 
         org = await backend.organization.get(coolorg.organization_id)
         assert isinstance(org, Organization)
@@ -295,7 +314,7 @@ async def test_expire_and_cancel_expire(
             json={"expired_on": None},
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {**base_response, "expired_on": None}
 
         org = await backend.organization.get(coolorg.organization_id)
         assert isinstance(org, Organization)
@@ -309,6 +328,16 @@ async def test_set_unset_tos(
 ):
     url = f"http://parsec.invalid/administration/organizations/{coolorg.organization_id.str}"
 
+    org = await backend.organization.get(coolorg.organization_id)
+    assert isinstance(org, Organization)
+    base_response = PatchOrganizationOut(
+        expired_on=org.expired_on,
+        user_profile_outsider_allowed=org.user_profile_outsider_allowed,
+        active_users_limit=org.active_users_limit,
+        realm_minimum_archiving_period_before_deletion=org.realm_minimum_archiving_period_before_deletion,
+        tos=org.tos,
+    ).model_dump(mode="json")
+
     # Set
 
     with backend.event_bus.spy() as spy:
@@ -317,7 +346,13 @@ async def test_set_unset_tos(
             json={"tos": {"fr_CA": "https://parsec.invalid/tos_fr1"}},
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {
+            **base_response,
+            "tos": {
+                "updated_on": ANY,
+                "per_locale_urls": {"fr_CA": "https://parsec.invalid/tos_fr1"},
+            },
+        }
 
         await spy.wait_event_occurred(
             EventOrganizationTosUpdated(organization_id=coolorg.organization_id)
@@ -340,7 +375,16 @@ async def test_set_unset_tos(
             },
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {
+            **base_response,
+            "tos": {
+                "updated_on": ANY,
+                "per_locale_urls": {
+                    "fr_CA": "https://parsec.invalid/tos_fr2",
+                    "en_CA": "https://parsec.invalid/tos_en1",
+                },
+            },
+        }
 
         await spy.wait_event_occurred(
             EventOrganizationTosUpdated(organization_id=coolorg.organization_id)
@@ -362,7 +406,7 @@ async def test_set_unset_tos(
             json={"tos": None},
         )
         assert response.status_code == 200, response.content
-        assert response.json() == {}
+        assert response.json() == {**base_response, "tos": None}
 
         await spy.wait_event_occurred(
             EventOrganizationTosUpdated(organization_id=coolorg.organization_id)
