@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal, assert_never, override
+from typing import Literal, assert_never, override
 
 from parsec._parsec import (
     DateTime,
@@ -57,17 +57,14 @@ from parsec.events import (
     EventUserUnfrozen,
     EventUserUpdated,
 )
+from parsec.webhooks import WebhooksComponent
 
 
 class MemoryUserComponent(BaseUserComponent):
     def __init__(
-        self,
-        data: MemoryDatamodel,
-        event_bus: EventBus,
-        *args: Any,
-        **kwargs: Any,
+        self, data: MemoryDatamodel, event_bus: EventBus, webhooks: WebhooksComponent
     ) -> None:
-        super().__init__(*args, **kwargs)
+        super().__init__(webhooks)
         self._data = data
         self._event_bus = event_bus
 
