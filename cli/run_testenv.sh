@@ -2,6 +2,10 @@
 
 # Create a temporary environment and initialize a test setup for Parsec.
 #
+# The testbed server is not started by this script, it must be already running
+# (e.g. with `python ./make.py run-testbed-server`, the default address being
+# `parsec3://localhost:6770?no_ssl=true`) or its address provided in `TESTBED_SERVER`.
+#
 # For MacOS, please install coreutils from brew to get realpath:
 #`brew install coreutils`
 
@@ -27,8 +31,8 @@ fi
 # In Python we trust (aka shell's tempfile&mktemp doesn't work on all platforms)
 SOURCE_FILE=$(python -c "import tempfile; print(tempfile.mkstemp()[1])")
 
-echo ">>> cargo run --package parsec-cli --features testenv run-testenv --main-process-id $$ --source-file \"$SOURCE_FILE\" $*"
-cargo run --package parsec-cli --features testenv run-testenv --main-process-id $$ --source-file "$SOURCE_FILE" "$@" || return $?
+echo ">>> cargo run --package parsec-cli --features testenv run-testenv --source-file \"$SOURCE_FILE\" $*"
+cargo run --package parsec-cli --features testenv run-testenv --source-file "$SOURCE_FILE" "$@" || return $?
 # shellcheck source=/dev/null   # see: https://www.shellcheck.net/wiki/SC1090
 source "$SOURCE_FILE"
 

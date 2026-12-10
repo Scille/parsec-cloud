@@ -1,9 +1,8 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
 use std::{
-    io::{BufRead, BufReader, Write as _},
+    io::Write as _,
     path::{Path, PathBuf},
-    process::{Command, Stdio},
     sync::Arc,
 };
 
@@ -26,9 +25,6 @@ use crate::{
 
 pub const DEFAULT_ADMINISTRATION_TOKEN: &str = "s3cr3t";
 pub const DEFAULT_DEVICE_PASSWORD: &str = "P@ssw0rd.";
-const RESERVED_PORT_OFFSET: u16 = 1024;
-const AVAILABLE_PORT_COUNT: u16 = u16::MAX - RESERVED_PORT_OFFSET;
-const LAST_SERVER_PID: &str = "LAST_SERVER_ID";
 pub const TESTBED_SERVER: &str = "TESTBED_SERVER";
 
 pub struct TestOrganization {
@@ -276,65 +272,34 @@ pub fn create_new_device(
     (device_certificate, redacted_device_certificate)
 }
 
-pub enum TestenvConfig {
-    ConnectToServer(ParsecAddr),
-    StartNewServer { stop_after_process: u32 },
+/// Get the testbed server address, provided by the `TESTBED_SERVER` environ variable,
+/// or defaulting to what uses `./make.py rts` (i.e. `parsec3://localhost:6770?no_ssl=true`)
+pub fn get_testbed_server_addr() -> ParsecAddr {
+    match std::env::var(TESTBED_SERVER) {
+        Ok(url) => parsec_addr_from_http_url(&url),
+        Err(_) => ParsecAddr::new("localhost".to_string(), Some(6770), false),
+    }
 }
 
 /// Setup the environment variables
-/// Set stop_after_process to kill the server once the process will run down
 pub async fn new_environment(
     ui: &crate::Ui,
     tmp_dir: &Path,
     source_file: Option<PathBuf>,
-    config: TestenvConfig,
-    empty: bool,
-) -> anyhow::Result<Option<ParsecAddr>> {
+    url: ParsecAddr,
+) -> anyhow::Result<()> {
     let _ = std::fs::create_dir_all(tmp_dir);
 
     let (export_keyword, mut env) = get_env_variables(tmp_dir);
 
-    let url = match config {
-        TestenvConfig::ConnectToServer(url) => {
-            ui.with_message(|fmt, out| {
-                writeln!(
-                    out,
-                    "Using testbed server: {}",
-                    fmt.wrap_in_color(Color::Yellow, &url)
-                )
-            })?;
-            env.push((TESTBED_SERVER, url.to_string()));
-            Some(url)
-        }
-        TestenvConfig::StartNewServer { stop_after_process } if !empty => {
-            ui.with_message(|_, out| writeln!(out, "Start a new server"))?;
-            if let Ok(last_server_id) = std::env::var(LAST_SERVER_PID) {
-                kill_last_testbed_server(last_server_id)?;
-            }
-
-            let port_from_pid = process_id_to_port(stop_after_process);
-
-            // Run testbed server
-            let child = start_testbed_server(stop_after_process, port_from_pid)?;
-
-            let id = child.id();
-
-            ui.with_message(|fmt, out| {
-                writeln!(
-                    out,
-                    "Running server with the process id {} on port {}",
-                    fmt.wrap_in_color(Color::Yellow, id),
-                    fmt.wrap_in_color(Color::Yellow, port_from_pid)
-                )
-            })?;
-
-            let server_addr = ParsecAddr::new("127.0.0.1".into(), Some(port_from_pid), false);
-            env.push((TESTBED_SERVER, server_addr.to_url().to_string()));
-            env.push((LAST_SERVER_PID, id.to_string()));
-            Some(server_addr)
-        }
-        _ => None,
-    };
+    ui.with_message(|fmt, out| {
+        writeln!(
+            out,
+            "Using testbed server: {}",
+            fmt.wrap_in_color(Color::Yellow, &url)
+        )
+    })?;
+    env.push((TESTBED_SERVER, url.to_url().to_string()));
 
     if let Some(source_file) = source_file {
         ui.with_message(|_, out| {
@@ -370,7 +335,7 @@ pub async fn new_environment(
         ui.with_message(|_, out| writeln!(out, "   {export_keyword} {key}={value}"))?;
     }
 
-    Ok(url)
+    Ok(())
 }
 
 fn get_env_variables(tmp_dir: &Path) -> (&'static str, Vec<(&'static str, String)>) {
@@ -411,74 +376,6 @@ fn get_env_variables(tmp_dir: &Path) -> (&'static str, Vec<(&'static str, String
             ),
         ],
     );
-}
-
-fn kill_last_testbed_server(last_server_id: String) -> anyhow::Result<()> {
-    #[cfg(target_family = "windows")]
-    Command::new("taskkill")
-        .args(["/F", "/T", "/PID", &last_server_id])
-        .output()?;
-    #[cfg(target_family = "unix")]
-    Command::new("kill").args([&last_server_id]).output()?;
-    Ok(())
-}
-
-/// Maps a process id to a port number
-///
-/// Tests are run parallelized, so multiple servers are running on localhost.
-/// Using the PID allows to retrieve the port in tests without having to store it.
-pub fn process_id_to_port(pid: u32) -> u16 {
-    // The first ports are reserved, so let's take an available port
-    pid as u16 % AVAILABLE_PORT_COUNT + RESERVED_PORT_OFFSET
-}
-
-fn start_testbed_server(stop_after_process: u32, port: u16) -> anyhow::Result<std::process::Child> {
-    let cargo_manifest_dir =
-        std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR must be set");
-    let manifest_dir_path = Path::new(&cargo_manifest_dir);
-
-    let mut child = Command::new("uv")
-        .args([
-            "run",
-            "python",
-            "-m",
-            "parsec",
-            "testbed",
-            "--stop-after-process",
-            &stop_after_process.to_string(),
-            "--port",
-            &port.to_string(),
-        ])
-        .current_dir(
-            manifest_dir_path
-                .parent()
-                .expect("Unreachable")
-                .join("server"),
-        )
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .stdout(Stdio::piped())
-        .spawn()
-        .map_err(anyhow::Error::from)?;
-
-    wait_testbed_server_to_be_ready(&mut child);
-
-    Ok(child)
-}
-
-fn wait_testbed_server_to_be_ready(child: &mut std::process::Child) {
-    let stdout = child.stdout.as_mut().expect("Unreachable");
-    let mut reader = BufReader::new(stdout);
-    let mut buf = String::new();
-
-    while reader.read_line(&mut buf).is_ok() {
-        if buf.contains("All set !") {
-            #[cfg(target_os = "windows")]
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            break;
-        }
-        buf.clear();
-    }
 }
 
 pub fn parsec_addr_from_http_url(url: &str) -> ParsecAddr {

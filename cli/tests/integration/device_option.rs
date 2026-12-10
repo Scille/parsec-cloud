@@ -108,10 +108,9 @@ async fn missing_option(tmp_path: TmpPath, test_ui: &Ui) {
 #[rstest::rstest]
 #[tokio::test]
 async fn multiple_device_found(tmp_path: TmpPath, test_ui: &Ui) {
-    let config = super::get_testenv_config();
-    let url = super::new_environment(test_ui, &tmp_path, None, config, false)
+    let url = super::get_testbed_server_addr();
+    super::new_environment(test_ui, &tmp_path, None, url.clone())
         .await
-        .unwrap()
         .unwrap();
 
     let org_id = super::unique_org_id();
