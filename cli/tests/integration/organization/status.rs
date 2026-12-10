@@ -16,6 +16,7 @@ async fn status_organization(tmp_path: TmpPath, test_ui: &Ui) {
             "active_users_limit": null,
             "is_bootstrapped": true,
             "is_expired": false,
+            "expired_on": null,
             "realm_minimum_archiving_period_before_deletion": 2592000,
             "user_profile_outsider_allowed": true,
             "tos": null
