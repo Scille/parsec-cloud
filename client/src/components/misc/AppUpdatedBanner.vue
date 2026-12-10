@@ -80,6 +80,7 @@ async function openChanges(): Promise<void> {
   overflow: hidden;
   z-index: 10;
   background: linear-gradient(93deg, ms.color('surface-extra-purple-default') 1%, ms.color('surface-extra-purple-default-pressed') 100%);
+  box-shadow: ms.shadow('elevation-lg');
 
   &-content {
     display: flex;
@@ -91,8 +92,7 @@ async function openChanges(): Promise<void> {
 
   &-whats-new {
     white-space: nowrap;
-    @include ms.font('heading-h5');
-    color: ms.color('text-on-color-label');
+    color: ms.color('text-neutral-on-color');
     --background: transparent;
     --background-hover: #{ms.color('surface-neutral-on-color')};
     height: 100%;
@@ -100,7 +100,7 @@ async function openChanges(): Promise<void> {
 
     &::part(native) {
       border-radius: ms.radius('none') !important;
-      padding: ms.spacing('padding-2xl');
+      padding: ms.spacing('padding-xl') ms.spacing('padding-3xl');
     }
 
     @include ms.responsive-breakpoint('sm') {
@@ -109,13 +109,14 @@ async function openChanges(): Promise<void> {
 
     &-text {
       margin-inline: ms.spacing('padding-lg');
+      @include ms.font('heading-h5');
     }
 
     &-icon {
       width: 1.125rem;
       height: 1.125rem;
       flex-shrink: 0;
-      --fill-color: #{ms.color('icon-on-color-body')};
+      --fill-color: #{ms.color('icon-neutral-on-color')};
 
       &--open {
         position: relative;
@@ -132,14 +133,15 @@ async function openChanges(): Promise<void> {
   }
 
   &-close {
-    --color: #{ms.color('icon-on-color-label')};
-    --color-hover: #{ms.color('icon-on-color-label')};
+    --color: #{ms.color('icon-neutral-on-color')};
+    --color-hover: #{ms.color('icon-neutral-on-color')};
     --background: transparent;
     --background-hover: #{ms.color('surface-neutral-on-color')};
     flex-shrink: 0;
+    width: 2.5rem;
     height: auto;
     margin: 0;
-    border-left: ms.border('thin') solid ms.color('border-extra-purple-default');
+    border-left: ms.border('thin') solid ms.color('border-neutral-on-color');
 
     &::part(native) {
       padding: ms.spacing('padding-xs');
