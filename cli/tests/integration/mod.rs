@@ -35,19 +35,9 @@ use std::sync::Arc;
 
 pub use parsec_cli::testenv_utils;
 use parsec_cli::testenv_utils::{
-    DEFAULT_DEVICE_PASSWORD, TESTBED_SERVER, TestOrganization, TestenvConfig,
-    initialize_test_organization, new_environment, parsec_addr_from_http_url,
+    DEFAULT_DEVICE_PASSWORD, TESTBED_SERVER, TestOrganization, get_testbed_server_addr,
+    initialize_test_organization, new_environment,
 };
-
-fn get_testenv_config() -> TestenvConfig {
-    if let Ok(testbed_server) = std::env::var("TESTBED_SERVER") {
-        TestenvConfig::ConnectToServer(parsec_addr_from_http_url(&testbed_server))
-    } else {
-        TestenvConfig::StartNewServer {
-            stop_after_process: std::process::id(),
-        }
-    }
-}
 
 fn set_env(tmp_dir: &str, url: &ParsecAddr) {
     #[expect(clippy::undocumented_unsafe_blocks)]
@@ -83,17 +73,15 @@ async fn run_local_organization(
     ui: &parsec_cli::ui::Ui,
     tmp_dir: &Path,
     source_file: Option<PathBuf>,
-    config: TestenvConfig,
+    server_addr: ParsecAddr,
 ) -> anyhow::Result<(ParsecAddr, TestOrganization, OrganizationID)> {
-    let url = new_environment(ui, tmp_dir, source_file, config, false)
-        .await?
-        .unwrap();
+    new_environment(ui, tmp_dir, source_file, server_addr.clone()).await?;
 
-    println!("Initializing test organization to {url}");
+    println!("Initializing test organization to {server_addr}");
     let org_id = unique_org_id();
-    initialize_test_organization(ClientConfig::default(), url.clone(), org_id.clone())
+    initialize_test_organization(ClientConfig::default(), server_addr.clone(), org_id.clone())
         .await
-        .map(|v| (url, v, org_id))
+        .map(|v| (server_addr, v, org_id))
 }
 
 fn wait_for(mut reader: impl BufRead, buf: &mut String, text: &str) {
@@ -113,8 +101,8 @@ async fn bootstrap_cli_test(
 ) -> anyhow::Result<(ParsecAddr, TestOrganization, OrganizationID)> {
     let _ = env_logger::builder().is_test(true).try_init();
     let tmp_path_str = tmp_path.to_str().unwrap();
-    let config = get_testenv_config();
-    let (url, devices, org_id) = run_local_organization(ui, tmp_path, None, config).await?;
+    let server_addr = get_testbed_server_addr();
+    let (url, devices, org_id) = run_local_organization(ui, tmp_path, None, server_addr).await?;
 
     set_env(tmp_path_str, &url);
     Ok((url, devices, org_id))
