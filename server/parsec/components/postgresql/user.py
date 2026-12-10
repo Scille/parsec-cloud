@@ -61,6 +61,7 @@ from parsec.components.user import (
     UserUpdateUserStoreBadOutcome,
     UserUpdateUserValidateBadOutcome,
 )
+from parsec.webhooks import WebhooksComponent
 
 _q_get_device = Q(
     f"""
@@ -104,8 +105,8 @@ _q_check_common_topic = _make_q_lock_common_topic(for_share=True)
 
 
 class PGUserComponent(BaseUserComponent):
-    def __init__(self, pool: AsyncpgPool) -> None:
-        super().__init__()
+    def __init__(self, pool: AsyncpgPool, webhooks: WebhooksComponent) -> None:
+        super().__init__(webhooks)
         self.pool = pool
 
     # TODO: Remove me once `server/parsec/components/postgresql/invite.py` no longer depends on it

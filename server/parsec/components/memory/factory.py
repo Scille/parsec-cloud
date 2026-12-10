@@ -60,7 +60,7 @@ async def components_factory(config: BackendConfig) -> AsyncGenerator[dict[str, 
             sequester = MemorySequesterComponent(data, event_bus)
             shamir = MemoryShamirComponent(data, event_bus)
             totp = MemoryTOTPComponent(data, config)
-            user = MemoryUserComponent(data, event_bus)
+            user = MemoryUserComponent(data, event_bus, webhooks)
             vlob = MemoryVlobComponent(data, event_bus, webhooks)
 
             components = {

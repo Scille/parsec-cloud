@@ -19,6 +19,7 @@ from parsec._parsec import (
     OrganizationID,
     SecretKeyAlgorithm,
     SequesterServiceID,
+    UserProfile,
     VlobID,
 )
 from parsec.components.sequester import RejectedBySequesterService, SequesterServiceUnavailable
@@ -66,6 +67,20 @@ class OrganizationConfigUpdated(WebhookData):
 def organization_config_updated(body: OrganizationConfigUpdated):
     """
     When an organization configuration is updated, we'll send you a POST request with this data to the URL that you configured in `PARSEC_WEBHOOK_URL`
+    """
+    pass
+
+
+class UserCreated(WebhookData):
+    type: Literal["user-created"] = "user-created"  # type: ignore[reportIncompatibleVariableOverride]
+    organization_id: OrganizationID
+    user_profile: UserProfile
+
+
+@webhooks_router.post("user-created", tags=["Webhooks"])
+def user_created(body: UserCreated):
+    """
+    When a user is created in an organization, we'll send you a POST request with this data to the URL that you configured in `PARSEC_WEBHOOK_URL`
     """
     pass
 
@@ -188,6 +203,13 @@ class WebhooksComponent:
                 realm_minimum_archiving_period_before_deletion=organization.realm_minimum_archiving_period_before_deletion,
                 tos=organization.tos,
             )
+        )
+
+    async def on_user_created(
+        self, organization_id: OrganizationID, user_profile: UserProfile
+    ) -> None:
+        return await self.send_webhook(
+            UserCreated(organization_id=organization_id, user_profile=user_profile)
         )
 
     async def sequester_service_on_vlob_create_or_update(
