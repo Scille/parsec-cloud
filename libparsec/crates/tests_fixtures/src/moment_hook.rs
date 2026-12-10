@@ -17,7 +17,7 @@ pub enum Moment {
     /// This moment occurs right after the lock is released.
     OutboundSyncLocalRetrieved,
     /// In case of file, `WorkspaceOps::outbound_sync` first reshapes and uploads the
-    // blocks, then uploads the manifest.
+    /// blocks, then uploads the manifest.
     /// During the reshape, the file's lock is taken multiple time to update the
     /// manifest with the reshaped block.
     /// This moment occurs right after the blocks has been uploaded.
@@ -39,6 +39,10 @@ pub enum Moment {
     /// This moment occurs right after the local DB lookup, which allows us to
     /// modify the content of the local DB while the server lookup is still pending.
     WorkspaceStorePopulateCacheFetchRemote,
+    /// Editics persist document consist of local overwrite of the file, then
+    /// outbound sync of the file.
+    /// This moment occurs between them.
+    EditicsPersistDocumentLocalOverwritten,
 }
 
 /// Used by the test code to control the execution of the tested code.
@@ -48,6 +52,14 @@ pub fn moment_inject_hook(
     moment: Moment,
     fut: impl std::future::Future<Output = ()> + Send + 'static,
 ) {
+    // The hooks are stored in a global variable, which makes test unreliable when
+    // run with `cargo test` (since, unlike `cargo nextest`, all tests are run
+    // within the same process).
+    assert!(
+        std::env::var_os("NEXTEST").is_some(),
+        "Test must be run with `cargo nextest`"
+    );
+
     let mut hooks = HOOKS.lock().expect("Mutex is poisoned");
     hooks.push(Hook {
         moment,
