@@ -68,7 +68,7 @@ async def components_factory(
                 sequester = PGSequesterComponent(pool=pool)
                 shamir = PGShamirComponent(pool=pool)
                 totp = PGTOTPComponent(pool=pool, config=config)
-                user = PGUserComponent(pool=pool)
+                user = PGUserComponent(pool=pool, webhooks=webhooks)
                 vlob = PGVlobComponent(pool=pool, webhooks=webhooks)
 
                 components = {

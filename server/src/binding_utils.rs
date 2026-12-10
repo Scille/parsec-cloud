@@ -354,6 +354,12 @@ macro_rules! gen_py_wrapper_class_for_enum {
                 )
             }
         }
+
+        $crate::pydantic_support::pydantic_json_schema!(
+            $class,
+            type = "string",
+            enum = [$($pyo3_name),*]
+        );
     };
 }
 

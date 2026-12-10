@@ -32,6 +32,7 @@ from parsec.ballpark import (
 from parsec.client_context import AuthenticatedClientContext
 from parsec.components.realm import CertificateBasedActionIdempotentOutcome
 from parsec.types import BadOutcomeEnum
+from parsec.webhooks import WebhooksComponent
 
 
 @dataclass(slots=True)
@@ -370,6 +371,9 @@ class UserListFrozenUsersBadOutcome(BadOutcomeEnum):
 
 
 class BaseUserComponent:
+    def __init__(self, webhooks: WebhooksComponent) -> None:
+        self.webhooks = webhooks
+
     #
     # Public methods
     #
@@ -543,7 +547,8 @@ class BaseUserComponent:
             redacted_device_certificate=req.redacted_device_certificate,
         )
         match outcome:
-            case (_, _):
+            case (UserCertificate() as user_certif, _):
+                await self.webhooks.on_user_created(client_ctx.organization_id, user_certif.profile)
                 return authenticated_cmds.latest.user_create.RepOk()
             case UserCreateUserStoreBadOutcome.HUMAN_HANDLE_ALREADY_TAKEN:
                 return authenticated_cmds.latest.user_create.RepHumanHandleAlreadyTaken()

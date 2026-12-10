@@ -12,6 +12,7 @@ macro_rules! pydantic_json_schema {
                 _handler: &::pyo3::Bound<'_, ::pyo3::types::PyAny>,
                 py: ::pyo3::Python<'py>,
             ) -> ::pyo3::PyResult<::pyo3::Bound<'py, ::pyo3::types::PyDict>> {
+                use ::pyo3::types::PyDictMethods as _;
                 let dict = ::pyo3::types::PyDict::new(py);
                 $(
                     dict.set_item(stringify!($key), $value)?;
