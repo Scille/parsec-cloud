@@ -88,8 +88,8 @@ specially required when:
 - the user is no longer part of the organization
 
 1. In the sidebar, go to ``Users``
-2. Select ``Revoke this user``.
-3. Click ``Revoke`` to confirm (**this action cannot be undone**)
+2. Select the option ``Revoke this user`` in the user's options (accessible by right-click, ``...`` button or ticking their checkbox).
+3. Type their e-mail address and click ``Revoke`` to confirm (**this action cannot be undone**)
 
 .. caution::
 

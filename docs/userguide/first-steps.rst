@@ -15,7 +15,7 @@ Welcome to Parsec! Here's a brief overview of the user interface.
 
 2. **Organization details**: access your organization details (if allowed by your profile).
 
-3. **Workspace selection**: list of workspaces you added to favorite and those you have accessed recently.
+3. **Workspaces**: access different workspaces sections: *My workspaces*, *Archived* and *Bin*.
 
 4. **Recent documents**: list of documents you have accessed recently.
 

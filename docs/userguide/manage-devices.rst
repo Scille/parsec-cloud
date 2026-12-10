@@ -96,8 +96,8 @@ The Secret Key is used to unlock the Recovery File and get access to your data.
   We **strongly** recommend storing them separately in a safe place. They are as precious and
   secret as your password.
 
-Create a recovery files
------------------------
+Create recovery files
+---------------------
 
 When you access your profile, in the ``Recovery file`` page, click on ``Create a recovery file``.
 
@@ -126,13 +126,13 @@ You'll be able to download both the Recovery File and the Secret Key. Make sure 
 
 .. _doc_userguide_recovery_files_recover:
 
-Use a recovery file to get back access
---------------------------------------
+Use a recovery file to restore your access
+------------------------------------------
 
-If you forget your password and you have both the Recovery File and the Secret Key,
+If you lose your access and you have both the Recovery File and the Secret Key,
 you can use them and gain access back.
 
-When trying to log in, click on ``Forgot your password?``.
+Either click on ``I lost my access`` from the home page, or click on ``Forgot your password?`` when trying to log in.
 
 .. image:: screens/forgot_password.png
     :align: center

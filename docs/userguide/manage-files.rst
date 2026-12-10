@@ -40,7 +40,19 @@ When you import files, the import windows appears automatically to show the prog
     :alt: import window screenshot
     :width: 400
 
-When a file is imported, Parsec will start synchronizing it right away with the server. The cloud icon next to the file name indicates its synchronization status:
+When a file is imported, Parsec will start synchronizing it right away with the server. You can track the synchronization on the import window.
+
+.. image:: screens/files/import_synchronizing.png
+    :align: center
+    :alt: synchronizing window screenshot
+    :width: 400
+
+.. image:: screens/files/import_synchronized.png
+    :align: center
+    :alt: synchronized window screenshot
+    :width: 400
+
+On the file list, the cloud icon next to the file name indicates its synchronization status:
 
 * File/Folder has not yet been synchronized yet.
 
@@ -65,6 +77,15 @@ To create a new folder, simply click the ``New folder`` button, or right-click i
 .. image:: screens/files/create_folder.png
     :align: center
     :alt: create folder screenshot
+
+Creating files
+^^^^^^^^^^^^^^
+
+To create a new file, simply click the ``New file`` button, or right-click in an empty space in the file list to bring out the context menu and click on the file type you wish to create. Available types are ``.docx``, ``.xlsx``, ``.pptx``, and ``.txt``.
+
+.. image:: screens/files/create_file.png
+    :align: center
+    :alt: create file screenshot
 
 Deleting files
 ^^^^^^^^^^^^^^
@@ -157,16 +178,16 @@ If the file type is supported (see below), Parsec will display a preview of it. 
     :align: center
     :alt: PDF viewer screenshot
 
-Parsec preview is limited to files with size inferior to 15MB. The following file formats are supported:
+The following file formats are supported:
 
 * PDF
 * Documents: DOCX (Microsoft Word), ODT (OpenOffice)
 * Spreadsheet: XLSX (Microsoft Excel), XLS, ODS (OpenOffice)
 * Presentation: PPTX (Microsoft Powerpoint), ODP (OpenOffice)
 * Plain Text and Code file formats: TXT, MD, CSV, RST, JSON...
-* Audio: MP3, OGG, WAV
-* Video: MP4, WEBM
-* Images: PNG, JPG, JPEG, WEBP, GIF
+* Audio: MP3, OGG, WAV, FLAC, AAC, M4A, OPUS, OGA
+* Video: MP4, WEBM, MPEG, MOV, MKV
+* Images: PNG, JPG, JPEG, WEBP, GIF, SVG, BMP, AVIF
 
 On the desktop app, Parsec preview can be disabled in the application settings.
 
@@ -192,8 +213,6 @@ If the file type is supported (see below), Parsec will open it in the editor.
 .. image:: screens/files/docx_editor.png
     :align: center
     :alt: DOCX editor screenshot
-
-File editing in Parsec is limited to files with size inferior to 15MB.
 
 The following file formats are supported:
 
