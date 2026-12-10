@@ -61,6 +61,25 @@
         </div>
       </div>
 
+      <!-- Sequester -->
+      <div class="info-list-item">
+        <ion-text class="info-list-item__title">
+          {{ $msTranslate('OrganizationPage.configuration.sequester') }}
+          {{ $msTranslate('OrganizationPage.configuration.sequesterDescription') }}
+          <a @click="Env.Links.openSequesterDocumentationLink">{{ $msTranslate('OrganizationPage.configuration.moreDetails') }}</a>
+        </ion-text>
+        <div
+          class="info-list-item__value info-list-item__badge"
+          :class="orgInfo.clientInfo.isOrganizationSequestered ? 'success' : 'warning'"
+        >
+          {{
+            orgInfo.clientInfo.isOrganizationSequestered
+              ? $msTranslate('OrganizationPage.configuration.enabled')
+              : $msTranslate('OrganizationPage.configuration.forbidden')
+          }}
+        </div>
+      </div>
+
       <div class="card-divider" />
 
       <div class="card-header">
@@ -141,6 +160,7 @@
 <script setup lang="ts">
 import { formatWorkspaceDeletionDelay } from '@/components/workspaces/utils';
 import { OrganizationInfo, parseParsecAddr, ServerConfig } from '@/parsec';
+import { Env } from '@/services/environment';
 import { Information, InformationLevel, InformationManager, InformationManagerKey, PresentationMode } from '@/services/informationManager';
 import { IonButton, IonIcon, IonLabel, IonText, IonTitle } from '@ionic/vue';
 import { copy } from 'ionicons/icons';

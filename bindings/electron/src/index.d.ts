@@ -205,6 +205,7 @@ export interface ClientInfo {
     serverOrganizationConfig: ServerOrganizationConfig
     isServerOnline: boolean
     isOrganizationExpired: boolean
+    isOrganizationSequestered: boolean
     mustAcceptTos: boolean
 }
 

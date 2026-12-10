@@ -1188,7 +1188,9 @@
             "serverAddress": "Address",
             "copyPath": "Copied",
             "copyFailed": "Failed to copy the organization address. Your browser or device does not seem to support copy/paste.",
-            "serverInformation": "Server information"
+            "serverInformation": "Server information",
+            "sequesterDescription": "A server admninistrator can recover the data stored in all workspaces.",
+            "moreDetails": "More details"
         }
     },
     "common": {

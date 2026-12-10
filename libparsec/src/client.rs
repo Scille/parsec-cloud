@@ -435,6 +435,7 @@ pub struct ClientInfo {
     pub is_server_online: bool,
     pub is_organization_expired: bool,
     pub must_accept_tos: bool,
+    pub is_organization_sequestered: bool,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -468,6 +469,14 @@ pub async fn client_info(client: Handle) -> Result<ClientInfo, ClientInfoError> 
         is_server_online: client.is_server_online(),
         is_organization_expired: client.is_organization_expired(),
         must_accept_tos: client.must_accept_tos(),
+        is_organization_sequestered: client.is_organization_sequestered().await.map_err(
+            |e| match e {
+                ClientGetCurrentSelfProfileError::Stopped => ClientInfoError::Stopped,
+                ClientGetCurrentSelfProfileError::Internal(e) => {
+                    e.context("Cannot retrieve profile").into()
+                }
+            },
+        )?,
     })
 }
 
