@@ -318,15 +318,20 @@ function readLogTail(logFile: string): string {
   }
 }
 
-ipcMain.on(PageToWindowChannel.GetLogs, async (_event, source: 'GUI' | 'libparsec') => {
-  const logFile =
-    source === 'GUI' ? log.transports.file.getFile().path : path.join(app.getPath('userData'), '..', 'libparsec', 'libparsec.log');
+ipcMain.on(PageToWindowChannel.GetLogs, async (_event, options: { source: 'GUI' } | { source: 'libparsec'; baseFolder: string }) => {
+  let logFile!: string;
+
+  if (options.source === 'GUI') {
+    logFile = log.transports.file.getFile().path;
+  } else {
+    logFile = path.join(options.baseFolder, 'libparsec.log');
+  }
   try {
     const content = readLogTail(logFile);
-    parsecApp.sendEvent('parsec-log-records', source, content);
+    parsecApp.sendEvent('parsec-log-records', options.source, content);
   } catch (err: any) {
     log.error(err);
-    parsecApp.sendEvent('parsec-log-records', source, '');
+    parsecApp.sendEvent('parsec-log-records', options.source, '');
   }
 });
 

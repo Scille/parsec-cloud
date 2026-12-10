@@ -33,6 +33,8 @@ ipcRenderer.on(
 );
 
 process.once('loaded', async () => {
+  let libparsec: any;
+
   const nativeAPI: NativeAPI = {
     sendConfig: (config: object) => {
       ipcRenderer.send(PageToWindowChannel.ConfigUpdate, config);
@@ -79,8 +81,12 @@ process.once('loaded', async () => {
     seeInExplorer: (path: string) => {
       ipcRenderer.send(PageToWindowChannel.SeeInExplorer, path);
     },
-    getLogs: (source: LogSource) => {
-      ipcRenderer.send(PageToWindowChannel.GetLogs, source);
+    getLogs: async (source: LogSource) => {
+      if (source === 'GUI') {
+        ipcRenderer.send(PageToWindowChannel.GetLogs, { source: source });
+      } else {
+        ipcRenderer.send(PageToWindowChannel.GetLogs, { source: 'libparsec', baseFolder: await libparsec.getDefaultConfigDir() });
+      }
     },
     openPopup: (url: string) => {
       ipcRenderer.send(PageToWindowChannel.OpenPopup, url);
@@ -115,7 +121,7 @@ process.once('loaded', async () => {
   contextBridge.exposeInMainWorld('nativeAPI', nativeAPI);
 
   try {
-    const libparsec = _require('./libparsec');
+    libparsec = _require('./libparsec');
     contextBridge.exposeInMainWorld('libparsec_plugin', libparsec);
   } catch (error: any) {
     console.error(error);
