@@ -30,6 +30,7 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
       'Workspace deletion delay',
       'External profile',
       'Max users (excluding External profile)',
+      'Sequester',
       'Server',
       'Version',
       'Address',
@@ -37,9 +38,10 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
     await expect(configContainer.locator('.info-list-item').nth(0).locator('.info-list-item__value')).toHaveText(['30 days']);
     await expect(configContainer.locator('.info-list-item').nth(1).locator('.info-list-item__value')).toHaveText(['Enabled']);
     await expect(configContainer.locator('.info-list-item').nth(2).locator('.info-list-item__value')).toHaveText(['Unlimited']);
-    await expect(configContainer.locator('.info-list-item').nth(3).locator('.info-list-item__value')).toHaveText(/^[^/:]+$/);
-    await expect(configContainer.locator('.info-list-item').nth(4).locator('.info-list-item__value')).toHaveText(/^parsec\/[a-z0-9-.+]+$/);
-    await expect(configContainer.locator('.info-list-item').nth(5).locator('.organization-address-value__text')).toHaveText(
+    await expect(configContainer.locator('.info-list-item').nth(3).locator('.info-list-item__value')).toHaveText(['Disabled']);
+    await expect(configContainer.locator('.info-list-item').nth(4).locator('.info-list-item__value')).toHaveText(/^[^/:]+$/);
+    await expect(configContainer.locator('.info-list-item').nth(5).locator('.info-list-item__value')).toHaveText(/^parsec\/[a-z0-9-.+]+$/);
+    await expect(configContainer.locator('.info-list-item').nth(6).locator('.organization-address-value__text')).toHaveText(
       /^parsec3:\/\/.+$/,
     );
 
@@ -78,6 +80,7 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
       'Workspace deletion delay',
       'External profile',
       'Max users (excluding External profile)',
+      'Sequester',
       'Server',
       'Version',
       'Address',
@@ -85,9 +88,10 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
     await expect(configContainer.locator('.info-list-item').nth(0).locator('.info-list-item__value')).toHaveText(['30 days']);
     await expect(configContainer.locator('.info-list-item').nth(1).locator('.info-list-item__value')).toHaveText(['Enabled']);
     await expect(configContainer.locator('.info-list-item').nth(2).locator('.info-list-item__value')).toHaveText(['Unlimited']);
-    await expect(configContainer.locator('.info-list-item').nth(3).locator('.info-list-item__value')).toHaveText(/^[^/:]+$/);
-    await expect(configContainer.locator('.info-list-item').nth(4).locator('.info-list-item__value')).toHaveText(/^parsec\/[a-z0-9-.+]+$/);
-    await expect(configContainer.locator('.info-list-item').nth(5).locator('.organization-address-value__text')).toHaveText(
+    await expect(configContainer.locator('.info-list-item').nth(3).locator('.info-list-item__value')).toHaveText(['Disabled']);
+    await expect(configContainer.locator('.info-list-item').nth(4).locator('.info-list-item__value')).toHaveText(/^[^/:]+$/);
+    await expect(configContainer.locator('.info-list-item').nth(5).locator('.info-list-item__value')).toHaveText(/^parsec\/[a-z0-9-.+]+$/);
+    await expect(configContainer.locator('.info-list-item').nth(6).locator('.organization-address-value__text')).toHaveText(
       /^parsec3:\/\/.+$/,
     );
 
@@ -187,6 +191,7 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
       'Workspace deletion delay',
       'External profile',
       'Max users (excluding External profile)',
+      'Sequester',
       'Server',
       'Version',
       'Address',
@@ -194,8 +199,9 @@ for (const displaySize of [DisplaySize.Large, DisplaySize.Small]) {
     await expect(configContainer.locator('.info-list-item').nth(0).locator('.info-list-item__value')).toHaveText(['20 minutes']);
     await expect(configContainer.locator('.info-list-item').nth(1).locator('.info-list-item__value')).toHaveText(['Disabled']);
     await expect(configContainer.locator('.info-list-item').nth(2).locator('.info-list-item__value')).toHaveText(['5']);
-    await expect(configContainer.locator('.info-list-item').nth(4).locator('#unavailable-server-version')).toBeVisible();
-    await expect(configContainer.locator('.info-list-item').nth(5).locator('.organization-address-value__text')).toHaveText(
+    await expect(configContainer.locator('.info-list-item').nth(3).locator('.info-list-item__value')).toHaveText(['Disabled']);
+    await expect(configContainer.locator('.info-list-item').nth(5).locator('#unavailable-server-version')).toBeVisible();
+    await expect(configContainer.locator('.info-list-item').nth(6).locator('.organization-address-value__text')).toHaveText(
       /^parsec3:\/\/.+$/,
     );
 
