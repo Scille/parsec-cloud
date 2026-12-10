@@ -331,7 +331,7 @@ class BaseOrganizationComponent:
         user_profile_outsider_allowed: UnsetType | bool = Unset,
         realm_minimum_archiving_period_before_deletion: UnsetType | int = Unset,
         tos: UnsetType | dict[TosLocale, TosUrl] | None = Unset,
-    ) -> OrganizationUpdateBadOutcome | None:
+    ) -> OrganizationUpdateBadOutcome | Organization:
         raise NotImplementedError
 
     async def get_tos(

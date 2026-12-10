@@ -3,6 +3,7 @@
 import pytest
 
 from parsec._parsec import DateTime, tos_cmds
+from parsec.components.organization import Organization
 from tests.common import (
     Backend,
     CoolorgRpcClients,
@@ -24,7 +25,7 @@ async def test_tos_tos_get_ok(coolorg: CoolorgRpcClients, backend: Backend, acce
             "en": "https://parsec.invalid/tos_en.pdf",
         },
     )
-    assert outcome is None
+    assert isinstance(outcome, Organization)
 
     if accepted:
         outcome = await backend.user.accept_tos(

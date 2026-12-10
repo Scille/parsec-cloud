@@ -31,6 +31,7 @@ from parsec._parsec import (
     VlobID,
     authenticated_cmds,
 )
+from parsec.components.organization import Organization
 from parsec.components.user import UserInfo
 from parsec.events import (
     EventOrganizationTosUpdated,
@@ -616,7 +617,7 @@ async def authenticated_http_common_errors_tester(
                     id=coolorg.organization_id,
                     expired_on=DateTime.now(),
                 )
-                assert outcome is None
+                assert isinstance(outcome, Organization)
 
                 expected_http_status = 460
 
@@ -675,7 +676,7 @@ async def authenticated_http_common_errors_tester(
                     id=coolorg.organization_id,
                     tos={"en_HK": "https://parsec.invalid/tos"},
                 )
-                assert outcome is None
+                assert isinstance(outcome, Organization)
                 expected_http_status = 463
 
             case "tos_updated_since_acceptation":
@@ -685,7 +686,7 @@ async def authenticated_http_common_errors_tester(
                     id=coolorg.organization_id,
                     tos={"en_HK": "https://parsec.invalid/tos1"},
                 )
-                assert outcome is None
+                assert isinstance(outcome, Organization)
 
                 outcome = await backend.user.accept_tos(
                     now=DateTime.now(),
@@ -700,7 +701,7 @@ async def authenticated_http_common_errors_tester(
                     id=coolorg.organization_id,
                     tos={"en_HK": "https://parsec.invalid/tos2"},
                 )
-                assert outcome is None
+                assert isinstance(outcome, Organization)
 
                 expected_http_status = 463
 
@@ -741,7 +742,7 @@ async def tos_http_common_errors_tester(
                     id=coolorg.organization_id,
                     expired_on=DateTime.now(),
                 )
-                assert outcome is None
+                assert isinstance(outcome, Organization)
 
                 expected_http_status = 460
 
@@ -831,7 +832,7 @@ async def invited_http_common_errors_tester(
                     id=coolorg.organization_id,
                     expired_on=DateTime.now(),
                 )
-                assert outcome is None
+                assert isinstance(outcome, Organization)
 
                 expected_http_status = 460
 
@@ -876,7 +877,7 @@ async def anonymous_http_common_errors_tester(
                 outcome = await backend.organization.update(
                     now=DateTime.now(), id=coolorg.organization_id, expired_on=DateTime.now()
                 )
-                assert outcome is None
+                assert isinstance(outcome, Organization)
 
                 expected_http_status = 460
 

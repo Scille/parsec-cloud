@@ -3,6 +3,7 @@
 import pytest
 
 from parsec._parsec import DateTime, authenticated_cmds, tos_cmds
+from parsec.components.organization import Organization
 from parsec.events import EventOrganizationTosUpdated
 
 from .common import Backend, MinimalorgRpcClients, RpcTransportError
@@ -19,7 +20,7 @@ async def test_auth_tos_then_authenticated(backend: Backend, minimalorg: Minimal
             "en_CA": "https://parsec.invalid/tos_en.pdf",
         },
     )
-    assert outcome is None
+    assert isinstance(outcome, Organization)
 
     # 2) User authenticate to the `tos` family...
 
@@ -46,7 +47,7 @@ async def test_auth_tos_accepted_then_removed(backend: Backend, minimalorg: Mini
             "en_CA": "https://parsec.invalid/tos_en.pdf",
         },
     )
-    assert outcome is None
+    assert isinstance(outcome, Organization)
 
     # 2) User accept the TOS
 
@@ -63,7 +64,7 @@ async def test_auth_tos_accepted_then_removed(backend: Backend, minimalorg: Mini
     outcome = await backend.organization.update(
         now=tos_updated_on, id=minimalorg.organization_id, tos=None
     )
-    assert outcome is None
+    assert isinstance(outcome, Organization)
 
     # 5) This shouldn't impact the user capacity to use the `authenticated` family cmds
 
@@ -91,7 +92,7 @@ async def test_auth_authenticated_then_tos_added(
                 "en_CA": "https://parsec.invalid/tos_en.pdf",
             },
         )
-        assert outcome is None
+        assert isinstance(outcome, Organization)
 
         await spy.wait_event_occurred(
             EventOrganizationTosUpdated(organization_id=minimalorg.organization_id)

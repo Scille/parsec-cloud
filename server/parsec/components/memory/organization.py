@@ -122,32 +122,7 @@ class MemoryOrganizationComponent(BaseOrganizationComponent):
         except KeyError:
             return OrganizationGetBadOutcome.ORGANIZATION_NOT_FOUND
 
-        if org.sequester_authority_certificate is not None:
-            assert org.cooked_sequester_authority is not None
-            sequester_authority_verify_key_der = org.cooked_sequester_authority.verify_key_der
-            assert org.sequester_services is not None
-            sequester_services_certificates = tuple(
-                s.sequester_service_certificate for s in org.sequester_services.values()
-            )
-        else:
-            sequester_authority_verify_key_der = None
-            sequester_services_certificates = None
-
-        return Organization(
-            organization_id=org.organization_id,
-            bootstrap_token=org.bootstrap_token,
-            expired_on=org.expired_on,
-            created_on=org.created_on,
-            bootstrapped_on=org.bootstrapped_on,
-            root_verify_key=org.root_verify_key,
-            user_profile_outsider_allowed=org.user_profile_outsider_allowed,
-            active_users_limit=org.active_users_limit,
-            realm_minimum_archiving_period_before_deletion=org.realm_minimum_archiving_period_before_deletion,
-            sequester_authority_certificate=org.sequester_authority_certificate,
-            sequester_authority_verify_key_der=sequester_authority_verify_key_der,
-            sequester_services_certificates=sequester_services_certificates,
-            tos=org.tos,
-        )
+        return org.to_organization()
 
     @override
     async def bootstrap(
@@ -358,7 +333,7 @@ class MemoryOrganizationComponent(BaseOrganizationComponent):
         user_profile_outsider_allowed: UnsetType | bool = Unset,
         realm_minimum_archiving_period_before_deletion: UnsetType | int = Unset,
         tos: UnsetType | dict[TosLocale, TosUrl] | None = Unset,
-    ) -> OrganizationUpdateBadOutcome | None:
+    ) -> OrganizationUpdateBadOutcome | Organization:
         if realm_minimum_archiving_period_before_deletion is not Unset:
             assert realm_minimum_archiving_period_before_deletion >= 0  # Sanity check
 
@@ -389,6 +364,8 @@ class MemoryOrganizationComponent(BaseOrganizationComponent):
 
         if tos is not Unset:
             await self._event_bus.send(EventOrganizationTosUpdated(organization_id=id))
+
+        return org.to_organization()
 
     @override
     async def get_tos(
