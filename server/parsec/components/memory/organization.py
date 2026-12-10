@@ -40,13 +40,11 @@ from parsec.components.organization import (
     OrganizationStatsProfileDetailItem,
     OrganizationUpdateBadOutcome,
     TermsOfService,
-    TosLocale,
-    TosUrl,
     WipeOrganizationBadOutcome,
     organization_bootstrap_validate,
 )
 from parsec.events import EventOrganizationExpired, EventOrganizationTosUpdated
-from parsec.types import Unset, UnsetType
+from parsec.types import TosLocale, TosUrl, Unset, UnsetType
 
 
 class MemoryOrganizationComponent(BaseOrganizationComponent):

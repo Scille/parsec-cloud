@@ -38,9 +38,6 @@ from parsec.components.organization import (
     OrganizationStats,
     OrganizationStatsBadOutcome,
     OrganizationUpdateBadOutcome,
-    TermsOfService,
-    TosLocale,
-    TosUrl,
 )
 from parsec.components.sequester import (
     RequireGreaterTimestamp,
@@ -59,6 +56,9 @@ from parsec.components.user import UserFreezeUserBadOutcome, UserInfo, UserListA
 from parsec.logging import get_logger
 from parsec.types import (
     Base64BytesField,
+    TermsOfService,
+    TosLocale,
+    TosUrl,
     Unset,
     UnsetType,
 )
@@ -331,17 +331,19 @@ class PatchOrganizationOut(BaseModel):
 
 class PatchOrganizationIn(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True, strict=True)
-    is_expired: bool | UnsetType = Field(Unset, examples=[False], deprecated=True)
-    expired_on: DateTime | UnsetType | None = Field(Unset, examples=["2027-01-01T00:00:00Z"])
+    is_expired: bool | UnsetType = Field(default=Unset, examples=[False], deprecated=True)
+    expired_on: DateTime | UnsetType | None = Field(
+        default=Unset, examples=["2027-01-01T00:00:00Z"]
+    )
     # /!\ Missing field and field set to `None` does not mean the same thing:
     # - missing field: ask the server to use its default value for this field
     # - field set to `None`: `None` is a valid value to use for this field
-    user_profile_outsider_allowed: bool | UnsetType = Field(Unset, examples=[True])
-    active_users_limit: ActiveUsersLimit | UnsetType = Field(Unset, examples=[50])
+    user_profile_outsider_allowed: bool | UnsetType = Field(default=Unset, examples=[True])
+    active_users_limit: ActiveUsersLimit | UnsetType = Field(default=Unset, examples=[50])
     realm_minimum_archiving_period_before_deletion: NonNegativeInt | UnsetType = Field(
-        Unset, examples=[2592000]
+        default=Unset, examples=[2592000]
     )
-    tos: dict[TosLocale, TosUrl] | UnsetType | None = Field(Unset, examples=[tos_example])
+    tos: dict[TosLocale, TosUrl] | UnsetType | None = Field(default=Unset, examples=[tos_example])
 
     @model_validator(mode="after")
     def _check_is_expired_and_expired_on_exclusive(self) -> PatchOrganizationIn:
@@ -400,6 +402,8 @@ async def administration_patch_organization(
             pass
         case OrganizationUpdateBadOutcome.ORGANIZATION_NOT_FOUND:
             raise OrganizationNotFound()
+
+    await backend.webhooks.on_organization_config_updated(org)
 
     return PatchOrganizationOut(
         expired_on=org.expired_on,

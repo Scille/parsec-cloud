@@ -12,10 +12,12 @@ from parsec.components.organization import (
     Organization,
     OrganizationDump,
     TermsOfService,
+)
+from parsec.events import EventOrganizationExpired, EventOrganizationTosUpdated
+from parsec.types import (
     TosLocale,
     TosUrl,
 )
-from parsec.events import EventOrganizationExpired, EventOrganizationTosUpdated
 from tests.common import AdminUnauthErrorsTester, Backend, CoolorgRpcClients
 
 

@@ -37,7 +37,6 @@ from parsec.cli.scws import scws_server_options
 from parsec.cli.utils import (
     cli_exception_handler,
 )
-from parsec.components.organization import TosLocale, TosUrl
 from parsec.config import (
     AccountConfig,
     BackendConfig,
@@ -54,6 +53,7 @@ from parsec.config import (
 )
 from parsec.logging import get_logger
 from parsec.templates import get_environment
+from parsec.types import TosLocale, TosUrl
 
 logger = get_logger()
 

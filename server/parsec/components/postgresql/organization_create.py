@@ -8,14 +8,14 @@ from parsec._parsec import (
     DateTime,
     OrganizationID,
 )
-from parsec.components.organization import (
-    OrganizationCreateBadOutcome,
-    TosLocale,
-    TosUrl,
-)
+from parsec.components.organization import OrganizationCreateBadOutcome
 from parsec.components.postgresql import AsyncpgConnection
 from parsec.components.postgresql.utils import (
     Q,
+)
+from parsec.types import (
+    TosLocale,
+    TosUrl,
 )
 
 _q_insert_organization = Q(

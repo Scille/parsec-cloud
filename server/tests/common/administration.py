@@ -30,6 +30,7 @@ def administration_client(
     client: AsyncClient, administration_token_auth: AdministrationTokenAuth
 ) -> AsyncClient:
     client.auth = administration_token_auth
+    client.base_url = "https://parsec.invalid"
     return client
 
 
