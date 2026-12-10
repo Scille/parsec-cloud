@@ -26,7 +26,7 @@ from parsec.templates import get_environment
 
 if TYPE_CHECKING:
     from parsec.components.memory.organization import MemoryOrganization, OrganizationID
-    from parsec.components.organization import TosLocale, TosUrl
+    from parsec.types import TosLocale, TosUrl
 
 
 def hide_password(url: str) -> str:

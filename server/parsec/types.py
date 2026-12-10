@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses as dt
 from base64 import b64decode, b64encode
 from collections.abc import Buffer
 from enum import Enum, auto
@@ -17,6 +18,15 @@ from pydantic_core.core_schema import (
     plain_serializer_function_ser_schema,
     str_schema,
     union_schema,
+)
+
+from parsec._parsec import (
+    AccessToken,
+    ActiveUsersLimit,
+    DateTime,
+    OrganizationID,
+    SequesterVerifyKeyDer,
+    VerifyKey,
 )
 
 
@@ -169,3 +179,41 @@ Base64BytesField = Annotated[
         json_schema_extra={"type": "string"},
     ),
 ]
+
+type TosLocale = str
+type TosUrl = str
+
+
+@dt.dataclass(slots=True, frozen=True)
+class TermsOfService:
+    updated_on: DateTime
+    # e.g. {"en_US": "https://example.com/tos_en.html", "fr_FR": "https://example.com/tos_fr.html"}
+    per_locale_urls: dict[TosLocale, TosUrl]
+
+
+@dt.dataclass(slots=True)
+class Organization:
+    organization_id: OrganizationID
+    bootstrap_token: AccessToken | None
+    expired_on: DateTime | None
+    created_on: DateTime
+    realm_minimum_archiving_period_before_deletion: int
+    bootstrapped_on: DateTime | None
+    root_verify_key: VerifyKey | None
+    user_profile_outsider_allowed: bool
+    active_users_limit: ActiveUsersLimit
+    sequester_authority_certificate: bytes | None
+    sequester_authority_verify_key_der: SequesterVerifyKeyDer | None
+    sequester_services_certificates: tuple[bytes, ...] | None
+    tos: TermsOfService | None
+
+    @property
+    def is_bootstrapped(self) -> bool:
+        return self.root_verify_key is not None
+
+    @property
+    def is_sequestered(self) -> bool:
+        return self.sequester_authority_certificate is not None
+
+    def is_expired(self, now: DateTime) -> bool:
+        return self.expired_on is not None and self.expired_on <= now

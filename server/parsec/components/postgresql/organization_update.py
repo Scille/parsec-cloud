@@ -13,8 +13,6 @@ from parsec.components.organization import (
     Organization,
     OrganizationGetBadOutcome,
     OrganizationUpdateBadOutcome,
-    TosLocale,
-    TosUrl,
 )
 from parsec.components.postgresql import AsyncpgConnection
 from parsec.components.postgresql.events import send_signal
@@ -24,7 +22,12 @@ from parsec.components.postgresql.utils import (
     SqlQueryParam,
 )
 from parsec.events import EventOrganizationExpired, EventOrganizationTosUpdated
-from parsec.types import Unset, UnsetType
+from parsec.types import (
+    TosLocale,
+    TosUrl,
+    Unset,
+    UnsetType,
+)
 
 
 @lru_cache

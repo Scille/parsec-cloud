@@ -13,7 +13,6 @@ from parsec._parsec import (
     DeviceID,
     OrganizationID,
     SequesterAuthorityCertificate,
-    SequesterVerifyKeyDer,
     UserCertificate,
     UserProfile,
     VerifyKey,
@@ -27,7 +26,15 @@ from parsec.ballpark import TimestampOutOfBallpark, timestamps_in_the_ballpark
 from parsec.client_context import AnonymousClientContext, AuthenticatedClientContext
 from parsec.config import BackendConfig
 from parsec.logging import get_logger
-from parsec.types import BadOutcomeEnum, Unset, UnsetType
+from parsec.types import (
+    BadOutcomeEnum,
+    Organization,
+    TermsOfService,
+    TosLocale,
+    TosUrl,
+    Unset,
+    UnsetType,
+)
 from parsec.webhooks import WebhooksComponent
 
 logger = get_logger()
@@ -48,17 +55,6 @@ class OrganizationStats:
     users: int
     active_users: int
     users_per_profile_detail: tuple[OrganizationStatsProfileDetailItem, ...]
-
-
-type TosLocale = str
-type TosUrl = str
-
-
-@dataclass(slots=True, frozen=True)
-class TermsOfService:
-    updated_on: DateTime
-    # e.g. {"en_US": "https://example.com/tos_en.html", "fr_FR": "https://example.com/tos_fr.html"}
-    per_locale_urls: dict[TosLocale, TosUrl]
 
 
 @dataclass(slots=True)
@@ -173,34 +169,6 @@ def organization_bootstrap_validate(
             return OrganizationBootstrapValidateBadOutcome.TIMESTAMP_MISMATCH
 
     return u_data, d_data, s_data
-
-
-@dataclass(slots=True)
-class Organization:
-    organization_id: OrganizationID
-    bootstrap_token: AccessToken | None
-    expired_on: DateTime | None
-    created_on: DateTime
-    realm_minimum_archiving_period_before_deletion: int
-    bootstrapped_on: DateTime | None
-    root_verify_key: VerifyKey | None
-    user_profile_outsider_allowed: bool
-    active_users_limit: ActiveUsersLimit
-    sequester_authority_certificate: bytes | None
-    sequester_authority_verify_key_der: SequesterVerifyKeyDer | None
-    sequester_services_certificates: tuple[bytes, ...] | None
-    tos: TermsOfService | None
-
-    @property
-    def is_bootstrapped(self) -> bool:
-        return self.root_verify_key is not None
-
-    @property
-    def is_sequestered(self) -> bool:
-        return self.sequester_authority_certificate is not None
-
-    def is_expired(self, now: DateTime) -> bool:
-        return self.expired_on is not None and self.expired_on <= now
 
 
 class OrganizationCreateBadOutcome(BadOutcomeEnum):
