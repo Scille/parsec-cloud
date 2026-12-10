@@ -8,17 +8,10 @@ use libparsec_tests_fixtures::{p_assert_eq, p_assert_matches};
 async fn populate_realm_export_db(temp_dir: &Path) -> PathBuf {
     // Retrieve the path of the realm export dump
 
-    let exe_path = std::env::current_exe().unwrap();
-    let mut path: &Path = exe_path.as_ref();
-    let original_export_db_path = loop {
-        if path.ends_with("target") {
-            break path.join("../server/tests/realm_export/sequestered_export.sqlite");
-        }
-        match path.parent() {
-            Some(parent) => path = parent,
-            None => panic!("Cannot find the realm export dump"),
-        }
-    };
+    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
+    let original_export_db_path = Path::new(&manifest_dir)
+        .join("..") // repo root
+        .join("server/tests/realm_export/sequestered_export.sqlite");
 
     // Copy the realm export database since SQLite modifies the file in place
     // even when only doing read operations.
