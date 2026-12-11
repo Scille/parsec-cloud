@@ -58,7 +58,6 @@ from parsec.templates import get_environment
 logger = get_logger()
 
 DEFAULT_PORT = 6777
-DEFAULT_EMAIL_SENDER = EmailAddress("no-reply@parsec.com")
 
 
 def _parse_organization_initial_tos_url(raw_param: str | None) -> dict[TosLocale, TosUrl] | None:
@@ -551,6 +550,7 @@ for any given email address).
     "--email-sender",
     envvar="PARSEC_EMAIL_SENDER",
     show_envvar=True,
+    required=True,
     type=EmailAddress,
     metavar="EMAIL",
     help="Sender address used in sent emails",
@@ -683,7 +683,7 @@ async def run_cmd(
     email_host_password: str | None,
     email_use_ssl: bool,
     email_use_tls: bool,
-    email_sender: EmailAddress | None,
+    email_sender: EmailAddress,
     proxy_trusted_addresses: str | None,
     ssl_keyfile: Path | None,
     ssl_certfile: Path | None,
@@ -712,13 +712,9 @@ async def run_cmd(
 
         email_config: EmailConfig
         if email_host == "MOCKED":
-            if email_sender:
-                email_config = MockedEmailConfig(sender=email_sender)
-            else:
-                email_config = MockedEmailConfig(sender=DEFAULT_EMAIL_SENDER)
+            email_config = MockedEmailConfig(sender=email_sender)
+
         else:
-            if not email_sender:
-                raise ValueError("--email-sender is required when --email-host is provided")
             email_config = SmtpEmailConfig(
                 host=email_host,
                 port=email_port,
