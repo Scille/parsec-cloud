@@ -231,6 +231,11 @@ async function setLoginError(clientStartError: ClientStartError): Promise<void> 
   passwordIsInvalid.value = true;
 }
 
+function resetTotp(): void {
+  connectedToProvider.value = undefined;
+  connectingToProvider.value = undefined;
+}
+
 async function onPasswordChange(value: string): Promise<void> {
   if (value.length === 0) {
     passwordIsInvalid.value = false;
@@ -239,6 +244,7 @@ async function onPasswordChange(value: string): Promise<void> {
 }
 
 defineExpose({
+  resetTotp,
   setLoginError,
 });
 </script>
