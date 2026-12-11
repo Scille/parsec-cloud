@@ -279,7 +279,12 @@ pub async fn open_file_by_id(
             // Handle truncate-on-open
             if options.truncate && file_manifest.size > 0 {
                 let file_manifest = Arc::make_mut(file_manifest);
-                let removed_chunks = super::prepare_resize(file_manifest, 0, ops.device.now());
+                let removed_chunks = super::prepare_resize(
+                    file_manifest,
+                    0,
+                    ops.device.now(),
+                    FileManifestOrigin::Default,
+                );
                 Some(removed_chunks.into_iter().collect())
             } else {
                 None

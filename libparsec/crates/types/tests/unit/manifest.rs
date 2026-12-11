@@ -30,6 +30,28 @@ fn invalid_deserialize_data(#[case] data: &[u8], #[case] error: DataError) {
 }
 
 #[rstest]
+fn serde_file_manifest_origin_unknown_variant_falls_back_to_default() {
+    // A future version of the code may introduce new origin variants: they must
+    // be deserialized as `Default` instead of making the whole manifest invalid
+    // (given the origin is only informational, it is not worth rejecting a
+    // manifest over it).
+
+    #[derive(serde::Serialize)]
+    struct FutureOrigin {
+        #[serde(rename = "type")]
+        ty: &'static str,
+        extra_field: u64,
+    }
+    let data = rmp_serde::to_vec_named(&FutureOrigin {
+        ty: "UNKNOWN",
+        extra_field: 42,
+    })
+    .unwrap();
+    let origin = rmp_serde::from_slice::<FileManifestOrigin>(&data).unwrap();
+    p_assert_eq!(origin, FileManifestOrigin::Default);
+}
+
+#[rstest]
 fn serde_file_manifest_origin_cryptpad(alice: &Device) {
     // Generated from Parsec 3.9.3-a.0+dev
     // Content:
@@ -81,6 +103,94 @@ fn serde_file_manifest_origin_cryptpad(alice: &Device) {
             channel_id: "channel1".into(),
             timestamp: now,
         },
+    };
+
+    println!(
+        "***expected: {:?}",
+        expected.dump_sign_and_encrypt(&alice.signing_key, &key)
+    );
+
+    let manifest = ChildManifest::decrypt_verify_and_load(
+        data,
+        &key,
+        &alice.verify_key(),
+        alice.device_id,
+        now,
+        None,
+        None,
+    )
+    .unwrap()
+    .into_file_manifest()
+    .unwrap();
+
+    p_assert_eq!(manifest, expected);
+
+    // Also test serialization round trip
+    let data2 = manifest.dump_sign_and_encrypt(&alice.signing_key, &key);
+    // Note we cannot just compare with `data` due to signature and keys order
+    let manifest2 = ChildManifest::decrypt_verify_and_load(
+        &data2,
+        &key,
+        &alice.verify_key(),
+        alice.device_id,
+        now,
+        None,
+        None,
+    )
+    .unwrap()
+    .into_file_manifest()
+    .unwrap();
+    p_assert_eq!(manifest2, expected);
+}
+
+#[rstest]
+fn serde_file_manifest_origin_editics(alice: &Device) {
+    // Generated from Parsec 3.11.1-a.0+dev
+    // Content:
+    //   type: 'file_manifest'
+    //   author: ext(2, 0xde10a11cec0010000000000000000000)
+    //   timestamp: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z
+    //   id: ext(2, 0x87c6b5fd3b454c94bab51d6af1c6930b)
+    //   parent: ext(2, 0x07748fbf67a646428427865fd730bf3e)
+    //   version: 42
+    //   created: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z
+    //   updated: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z
+    //   size: 0
+    //   blocksize: 512
+    //   blocks: [ ]
+    //   origin: {
+    //     type: 'EDITICS',
+    //     timestamp: ext(1, 1638618643208821) i.e. 2021-12-04T12:50:43.208821Z,
+    //   }
+    let data: &[u8] = hex!(
+        "c7b5c59593d33ff034c81650f28c5217e82b09cd118b78b2004eab72b617aefbcb5d86"
+        "693995a2563276808524c150be6bb379cc40df6de172cf9159c734f2a40d9b281ec87d"
+        "8e2ff087bc0bca0ddaa0f426727d1ee27ceaf2935b617838370fca0f45781f0850fa04"
+        "e6b466ea9201a2290c7d6a6fd0420cf84e9f626ca3c2aea940a9cc3a620d9bf571b784"
+        "cced0f5e1129b0f614e16c29c40ac8ab43a478e40fd27138c6377615e846964c1fb1ce"
+        "518d21ce18bafc88bd80907dcdfd7bb231bc400e37f67aa547bf4f018f0223817f9655"
+        "9023f41ac917434bfb83284d1afccd7547b7ed9853bdd5667e3b7bad5c3cbaa28e1e85"
+        "be9bc7cba83689e81ba6411dd14a39c524cb03fa0e3bbd0bae406d7125a2c6b210170f"
+        "f8894fc22fab445ce0b392caa57c91f4"
+    )
+    .as_ref();
+    let now = "2021-12-04T11:50:43.208821Z".parse().unwrap();
+    let key = SecretKey::from(hex!(
+        "b1b52e16c1b46ab133c8bf576e82d26c887f1e9deae1af80043a258c36fcabf3"
+    ));
+
+    let expected = FileManifest {
+        author: alice.device_id,
+        timestamp: now,
+        id: VlobID::from_hex("87c6b5fd3b454c94bab51d6af1c6930b").unwrap(),
+        parent: VlobID::from_hex("07748fbf67a646428427865fd730bf3e").unwrap(),
+        version: 42,
+        created: now,
+        updated: now,
+        size: 0,
+        blocksize: Blocksize::try_from(512).unwrap(),
+        blocks: vec![],
+        origin: FileManifestOrigin::Editics { timestamp: now },
     };
 
     println!(
