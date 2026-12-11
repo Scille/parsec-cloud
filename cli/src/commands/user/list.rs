@@ -23,7 +23,7 @@ crate::build_main_with_client!(main, list_user);
 pub async fn list_user(ui: crate::Ui, args: Args, client: &StartedClient) -> anyhow::Result<()> {
     let Args { skip_revoked, .. } = args;
     log::trace!("Listing users (skip_revoked={skip_revoked})");
-
+    // poll_server_for_new_certificates needed because of the list_user below
     poll_server_for_new_certificates(&ui, client).await?;
     let users = client
         .list_users(skip_revoked, None, None)

@@ -13,6 +13,7 @@ crate::build_main_with_client!(main, poll);
 
 pub async fn poll(ui: crate::Ui, _args: Args, client: &StartedClient) -> anyhow::Result<()> {
     let spinner = ui.with_spinner(|_, out| write!(out, "Poll server for new certificates"))?;
+    // poll_server_for_new_certificates needed because that's the command
     let new_certificates = client.poll_server_for_new_certificates().await?;
     spinner.stop_with(|fmt, out| {
         write!(

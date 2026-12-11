@@ -13,6 +13,7 @@ crate::build_main_with_client!(main, list_invite);
 
 pub async fn list_invite(ui: crate::Ui, _args: Args, client: &StartedClient) -> anyhow::Result<()> {
     log::trace!("Listing invitations");
+    // poll_server_for_new_certificates needed because of the list_user below
     poll_server_for_new_certificates(&ui, client).await?;
 
     let handle = ui.with_spinner(|_, out| write!(out, "Listing invitations"))?;
