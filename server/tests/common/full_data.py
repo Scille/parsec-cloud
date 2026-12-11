@@ -340,4 +340,5 @@ async def insert_full_data(
         author_verify_key=coolorg.alice.signing_key.verify_key,
         revoked_user_certificate=zack_revoke.dump_and_sign(coolorg.alice.signing_key),
     )
-    assert isinstance(outcome, RevokedUserCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], RevokedUserCertificate), outcome

@@ -422,7 +422,7 @@ class BaseUserComponent:
         author_verify_key: VerifyKey,
         revoked_user_certificate: bytes,
     ) -> (
-        RevokedUserCertificate
+        tuple[RevokedUserCertificate, UserProfile]
         | CertificateBasedActionIdempotentOutcome
         | UserRevokeUserValidateBadOutcome
         | UserRevokeUserStoreBadOutcome
@@ -677,7 +677,10 @@ class BaseUserComponent:
             revoked_user_certificate=req.revoked_user_certificate,
         )
         match outcome:
-            case RevokedUserCertificate():
+            case (RevokedUserCertificate(), UserProfile() as revoked_user_profile):
+                await self.webhooks.on_user_revoked(
+                    client_ctx.organization_id, revoked_user_profile
+                )
                 return authenticated_cmds.latest.user_revoke.RepOk()
             case CertificateBasedActionIdempotentOutcome() as error:
                 return authenticated_cmds.latest.user_revoke.RepUserAlreadyRevoked(

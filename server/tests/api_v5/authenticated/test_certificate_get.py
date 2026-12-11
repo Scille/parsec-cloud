@@ -241,7 +241,8 @@ async def test_authenticated_certificate_get_ok_common_certificates(
         author_verify_key=alice_signkey.verify_key,
         revoked_user_certificate=bob_revoked_user_certificate,
     )
-    assert isinstance(outcome, RevokedUserCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], RevokedUserCertificate), outcome
     expected_common_certificates.append(bob_revoked_user_certificate)
 
     # Now create the client and do the actual test \o/

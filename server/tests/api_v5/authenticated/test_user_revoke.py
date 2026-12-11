@@ -344,7 +344,8 @@ async def test_authenticated_user_revoke_user_already_revoked(
         author_verify_key=coolorg.alice.signing_key.verify_key,
         revoked_user_certificate=certif1.dump_and_sign(coolorg.alice.signing_key),
     )
-    assert isinstance(outcome, RevokedUserCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
     t2 = DateTime.now()
     certif2 = RevokedUserCertificate(

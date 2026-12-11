@@ -459,7 +459,8 @@ async def test_authenticated_shamir_recovery_setup_revoked_recipient(
         author_verify_key=shamirorg.alice.signing_key.verify_key,
         revoked_user_certificate=certif.dump_and_sign(shamirorg.alice.signing_key),
     )
-    assert isinstance(outcome, RevokedUserCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
     # ...then use it as recipient for Mike's new shamir recovery setup
 
