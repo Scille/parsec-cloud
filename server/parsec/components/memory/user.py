@@ -366,7 +366,7 @@ class MemoryUserComponent(BaseUserComponent):
         author_verify_key: VerifyKey,
         user_update_certificate: bytes,
     ) -> (
-        UserUpdateCertificate
+        tuple[UserUpdateCertificate, UserProfile]
         | UserUpdateUserValidateBadOutcome
         | UserUpdateUserStoreBadOutcome
         | TimestampOutOfBallpark
@@ -412,7 +412,7 @@ class MemoryUserComponent(BaseUserComponent):
             if target_user.is_revoked:
                 return UserUpdateUserStoreBadOutcome.USER_REVOKED
 
-            if target_user.current_profile == certif.new_profile:
+            if (previous_profile := target_user.current_profile) == certif.new_profile:
                 return UserUpdateUserStoreBadOutcome.USER_NO_CHANGES
 
             # Ensure we are not breaking causality by adding a newer timestamp.
@@ -455,7 +455,7 @@ class MemoryUserComponent(BaseUserComponent):
                 )
             )
 
-            return certif
+            return (certif, previous_profile)
 
     @override
     async def get_certificates(

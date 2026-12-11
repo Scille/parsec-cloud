@@ -439,7 +439,7 @@ class BaseUserComponent:
         author_verify_key: VerifyKey,
         user_update_certificate: bytes,
     ) -> (
-        UserUpdateCertificate
+        tuple[UserUpdateCertificate, UserProfile]
         | UserUpdateUserValidateBadOutcome
         | UserUpdateUserStoreBadOutcome
         | TimestampOutOfBallpark
@@ -633,7 +633,12 @@ class BaseUserComponent:
             user_update_certificate=req.user_update_certificate,
         )
         match outcome:
-            case UserUpdateCertificate():
+            case (UserUpdateCertificate() as user_cert, UserProfile() as previous_profile):
+                await self.webhooks.on_user_profile_updated(
+                    client_ctx.organization_id,
+                    previous_profile=previous_profile,
+                    new_profile=user_cert.new_profile,
+                )
                 return authenticated_cmds.latest.user_update.RepOk()
             case UserUpdateUserStoreBadOutcome.USER_NOT_FOUND:
                 return authenticated_cmds.latest.user_update.RepUserNotFound()
