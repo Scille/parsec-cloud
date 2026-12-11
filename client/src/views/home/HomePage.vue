@@ -887,6 +887,7 @@ async function login(device: AvailableDevice, access: DeviceAccessStrategy): Pro
     );
     if (!code) {
       loginInProgress.value = false;
+      loginPageRef.value?.resetTotp();
       return;
     }
     const fetchTotpResult = await fetchTotpOpaqueKey(device.serverAddr, device.organizationId, device.userId, device.totpOpaqueKeyId, code);
@@ -904,6 +905,7 @@ async function login(device: AvailableDevice, access: DeviceAccessStrategy): Pro
         PresentationMode.Toast,
       );
       loginInProgress.value = false;
+      loginPageRef.value?.resetTotp();
       return;
     }
     access.totpProtection = [device.totpOpaqueKeyId, fetchTotpResult.value];
@@ -944,6 +946,7 @@ async function login(device: AvailableDevice, access: DeviceAccessStrategy): Pro
     loginInProgress.value = false;
   } else {
     await handleLoginError(device, result.error);
+    loginPageRef.value?.resetTotp();
     loginInProgress.value = false;
   }
 }
