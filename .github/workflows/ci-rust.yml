@@ -124,6 +124,9 @@ jobs:
       - name: Install build dependencies
         shell: bash
         run: |
+          until sudo apt-get update; do
+            echo "Fail to update APT repositories ...";
+          done
           until sudo apt-get -y install fuse3 libfuse3-dev libdbus-1-dev; do
             echo "Fail to install APT package retrying ...";
           done
