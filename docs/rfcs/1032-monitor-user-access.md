@@ -185,21 +185,198 @@ ON CONFLICT (organization, user_, device, realm)
 DO UPDATE SET last_seen_at = GREATEST(user_last_seen.last_seen_at, EXCLUDED.last_seen_at);
 ```
 
-### Protocol to retrieve user accesses
+### Protocol to report & retrieve user accesses
 
-Activity data is exposed via authenticated RPC endpoints with strict authorization scoping:
+Three authenticated RPC commands are introduced:
 
-- **Organization-level activity**: authorized only to users with `Administrator` profile within the
-  organization. Returns per-device and aggregated per-user `last_seen_at` timestamps within the
-  organization.
-- **Workspace-level activity**: authorized only to Workspace `Owner`s and `Manager`s for the
-  requested realm. Returns `last_seen_at` timestamps scoped strictly to members of that workspace.
+1. `realm_report_access`: Client-side declarative notification when a user opens a workspace.
+2. `realm_get_access`: Workspace-scoped retrieval for Workspace Owners and Managers.
+3. `organization_get_access`: Organization-wide retrieval for Organization Administrators.
 
-> [!NOTE]
-> The RPC payload schemas and API should align with the retrieval patterns defined for
-> [#13598](https://github.com/Scille/parsec-cloud/issues/13598),
-> [#13599](https://github.com/Scille/parsec-cloud/issues/13599) and
-> [#13612](https://github.com/Scille/parsec-cloud/issues/13612).
+#### `realm_report_access`
+
+Called by the client UI (debounced to at most once per time bucket per realm) when a user explicitly
+opens or interacts with a workspace.
+
+```json5
+[
+    {
+        "major_versions": [
+            5
+        ],
+        "cmd": "realm_report_access",
+        "req": {
+            "fields": [
+                {
+                    "name": "realm_id",
+                    "type": "VlobID"
+                }
+            ]
+        },
+        "reps": [
+            {
+                "status": "ok"
+            },
+            {
+                // The authenticated user is not a member of the realm or the realm does not exist
+                "status": "author_not_allowed"
+            }
+        ]
+    }
+]
+```
+
+#### `realm_get_access`
+
+Returns per-device and rolled-up `last_seen_at` timestamps for all non-revoked members of a specific
+workspace. Restricted to users holding an `OWNER` or `MANAGER` role on the target realm.
+
+```json5
+[
+    {
+        "major_versions": [
+            5
+        ],
+        "cmd": "realm_get_access",
+        "req": {
+            "fields": [
+                {
+                    "name": "realm_id",
+                    "type": "VlobID"
+                }
+            ]
+        },
+        "reps": [
+            {
+                "status": "ok",
+                "fields": [
+                    {
+                        "name": "users",
+                        "type": "List<UserAccessItem>"
+                    }
+                ]
+            },
+            {
+                // Only users with OWNER or MANAGER role on the realm can use this command
+                "status": "author_not_allowed"
+            }
+        ],
+        "nested_types": [
+            {
+                "name": "UserAccessItem",
+                "fields": [
+                    {
+                        "name": "user_id",
+                        "type": "UserID"
+                    },
+                    {
+                        // Most recent activity timestamp across all devices of this user in the realm
+                        "name": "last_seen_at",
+                        "type": "Optional<DateTime>"
+                    },
+                    {
+                        "name": "devices",
+                        "type": "List<DeviceAccessItem>"
+                    }
+                ]
+            },
+            {
+                "name": "DeviceAccessItem",
+                "fields": [
+                    {
+                        "name": "device_id",
+                        "type": "DeviceID"
+                    },
+                    {
+                        "name": "last_seen_at",
+                        "type": "DateTime"
+                    }
+                ]
+            }
+        ]
+    }
+]
+```
+
+#### `organization_get_access`
+
+Returns organization-wide activity across all non-revoked users and devices (computed as
+`MAX(last_seen_at)` across both realm IS NULL authentication handshakes and workspace access
+reports). Restricted to users with the `ADMIN` profile.
+
+```json5
+[
+    {
+        "major_versions": [
+            5
+        ],
+        "cmd": "organization_get_access",
+        "req": {},
+        "reps": [
+            {
+                "status": "ok",
+                "fields": [
+                    {
+                        "name": "users",
+                        "type": "List<UserAccessItem>"
+                    }
+                ]
+            },
+            {
+                // Only users with ADMIN profile can use this command
+                "status": "author_not_allowed"
+            }
+        ],
+        "nested_types": [
+            {
+                "name": "UserAccessItem",
+                "fields": [
+                    {
+                        "name": "user_id",
+                        "type": "UserID"
+                    },
+                    {
+                        // Most recent activity timestamp across all devices and realms in the organization
+                        "name": "last_seen_at",
+                        "type": "Optional<DateTime>"
+                    },
+                    {
+                        "name": "devices",
+                        "type": "List<DeviceAccessItem>"
+                    }
+                ]
+            },
+            {
+                "name": "DeviceAccessItem",
+                "fields": [
+                    {
+                        "name": "device_id",
+                        "type": "DeviceID"
+                    },
+                    {
+                        "name": "last_seen_at",
+                        "type": "DateTime"
+                    }
+                ]
+            }
+        ]
+    }
+]
+```
+
+#### Inclusion in administrative exports
+
+To help administrators audit inactive accounts alongside user and workspace inventories (see
+[#13598](https://github.com/Scille/parsec-cloud/issues/13598),
+[#13599](https://github.com/Scille/parsec-cloud/issues/13599) and
+[#13612](https://github.com/Scille/parsec-cloud/issues/13612)),
+the rolled-up `last_seen_at` field (`Optional<DateTime>`) should also be exposed in organization
+user exports and workspace member exports.
+
+[!NOTE]
+The exact field names and shared nested types (`UserAccessItem`, `DeviceAccessItem`) may be adjusted
+during implementation to deduplicate schema definitions across `organization_get_access` and
+`realm_get_access`.
 
 ## Alternatives Considered
 
@@ -267,50 +444,51 @@ owners/managers.
 
 ## Risks
 
-Short-term buffering creates a minor window for data loss during unexpected crashes, and offline
-clients will report activity only upon reconnection.
+### In-memory cache loss on ungraceful crash
 
-- **In-memory cache loss on ungraceful crash**: If a server worker is killed abruptly (e.g., SIGKILL or OOM) before a
-  periodic or shutdown flush completes, activity within the current flush window (up to `X` seconds) is lost. Because
-  timestamps are bucketed hourly and used to detect multi-week inactivity, losing a few seconds of events is acceptable.
+If a server worker is killed abruptly (e.g., SIGKILL or OOM) before a periodic or shutdown flush
+completes, activity within the current flush window (up to `X` seconds) is lost. Because timestamps
+are bucketed hourly and used to detect multi-week inactivity, losing a few seconds of events is
+acceptable.
 
-- **Trust boundary of client-declared workspace access**: Because `report_workspace_access` relies on the client to
-  report when a workspace is opened, a modified or third-party client can omit reports (appearing inactive while reading
-  cached data) or spoof reports for workspaces it already has access to. Because this mechanism is intended for
-  administrative  hygiene (identifying inactive users), not as a tamper-proof forensic audit log, this is acceptable.
+### Trust boundary of client-declared workspace access
 
-- **Offline client usage**: Users working strictly offline with cached data will not generate organization or workspace
-  activity until their client reconnects and authenticates. Administrators should account for expected offline periods
-  when defining inactivity thresholds.
+Because `report_workspace_access` relies on the client to report when a workspace is opened, a
+modified or third-party client can omit reports (appearing inactive while reading cached data) or
+spoof reports for workspaces it already has access to. Because this mechanism is intended for
+administrative hygiene (identifying inactive users), not as a tamper-proof forensic audit log, this
+is acceptable.
 
-- **Metadata correlation**: Even without workspace names, IP addresses, or `User-Agent` strings, associating users with
-  `realm` IDs and timestamps exposes workspace membership graphs and coarse activity windows to the server.
-  Hourly timestamp bucketing and `ON DELETE CASCADE` cleanup mitigate, but do not eliminate, this exposure.
+### Offline client usage
+
+Users working strictly offline with cached data will not generate organization or workspace activity
+until their client reconnects and authenticates. Administrators should account for expected offline
+periods when defining inactivity thresholds.
+
+### Metadata correlation
+
+Even without workspace names, IP addresses, or `User-Agent` strings, associating users with `realm`
+IDs and timestamps exposes workspace membership graphs and coarse activity windows to the server.
+Hourly timestamp bucketing and `ON DELETE CASCADE` cleanup mitigate, but do not eliminate, this
+exposure.
 
 ## Remarks & open questions
 
 ### Should we track pre-auth activity?
 
 Probably not. Device information is not available before auth so is not useful from a business-logic
-perspective. Besides, tracking pre-auth probably fall in the OTel (observability) domain.
+perspective. Besides, tracking pre-auth probably fall in the observability domain (OTel).
 
-### Should we track failed auth activity (aka login *attempts*)?
+### Should we track failed auth activity (login *attempts*)?
 
-Authentication may fail for several reasons:
+Authentication may fail for several reasons (organization not found or expired, user or device not
+found, user revoked or frozen, ToS not accepted, invalid token) but device information is sometimes
+available depending on the specific outcome. Therefore, it might make sense to track this activity
+(`last_login_attempt_at`) whenever it can be uniquely associated with the user.
 
-- Organization not found or expired
-- User or Device not found
-- User revoked or frozen
-- ToS not accepted
-- Token is invalid or out of ballpark
+That said, it is usually interesting to have access to all history of login attempts (not just the
+most recent one) so this seems to fall out of scope for this RFC.
 
-Device information may be available or not depending on the specific bad outcome.
-
-It might make sense to track this activity (`last_login_attempt_at`) whenever it can be uniquely
-associated with the user.
-
-However, when looking at login attempts, it is generally interesting to have access to all activity
-(not just the most recent one) so it seems to fall out of scope for this RFC.
 If Parsec server comes to support OTel, this information could be tracked which would enable the
 collector to use it as it sees fits.
 
@@ -320,4 +498,4 @@ Not useful from a business-logic perspective since this activity cannot be assoc
 specific user (except maybe invite). Besides, no sensitive information is available through these
 routes.
 
-Similar to tracking pre-auth activity, this seem more related to the OTel (observability) domain.
+Similar to tracking pre-auth activity, this seem more related to the observability domain (OTel).
