@@ -57,7 +57,7 @@ and refers to this section for the base steps described here.
 
      .. note::
 
-        The requirements file can be found here: `python-linux-requirements.txt <https://github.com/Scille/parsec-cloud/releases/download/v3.11.1-a.0+dev/python-linux-requirements.txt>`_
+        The requirements file can be found here: `python-linux-requirements.txt <https://github.com/Scille/parsec-cloud/releases/download/v3.11.1-a.0.dev.20798+6e0b438/python-linux-requirements.txt>`_
 
 #. Apply the database migrations:
 

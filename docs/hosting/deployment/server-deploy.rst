@@ -41,7 +41,7 @@ But if you just want to deploy a Parsec server locally you can do it with the fo
 
 .. code-block:: bash
 
-   git clone --depth 1 --branch v3.11.1-a.0+dev https://github.com/Scille/parsec-cloud.git
+   git clone --depth 1 --branch v3.11.1-a.0.dev.20798+6e0b438 https://github.com/Scille/parsec-cloud.git
    cd parsec-cloud/docs/hosting/deployment
    bash setup-tls.sh
    bash gen-secrets.sh
@@ -349,7 +349,7 @@ In addition to the :ref:`base requirements <doc_hosting_deployment_prerequisites
   - To perform an offline install, you will need to download the package and all its dependencies.
     You can do this with `pip download`_.
 
-.. _python requirements file: https://github.com/Scille/parsec-cloud/releases/download/v3.11.1-a.0+dev/python-linux-requirements.txt
+.. _python requirements file: https://github.com/Scille/parsec-cloud/releases/download/v3.11.1-a.0.dev.20798+6e0b438/python-linux-requirements.txt
 .. _pip download: https://pip.pypa.io/en/stable/cli/pip_download/
 
 Set up

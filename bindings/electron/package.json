@@ -1,6 +1,6 @@
 {
     "name": "libparsec_bindings_electron",
-    "version": "3.11.1-a.0+dev",
+    "version": "3.11.1-a.0.dev.20798+6e0b438",
     "description": "",
     "main": "dist/libparsec.node",
     "scripts": {
