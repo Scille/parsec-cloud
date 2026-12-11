@@ -32,7 +32,7 @@ pub async fn invite_shared_recovery(
         email, send_email, ..
     } = args;
     log::trace!("Inviting an user to perform a shared recovery");
-
+    // poll_server_for_new_certificates needed because of the list_user below
     poll_server_for_new_certificates(&ui, client).await?;
 
     let users = client.list_users(true, None, None).await?;
