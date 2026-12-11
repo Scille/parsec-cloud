@@ -311,7 +311,7 @@ class PGUserComponent(BaseUserComponent):
         author_verify_key: VerifyKey,
         revoked_user_certificate: bytes,
     ) -> (
-        RevokedUserCertificate
+        tuple[RevokedUserCertificate, UserProfile]
         | CertificateBasedActionIdempotentOutcome
         | UserRevokeUserValidateBadOutcome
         | UserRevokeUserStoreBadOutcome

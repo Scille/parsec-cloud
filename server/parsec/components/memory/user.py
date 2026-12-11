@@ -247,7 +247,7 @@ class MemoryUserComponent(BaseUserComponent):
         author_verify_key: VerifyKey,
         revoked_user_certificate: bytes,
     ) -> (
-        RevokedUserCertificate
+        tuple[RevokedUserCertificate, UserProfile]
         | CertificateBasedActionIdempotentOutcome
         | UserRevokeUserValidateBadOutcome
         | UserRevokeUserStoreBadOutcome
@@ -355,7 +355,7 @@ class MemoryUserComponent(BaseUserComponent):
                         )
                     )
 
-                    return certif
+                    return (certif, target_user.current_profile)
 
     @override
     async def update_user(

@@ -35,7 +35,8 @@ _q_get_info_for_checks_and_read_lock_realms = Q("""
 WITH my_user AS (
     SELECT
         _id,
-        (revoked_on IS NOT NULL) AS recipient_is_revoked
+        (revoked_on IS NOT NULL) AS recipient_is_revoked,
+        COALESCE(current_profile, initial_profile) AS profile
     FROM user_
     WHERE
         organization = $organization_internal_id
@@ -88,6 +89,7 @@ my_vlobs_last_timestamp AS (
 SELECT
     (SELECT _id FROM my_user) AS recipient_internal_id,
     (SELECT recipient_is_revoked FROM my_user) AS recipient_is_revoked,
+    (SELECT profile FROM my_user) AS recipient_profile,
     (SELECT MAX(last_timestamp) FROM my_locked_realms_topics) AS realms_topics_last_timestamp,
     (SELECT last_timestamp FROM my_vlobs_last_timestamp) AS vlobs_last_timestamp
 """)
@@ -132,7 +134,7 @@ async def user_revoke_user(
     author_verify_key: VerifyKey,
     revoked_user_certificate: bytes,
 ) -> (
-    RevokedUserCertificate
+    tuple[RevokedUserCertificate, UserProfile]
     | CertificateBasedActionIdempotentOutcome
     | UserRevokeUserValidateBadOutcome
     | UserRevokeUserStoreBadOutcome
@@ -197,6 +199,11 @@ async def user_revoke_user(
             return CertificateBasedActionIdempotentOutcome(
                 certificate_timestamp=db_common.last_common_certificate_timestamp
             )
+        case _:
+            assert False, row
+    match row["recipient_profile"]:
+        case str() as raw_recipient_current_profile:
+            recipient_current_profile = UserProfile.from_str(raw_recipient_current_profile)
         case _:
             assert False, row
 
@@ -277,4 +284,4 @@ async def user_revoke_user(
         ),
     )
 
-    return certif
+    return (certif, recipient_current_profile)
