@@ -304,7 +304,8 @@ class Backend:
                     author_verify_key=_get_device_verify_key(event.author),
                     user_update_certificate=event.raw_certificate,
                 )
-                assert isinstance(outcome, UserUpdateCertificate), outcome
+                assert isinstance(outcome, tuple), outcome
+                assert isinstance(outcome[0], UserUpdateCertificate), outcome
             elif isinstance(event, testbed.TestbedEventRevokeUser):
                 outcome = await self.user.revoke_user(
                     now=event.timestamp,

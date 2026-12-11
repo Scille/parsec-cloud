@@ -329,7 +329,8 @@ async def alice_gives_profile(
             author_verify_key=coolorg.alice.signing_key.verify_key,
             user_update_certificate=certif.dump_and_sign(coolorg.alice.signing_key),
         )
-        assert isinstance(outcome, UserUpdateCertificate)
+        assert isinstance(outcome, tuple)
+        assert isinstance(outcome[0], UserUpdateCertificate)
 
     if wait_events:
         await _wait_for_event_bus_to_settle(backend)
@@ -360,7 +361,8 @@ async def bob_becomes_admin(
         author_verify_key=coolorg.alice.signing_key.verify_key,
         user_update_certificate=raw_certif0,
     )
-    assert isinstance(outcome, UserUpdateCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], UserUpdateCertificate)
 
     if wait_events:
         await _wait_for_event_bus_to_settle(backend)
@@ -416,7 +418,8 @@ async def bob_becomes_admin_and_changes_alice(
             author_verify_key=coolorg.bob.signing_key.verify_key,
             user_update_certificate=raw_certif1,
         )
-        assert isinstance(outcome, UserUpdateCertificate)
+        assert isinstance(outcome, tuple)
+        assert isinstance(outcome[0], UserUpdateCertificate)
 
     if wait_events:
         await _wait_for_event_bus_to_settle(backend)
@@ -640,7 +643,8 @@ async def authenticated_http_common_errors_tester(
                     author_verify_key=coolorg.alice.signing_key.verify_key,
                     user_update_certificate=bob_user_update_certificate,
                 )
-                assert isinstance(outcome, UserUpdateCertificate)
+                assert isinstance(outcome, tuple)
+                assert isinstance(outcome[0], UserUpdateCertificate)
 
                 # ...to be able to revoke Alice
 
@@ -766,7 +770,8 @@ async def tos_http_common_errors_tester(
                     author_verify_key=coolorg.alice.signing_key.verify_key,
                     user_update_certificate=bob_user_update_certificate,
                 )
-                assert isinstance(outcome, UserUpdateCertificate)
+                assert isinstance(outcome, tuple)
+                assert isinstance(outcome[0], UserUpdateCertificate)
 
                 # ...to be able to revoke Alice
 
