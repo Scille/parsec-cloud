@@ -176,7 +176,8 @@ async def test_authenticated_certificate_get_ok_common_certificates(
         author_verify_key=alice_signkey.verify_key,
         user_update_certificate=bob_user_update_certificate,
     )
-    assert isinstance(outcome, UserUpdateCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], UserUpdateCertificate)
 
     expected_common_certificates.append(bob_user_update_certificate)
 

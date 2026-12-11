@@ -97,7 +97,7 @@ async def user_update_user(
     author_verify_key: VerifyKey,
     user_update_certificate: bytes,
 ) -> (
-    UserUpdateCertificate
+    tuple[UserUpdateCertificate, UserProfile]
     | UserUpdateUserValidateBadOutcome
     | UserUpdateUserStoreBadOutcome
     | TimestampOutOfBallpark
@@ -235,4 +235,4 @@ async def user_update_user(
         ),
     )
 
-    return certif
+    return (certif, recipient_current_profile)

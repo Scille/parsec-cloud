@@ -146,7 +146,8 @@ async def insert_full_data(
         author_verify_key=coolorg.alice.signing_key.verify_key,
         user_update_certificate=zack_update1.dump_and_sign(coolorg.alice.signing_key),
     )
-    assert isinstance(outcome, UserUpdateCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], UserUpdateCertificate)
     zack_update2 = UserUpdateCertificate(
         author=coolorg.alice.device_id,
         timestamp=DateTime.now(),
@@ -160,7 +161,8 @@ async def insert_full_data(
         author_verify_key=coolorg.alice.signing_key.verify_key,
         user_update_certificate=zack_update2.dump_and_sign(coolorg.alice.signing_key),
     )
-    assert isinstance(outcome, UserUpdateCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], UserUpdateCertificate)
 
     marty_update1 = UserUpdateCertificate(
         author=coolorg.alice.device_id,
@@ -175,7 +177,8 @@ async def insert_full_data(
         author_verify_key=coolorg.alice.signing_key.verify_key,
         user_update_certificate=marty_update1.dump_and_sign(coolorg.alice.signing_key),
     )
-    assert isinstance(outcome, UserUpdateCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], UserUpdateCertificate)
 
     blob1 = VlobID.new()
     outcome = await backend.vlob.create(
