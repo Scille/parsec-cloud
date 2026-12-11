@@ -7,6 +7,9 @@ export const MOCK_WAITING_TIME = 800;
 export const DEFAULT_HANDLE = 42;
 
 export async function wait(delay: number): Promise<void> {
+  if (delay <= 0) {
+    return;
+  }
   return new Promise((res) => setTimeout(res, delay));
 }
 

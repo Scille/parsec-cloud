@@ -2,10 +2,7 @@
 
 <template>
   <div class="log-modal-container">
-    <div
-      class="log-container"
-      v-if="!loading"
-    >
+    <div class="log-container">
       <div class="logs-buttons">
         <div class="toggle-view-container">
           <div
@@ -15,6 +12,7 @@
             <ion-button
               class="toggle-view-button"
               role="tab"
+              size="small"
               :aria-selected="logSource === 'GUI'"
               :class="{ active: logSource === 'GUI' }"
               @click="setSource('GUI')"
@@ -27,6 +25,7 @@
             <ion-button
               class="toggle-view-button"
               role="tab"
+              size="small"
               :aria-selected="logSource === 'libparsec'"
               :class="{ active: logSource === 'libparsec' }"
               @click="setSource('libparsec')"
@@ -40,6 +39,7 @@
         </div>
         <ms-feedback-button
           fill="outline"
+          :disabled="loading"
           size="small"
           class="logs-buttons__item color-secondary"
           id="log-copy-button"
@@ -50,6 +50,7 @@
         />
         <ms-feedback-button
           fill="outline"
+          :disabled="loading"
           size="small"
           class="logs-buttons__item color-secondary"
           id="log-download-button"
@@ -60,13 +61,19 @@
         />
       </div>
       <textarea
-        v-show="logs.length > 0"
+        v-show="logs.length > 0 && !loading"
         class="log-area"
         readonly
         :value="logs"
       />
+      <div
+        class="loading"
+        v-show="loading"
+      >
+        <ms-spinner />
+      </div>
       <ms-report-text
-        v-show="logs.length === 0"
+        v-show="logs.length === 0 && !loading"
         :theme="MsReportTheme.Info"
       >
         {{ $msTranslate('LogDisplayModal.noLog') }}
@@ -75,24 +82,6 @@
       <a
         ref="downloadLink"
         class="hidden-download-link"
-      />
-    </div>
-
-    <div
-      class="loading"
-      v-show="loading"
-    >
-      <ion-skeleton-text
-        :animated="true"
-        class="skeleton"
-      />
-      <ion-skeleton-text
-        :animated="true"
-        class="skeleton"
-      />
-      <ion-skeleton-text
-        :animated="true"
-        class="skeleton"
       />
     </div>
 
@@ -107,10 +96,11 @@
 
 <script setup lang="ts">
 import { getLogs } from '@/components/misc/utils';
-import { IonButton, IonSkeletonText, IonText, modalController } from '@ionic/vue';
+import { wait } from '@/parsec/internals';
+import { IonButton, IonText, modalController } from '@ionic/vue';
 import { copy, download } from 'ionicons/icons';
 import { DateTime } from 'luxon';
-import { Clipboard, MsFeedbackButton, MsReportText, MsReportTheme } from 'megashark-lib';
+import { Clipboard, MsFeedbackButton, MsReportText, MsReportTheme, MsSpinner } from 'megashark-lib';
 import { onMounted, ref, useTemplateRef } from 'vue';
 
 const downloadLinkRef = useTemplateRef<HTMLAnchorElement>('downloadLink');
@@ -125,7 +115,11 @@ onMounted(async () => {
 async function setSource(source: 'GUI' | 'libparsec'): Promise<void> {
   logSource.value = source;
   loading.value = true;
+  const start = Date.now();
   logs.value = await getLogs(logSource.value);
+  const elapsed = Date.now() - start;
+  // Limit the blinking effect
+  await wait(500 - elapsed);
   loading.value = false;
 }
 
@@ -188,6 +182,15 @@ async function close(): Promise<void> {
   border: none;
 }
 
+.loading {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
 .logs-buttons {
   flex-shrink: 0;
   padding: ms.spacing('padding-2xl');
@@ -207,10 +210,6 @@ async function close(): Promise<void> {
   width: fit-content;
   margin-top: 2rem;
   margin-left: auto;
-}
-
-.skeleton {
-  height: 70px;
 }
 
 .toggle-view-container {
@@ -249,17 +248,11 @@ async function close(): Promise<void> {
       --background-hover: #{ms.color('surface-base-default')};
       --background-hover-opacity: #{ms.opacity('10')};
       --background-activated: #{ms.color('surface-base-default')};
-      --border-radius: #{ms.radius('md')};
       margin: 0;
       opacity: ms.opacity('disabled');
 
       @include ms.responsive-breakpoint('sm') {
         flex: 1;
-      }
-
-      &::part(native) {
-        display: flex;
-        padding: ms.spacing('padding-lg') ms.spacing('padding-2xl');
       }
 
       &__label {
@@ -270,7 +263,6 @@ async function close(): Promise<void> {
 
       &.active {
         --background: #{ms.color('surface-base-default')};
-        border-radius: ms.radius('md');
         box-shadow: ms.shadow('toggle');
         cursor: default;
         opacity: ms.opacity('10');
