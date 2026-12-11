@@ -85,6 +85,20 @@ def user_created(body: UserCreated):
     pass
 
 
+class UserRevoked(WebhookData):
+    type: Literal["user-revoked"] = "user-revoked"  # type: ignore[reportIncompatibleVariableOverride]
+    organization_id: OrganizationID
+    user_profile: UserProfile
+
+
+@webhooks_router.post("user-revoked", tags=["Webhooks"])
+def user_revoked(body: UserRevoked):
+    """
+    When a user is revoked in an organization, we'll send you a POST request with this data to the URL that you configured in `PARSEC_WEBHOOK_URL`
+    """
+    pass
+
+
 class SequesterVlobCreateOrUpdate(WebhookData):
     type: Literal["vlob_create_or_update"] = "vlob_create_or_update"  # type: ignore[reportIncompatibleVariableOverride]
     author: DeviceID
@@ -210,6 +224,13 @@ class WebhooksComponent:
     ) -> None:
         return await self.send_webhook(
             UserCreated(organization_id=organization_id, user_profile=user_profile)
+        )
+
+    async def on_user_revoked(
+        self, organization_id: OrganizationID, user_profile: UserProfile
+    ) -> None:
+        return await self.send_webhook(
+            UserRevoked(organization_id=organization_id, user_profile=user_profile)
         )
 
     async def sequester_service_on_vlob_create_or_update(

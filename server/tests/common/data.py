@@ -311,7 +311,8 @@ async def alice_gives_profile(
             author_verify_key=coolorg.alice.signing_key.verify_key,
             revoked_user_certificate=certif.dump_and_sign(coolorg.alice.signing_key),
         )
-        assert isinstance(outcome, RevokedUserCertificate)
+        assert isinstance(outcome, tuple)
+        assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
     else:
         certif = UserUpdateCertificate(
@@ -396,7 +397,8 @@ async def bob_becomes_admin_and_changes_alice(
             author_verify_key=coolorg.bob.signing_key.verify_key,
             revoked_user_certificate=raw_certif1,
         )
-        assert isinstance(outcome, RevokedUserCertificate)
+        assert isinstance(outcome, tuple)
+        assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
     else:
         certif1 = UserUpdateCertificate(
@@ -654,7 +656,8 @@ async def authenticated_http_common_errors_tester(
                     author_verify_key=coolorg.bob.signing_key.verify_key,
                     revoked_user_certificate=certif.dump_and_sign(coolorg.bob.signing_key),
                 )
-                assert isinstance(outcome, RevokedUserCertificate)
+                assert isinstance(outcome, tuple)
+                assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
                 expected_http_status = 461
 
@@ -779,7 +782,8 @@ async def tos_http_common_errors_tester(
                     author_verify_key=coolorg.bob.signing_key.verify_key,
                     revoked_user_certificate=certif.dump_and_sign(coolorg.bob.signing_key),
                 )
-                assert isinstance(outcome, RevokedUserCertificate)
+                assert isinstance(outcome, tuple)
+                assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
                 expected_http_status = 461
 

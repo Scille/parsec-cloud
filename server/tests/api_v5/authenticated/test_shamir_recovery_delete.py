@@ -281,7 +281,8 @@ async def test_authenticated_shamir_recovery_delete_require_greater_timestamp(
                 author_verify_key=shamirorg.alice.signing_key.verify_key,
                 revoked_user_certificate=certif.dump_and_sign(shamirorg.alice.signing_key),
             )
-            assert isinstance(outcome, RevokedUserCertificate)
+            assert isinstance(outcome, tuple)
+            assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
             author = shamirorg.mallory
             brief = shamirorg.mallory_brief_certificate

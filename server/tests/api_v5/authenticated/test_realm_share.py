@@ -381,7 +381,8 @@ async def test_authenticated_realm_share_recipient_revoked(
             user_id=coolorg.mallory.user_id,
         ).dump_and_sign(coolorg.alice.signing_key),
     )
-    assert isinstance(outcome, RevokedUserCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
     # 2) Try to share with mallory (which is now revoked)
 

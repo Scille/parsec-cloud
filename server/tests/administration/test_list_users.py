@@ -65,7 +65,7 @@ async def test_ok(
 
     # Revoked user are not listed
     outcome = await alice_gives_profile(coolorg, backend, coolorg.mallory.user_id, None)
-    assert isinstance(outcome, RevokedUserCertificate)
+    assert isinstance(outcome, RevokedUserCertificate), outcome
 
     outcome = await backend.user.freeze_user(
         now=DateTime.now(),

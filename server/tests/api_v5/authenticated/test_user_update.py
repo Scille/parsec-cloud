@@ -135,7 +135,8 @@ async def test_authenticated_user_update_user_revoked(
         revoked_user_certificate=certif1.dump_and_sign(coolorg.alice.signing_key),
     )
 
-    assert isinstance(outcome, RevokedUserCertificate)
+    assert isinstance(outcome, tuple)
+    assert isinstance(outcome[0], RevokedUserCertificate), outcome
 
     # 2) Try to update user Bob (which is now revoked)
 

@@ -313,7 +313,8 @@ class Backend:
                     author_verify_key=_get_device_verify_key(event.author),
                     revoked_user_certificate=event.raw_certificate,
                 )
-                assert isinstance(outcome, RevokedUserCertificate), outcome
+                assert isinstance(outcome, tuple), outcome
+                assert isinstance(outcome[0], RevokedUserCertificate), outcome
             elif isinstance(event, testbed.TestbedEventNewDeviceInvitation):
                 outcome = await self.invite.new_for_device(
                     now=event.created_on,
