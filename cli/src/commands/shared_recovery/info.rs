@@ -26,6 +26,7 @@ pub async fn shared_recovery_info(
     _args: Args,
     client: &StartedClient,
 ) -> anyhow::Result<()> {
+    // poll_server_for_new_certificates needed because of the list_user below
     poll_server_for_new_certificates(&ui, client).await?;
 
     let info = client.get_self_shamir_recovery().await?;

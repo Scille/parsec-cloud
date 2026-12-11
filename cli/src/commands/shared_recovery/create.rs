@@ -78,7 +78,7 @@ pub async fn create_shared_recovery(
         force,
         ..
     } = args;
-
+    // poll_server_for_new_certificates needed because of the list_user below
     poll_server_for_new_certificates(&ui, client).await?;
 
     let handle = ui.with_spinner(|_, out| write!(out, "Creating shared recovery setup"))?;

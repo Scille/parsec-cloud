@@ -29,13 +29,14 @@ crate::clap_parser_with_shared_opts_builder!(
     }
 );
 
-crate::build_main_with_client!(main, device_greet);
+crate::build_main_with_client!(main, greet);
 
-pub async fn device_greet(ui: crate::Ui, args: Args, client: &StartedClient) -> anyhow::Result<()> {
+pub async fn greet(ui: crate::Ui, args: Args, client: &StartedClient) -> anyhow::Result<()> {
     let Args { token, .. } = args;
     log::trace!("Greeting invitation");
 
-    poll_server_for_new_certificates(&ui, client).await?;
+    // poll_server_for_new_certificates not needed
+    //poll_server_for_new_certificates(&ui, client).await?;
 
     let invitation = step0(&ui, client, token).await?;
 
