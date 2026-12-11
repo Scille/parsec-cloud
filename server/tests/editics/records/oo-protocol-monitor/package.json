@@ -9,6 +9,6 @@
   },
   "dependencies": {
     "playwright": "^1.62.1",
-    "ws": "^8.21.3"
+    "ws": "^8.23.0"
   }
 }
