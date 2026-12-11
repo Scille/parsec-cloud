@@ -69,6 +69,7 @@ def test_run(coolorg: CoolorgRpcClients, unused_tcp_port: int, tmp_path: Path, s
             f" --email-host=MOCKED"
             f" --log-level=INFO"
             f" --fake-account-password-algorithm-seed=F4k3"
+            f" --email-sender=no-reply@parsec.com"
             f" {ssl_conf.backend_opts}"
         ),
         wait_for="Starting Parsec server",
