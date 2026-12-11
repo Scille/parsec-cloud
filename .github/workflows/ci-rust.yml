@@ -360,7 +360,7 @@ jobs:
         if: startsWith(matrix.os, 'windows')
         shell: bash -eux {0}
         run: |
-          unzip '${{ runner.temp }}/winfsp-tests.zip' -d '${{ runner.temp }}/'
+          7z x '${{ runner.temp }}/winfsp-tests.zip' -o'${{ runner.temp }}/'
           mv '${{ runner.temp }}/winfsp-tests-x64.exe' 'C:/Program Files (x86)/WinFsp/bin/'
         timeout-minutes: 1
 
