@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     self as libparsec_types, BlockAccess, BlockID, Blocksize, ChunkID, DEFAULT_BLOCK_SIZE,
-    DataError, DataResult, DateTime, DeviceID, FileManifest, FileManifestOrigin, InvalidBlockSize,
+    DataError, DataResult, DateTime, DeviceID, FileContentOrigin, FileManifest, InvalidBlockSize,
     Maybe, VlobID,
 };
 
@@ -46,7 +46,9 @@ pub struct LocalFileManifest {
     /// created from a `FileManifest` should only contains block slots made of
     /// a single chunk).
     pub blocks: Vec<Vec<ChunkView>>,
-    pub origin: FileManifestOrigin,
+    /// As its name suggest, this field track only the content of the file (e.g.
+    /// not the `parent` field) and is used during merge (editics changes takes priority).
+    pub content_origin: FileContentOrigin,
 }
 
 parsec_data!("schema/local_manifest/local_file_manifest.json5");
@@ -62,7 +64,7 @@ impl TryFrom<LocalFileManifestData> for LocalFileManifest {
             size: data.size,
             blocksize: data.blocksize.try_into()?,
             blocks: data.blocks,
-            origin: data.origin.unwrap_or(FileManifestOrigin::Default),
+            content_origin: data.content_origin.unwrap_or(FileContentOrigin::Default),
         })
     }
 }
@@ -78,10 +80,9 @@ impl From<LocalFileManifest> for LocalFileManifestData {
             size: obj.size,
             blocksize: obj.blocksize.into(),
             blocks: obj.blocks,
-            origin: match obj.origin {
-                FileManifestOrigin::Default => Maybe::Absent,
-                origin @ (FileManifestOrigin::Cryptpad { .. }
-                | FileManifestOrigin::Editics { .. }) => origin.into(),
+            content_origin: match obj.content_origin {
+                FileContentOrigin::Default => Maybe::Absent,
+                origin @ FileContentOrigin::Editics { .. } => origin.into(),
             },
         }
     }
@@ -103,7 +104,7 @@ impl LocalFileManifest {
                 blocksize: DEFAULT_BLOCK_SIZE,
                 size: 0,
                 blocks: vec![],
-                origin: FileManifestOrigin::Default,
+                content_origin: FileContentOrigin::Default,
             },
             parent,
             need_sync: true,
@@ -111,7 +112,7 @@ impl LocalFileManifest {
             blocksize: DEFAULT_BLOCK_SIZE,
             size: 0,
             blocks: vec![],
-            origin: FileManifestOrigin::Default,
+            content_origin: FileContentOrigin::Default,
         }
     }
 
@@ -228,7 +229,7 @@ impl LocalFileManifest {
             size: remote.size,
             blocksize: remote.blocksize,
             blocks,
-            origin: remote.origin.clone(),
+            content_origin: remote.content_origin.clone(),
             base: remote,
         };
 
@@ -281,7 +282,7 @@ impl LocalFileManifest {
             self.size,
             self.blocksize,
             blocks,
-            self.origin.clone(),
+            self.content_origin.clone(),
         );
 
         Ok(manifest)

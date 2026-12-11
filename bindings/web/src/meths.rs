@@ -163,6 +163,44 @@ fn enum_device_purpose_rs_to_js(value: libparsec::DevicePurpose) -> &'static str
     }
 }
 
+// EditicsPersistDocumentOutcome
+
+#[allow(dead_code)]
+fn enum_editics_persist_document_outcome_js_to_rs(
+    raw_value: &str,
+) -> Result<libparsec::EditicsPersistDocumentOutcome, JsValue> {
+    match raw_value {
+        "EditicsPersistDocumentOutcomeConfined" => {
+            Ok(libparsec::EditicsPersistDocumentOutcome::Confined)
+        }
+        "EditicsPersistDocumentOutcomeDone" => Ok(libparsec::EditicsPersistDocumentOutcome::Done),
+        "EditicsPersistDocumentOutcomeUnreachable" => {
+            Ok(libparsec::EditicsPersistDocumentOutcome::Unreachable)
+        }
+        _ => {
+            let range_error =
+                RangeError::new("Invalid value for enum EditicsPersistDocumentOutcome");
+            range_error.set_cause(&JsValue::from(raw_value));
+            Err(JsValue::from(range_error))
+        }
+    }
+}
+
+#[allow(dead_code)]
+fn enum_editics_persist_document_outcome_rs_to_js(
+    value: libparsec::EditicsPersistDocumentOutcome,
+) -> &'static str {
+    match value {
+        libparsec::EditicsPersistDocumentOutcome::Confined => {
+            "EditicsPersistDocumentOutcomeConfined"
+        }
+        libparsec::EditicsPersistDocumentOutcome::Done => "EditicsPersistDocumentOutcomeDone",
+        libparsec::EditicsPersistDocumentOutcome::Unreachable => {
+            "EditicsPersistDocumentOutcomeUnreachable"
+        }
+    }
+}
+
 // GreeterOrClaimer
 
 #[allow(dead_code)]
@@ -2042,59 +2080,6 @@ fn struct_crypt_pad_config_rs_to_js(rs_obj: libparsec::CryptPadConfig) -> Result
         JsValue::from_str(rs_obj.server_url.as_ref())
     };
     Reflect::set(&js_obj, &"serverUrl".into(), &js_server_url)?;
-    Ok(js_obj)
-}
-
-// CryptpadSessionKeys
-
-#[allow(dead_code)]
-fn struct_cryptpad_session_keys_js_to_rs(
-    obj: JsValue,
-) -> Result<libparsec::CryptpadSessionKeys, JsValue> {
-    let view_key = {
-        let js_val = Reflect::get(&obj, &"viewKey".into())?;
-        js_val
-            .dyn_into::<JsString>()
-            .ok()
-            .and_then(|s| s.as_string())
-            .ok_or_else(|| TypeError::new("Not a string"))?
-    };
-    let edit_key = {
-        let js_val = Reflect::get(&obj, &"editKey".into())?;
-        if js_val.is_null() {
-            None
-        } else {
-            Some(
-                js_val
-                    .dyn_into::<JsString>()
-                    .ok()
-                    .and_then(|s| s.as_string())
-                    .ok_or_else(|| TypeError::new("Not a string"))?,
-            )
-        }
-    };
-    Ok(libparsec::CryptpadSessionKeys { view_key, edit_key })
-}
-
-#[allow(dead_code)]
-fn struct_cryptpad_session_keys_rs_to_js(
-    rs_obj: libparsec::CryptpadSessionKeys,
-) -> Result<JsValue, JsValue> {
-    let js_obj = Object::new().into();
-    let js_view_key = {
-        #[allow(clippy::useless_asref)]
-        JsValue::from_str(rs_obj.view_key.as_ref())
-    };
-    Reflect::set(&js_obj, &"viewKey".into(), &js_view_key)?;
-    let js_edit_key = match rs_obj.edit_key {
-        Some(val) =>
-        {
-            #[allow(clippy::useless_asref)]
-            JsValue::from_str(val.as_ref())
-        }
-        None => JsValue::NULL,
-    };
-    Reflect::set(&js_obj, &"editKey".into(), &js_edit_key)?;
     Ok(js_obj)
 }
 
@@ -22851,6 +22836,140 @@ fn variant_workspace_editics_generate_auth_token_error_rs_to_js(
     Ok(js_obj)
 }
 
+// WorkspaceEditicsPersistDocumentError
+
+#[allow(dead_code)]
+fn variant_workspace_editics_persist_document_error_rs_to_js(
+    rs_obj: libparsec::WorkspaceEditicsPersistDocumentError,
+) -> Result<JsValue, JsValue> {
+    let js_obj = Object::new().into();
+    let js_display = &rs_obj.to_string();
+    Reflect::set(&js_obj, &"error".into(), &js_display.into())?;
+    match rs_obj {
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::Internal { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorInternal".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::InvalidBlockAccess { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorInvalidBlockAccess".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::InvalidCertificate { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorInvalidCertificate".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::InvalidKeysBundle { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorInvalidKeysBundle".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::InvalidManifest { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorInvalidManifest".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::NoKey { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorNoKey".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::NoRealm { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorNoRealm".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::NoRealmAccess { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorNoRealmAccess".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::Offline { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorOffline".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::ReadOnlyRealm { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorReadOnlyRealm".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::RealmArchived { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorRealmArchived".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::RealmDeleted { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorRealmDeleted".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::ServerBlockstoreUnavailable { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorServerBlockstoreUnavailable".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::Stopped { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorStopped".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::WorkspaceEditicsPersistDocumentError::TimestampOutOfBallpark { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"WorkspaceEditicsPersistDocumentErrorTimestampOutOfBallpark".into(),
+            )?;
+        }
+    }
+    Ok(js_obj)
+}
+
 // WorkspaceEditicsPreparedDocumentSessionError
 
 #[allow(dead_code)]
@@ -25080,108 +25199,6 @@ fn variant_workspace_open_file_error_rs_to_js(
     Ok(js_obj)
 }
 
-// WorkspaceRegisterCryptpadSessionError
-
-#[allow(dead_code)]
-fn variant_workspace_register_cryptpad_session_error_rs_to_js(
-    rs_obj: libparsec::WorkspaceRegisterCryptpadSessionError,
-) -> Result<JsValue, JsValue> {
-    let js_obj = Object::new().into();
-    let js_display = &rs_obj.to_string();
-    Reflect::set(&js_obj, &"error".into(), &js_display.into())?;
-    match rs_obj {
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::CryptpadUnavailable { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorCryptpadUnavailable".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::Internal { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorInternal".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::InvalidCertificate { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorInvalidCertificate".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::InvalidCryptpadSessionKeys { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorInvalidCryptpadSessionKeys".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::InvalidKeysBundle { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorInvalidKeysBundle".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::NoKey { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorNoKey".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::NoRealmAccess { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorNoRealmAccess".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::Offline { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorOffline".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::RealmDeleted { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorRealmDeleted".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::Stopped { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorStopped".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceRegisterCryptpadSessionError::TimestampOutOfBallpark { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceRegisterCryptpadSessionErrorTimestampOutOfBallpark".into(),
-            )?;
-        }
-    }
-    Ok(js_obj)
-}
-
 // WorkspaceRemoveEntryError
 
 #[allow(dead_code)]
@@ -25302,158 +25319,6 @@ fn variant_workspace_remove_entry_error_rs_to_js(
                 &js_obj,
                 &"tag".into(),
                 &"WorkspaceRemoveEntryErrorStopped".into(),
-            )?;
-        }
-    }
-    Ok(js_obj)
-}
-
-// WorkspaceSaveAndSyncFileWithCryptpadError
-
-#[allow(dead_code)]
-fn variant_workspace_save_and_sync_file_with_cryptpad_error_rs_to_js(
-    rs_obj: libparsec::WorkspaceSaveAndSyncFileWithCryptpadError,
-) -> Result<JsValue, JsValue> {
-    let js_obj = Object::new().into();
-    let js_display = &rs_obj.to_string();
-    Reflect::set(&js_obj, &"error".into(), &js_display.into())?;
-    match rs_obj {
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::EntryNotAFile { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorEntryNotAFile".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::EntryNotFound { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorEntryNotFound".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::Internal { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorInternal".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::InvalidBlockAccess { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidBlockAccess".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::InvalidCertificate { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidCertificate".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::InvalidKeysBundle { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidKeysBundle".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::InvalidManifest { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorInvalidManifest".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::NoKey { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorNoKey".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::NoRealm { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorNoRealm".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::NoRealmAccess { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorNoRealmAccess".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::Offline { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorOffline".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::ReadOnlyRealm { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorReadOnlyRealm".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::RealmArchived { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorRealmArchived".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::RealmDeleted { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorRealmDeleted".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::ServerBlockstoreUnavailable {
-            ..
-        } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorServerBlockstoreUnavailable".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::Stopped { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorStopped".into(),
-            )?;
-        }
-        #[allow(clippy::unneeded_struct_pattern)]
-        libparsec::WorkspaceSaveAndSyncFileWithCryptpadError::TimestampOutOfBallpark { .. } => {
-            Reflect::set(
-                &js_obj,
-                &"tag".into(),
-                &"WorkspaceSaveAndSyncFileWithCryptpadErrorTimestampOutOfBallpark".into(),
             )?;
         }
     }
@@ -32881,6 +32746,62 @@ pub fn workspaceEditicsGenerateAuthToken(workspace: u32, document: String) -> Pr
     }))
 }
 
+// workspace_editics_persist_document
+#[allow(non_snake_case)]
+#[wasm_bindgen]
+pub fn workspaceEditicsPersistDocument(
+    workspace: u32,
+    entry_id: String,
+    persist_time: f64,
+    content: Uint8Array,
+) -> Promise {
+    future_to_promise(libparsec::WithTaskIDFuture::from(async move {
+        let entry_id = {
+            let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
+                libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
+            };
+            custom_from_rs_string(entry_id).map_err(|e| {
+                #[allow(clippy::useless_asref)]
+                TypeError::new(e.as_ref())
+            })
+        }?;
+        let persist_time = {
+            let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
+                libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
+                    .map_err(|_| "Out-of-bound datetime")
+            };
+            custom_from_rs_f64(persist_time).map_err(TypeError::new)
+        }?;
+
+        let content = content.to_vec();
+
+        let ret = libparsec::workspace_editics_persist_document(
+            workspace,
+            entry_id,
+            persist_time,
+            &content,
+        )
+        .await;
+        Ok(match ret {
+            Ok(value) => {
+                let js_obj = Object::new().into();
+                Reflect::set(&js_obj, &"ok".into(), &true.into())?;
+                let js_value =
+                    JsValue::from_str(enum_editics_persist_document_outcome_rs_to_js(value));
+                Reflect::set(&js_obj, &"value".into(), &js_value)?;
+                js_obj
+            }
+            Err(err) => {
+                let js_obj = Object::new().into();
+                Reflect::set(&js_obj, &"ok".into(), &false.into())?;
+                let js_err = variant_workspace_editics_persist_document_error_rs_to_js(err)?;
+                Reflect::set(&js_obj, &"error".into(), &js_err)?;
+                js_obj
+            }
+        })
+    }))
+}
+
 // workspace_editics_prepare_document_session
 #[allow(non_snake_case)]
 #[wasm_bindgen]
@@ -34255,52 +34176,6 @@ pub fn workspaceOpenFileById(workspace: u32, entry_id: String, mode: Object) -> 
     }))
 }
 
-// workspace_register_cryptpad_session
-#[allow(non_snake_case)]
-#[wasm_bindgen]
-pub fn workspaceRegisterCryptpadSession(
-    workspace: u32,
-    vlob_id: String,
-    candidate_view_key: String,
-    candidate_edit_key: String,
-) -> Promise {
-    future_to_promise(libparsec::WithTaskIDFuture::from(async move {
-        let vlob_id = {
-            let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
-                libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
-            };
-            custom_from_rs_string(vlob_id).map_err(|e| {
-                #[allow(clippy::useless_asref)]
-                TypeError::new(e.as_ref())
-            })
-        }?;
-
-        let ret = libparsec::workspace_register_cryptpad_session(
-            workspace,
-            vlob_id,
-            candidate_view_key,
-            candidate_edit_key,
-        )
-        .await;
-        Ok(match ret {
-            Ok(value) => {
-                let js_obj = Object::new().into();
-                Reflect::set(&js_obj, &"ok".into(), &true.into())?;
-                let js_value = struct_cryptpad_session_keys_rs_to_js(value)?;
-                Reflect::set(&js_obj, &"value".into(), &js_value)?;
-                js_obj
-            }
-            Err(err) => {
-                let js_obj = Object::new().into();
-                Reflect::set(&js_obj, &"ok".into(), &false.into())?;
-                let js_err = variant_workspace_register_cryptpad_session_error_rs_to_js(err)?;
-                Reflect::set(&js_obj, &"error".into(), &js_err)?;
-                js_obj
-            }
-        })
-    }))
-}
-
 // workspace_remove_entry
 #[allow(non_snake_case)]
 #[wasm_bindgen]
@@ -34518,69 +34393,6 @@ pub fn workspaceRenameEntryById(
                 let js_obj = Object::new().into();
                 Reflect::set(&js_obj, &"ok".into(), &false.into())?;
                 let js_err = variant_workspace_move_entry_error_rs_to_js(err)?;
-                Reflect::set(&js_obj, &"error".into(), &js_err)?;
-                js_obj
-            }
-        })
-    }))
-}
-
-// workspace_save_and_sync_file_with_cryptpad
-#[allow(non_snake_case)]
-#[wasm_bindgen]
-pub fn workspaceSaveAndSyncFileWithCryptpad(
-    workspace: u32,
-    entry_id: String,
-    cryptpad_session_channel_id: String,
-    cryptpad_session_timestamp: f64,
-    content: Uint8Array,
-) -> Promise {
-    future_to_promise(libparsec::WithTaskIDFuture::from(async move {
-        let entry_id = {
-            let custom_from_rs_string = |s: String| -> Result<libparsec::VlobID, _> {
-                libparsec::VlobID::from_hex(s.as_str()).map_err(|e| e.to_string())
-            };
-            custom_from_rs_string(entry_id).map_err(|e| {
-                #[allow(clippy::useless_asref)]
-                TypeError::new(e.as_ref())
-            })
-        }?;
-
-        let cryptpad_session_timestamp = {
-            let custom_from_rs_f64 = |n: f64| -> Result<_, &'static str> {
-                libparsec::DateTime::from_timestamp_micros((n * 1_000_000f64) as i64)
-                    .map_err(|_| "Out-of-bound datetime")
-            };
-            custom_from_rs_f64(cryptpad_session_timestamp).map_err(TypeError::new)
-        }?;
-
-        let content = content.to_vec();
-
-        let ret = libparsec::workspace_save_and_sync_file_with_cryptpad(
-            workspace,
-            entry_id,
-            cryptpad_session_channel_id,
-            cryptpad_session_timestamp,
-            &content,
-        )
-        .await;
-        Ok(match ret {
-            Ok(value) => {
-                let js_obj = Object::new().into();
-                Reflect::set(&js_obj, &"ok".into(), &true.into())?;
-                let js_value = {
-                    #[allow(clippy::let_unit_value)]
-                    let _ = value;
-                    JsValue::null()
-                };
-                Reflect::set(&js_obj, &"value".into(), &js_value)?;
-                js_obj
-            }
-            Err(err) => {
-                let js_obj = Object::new().into();
-                Reflect::set(&js_obj, &"ok".into(), &false.into())?;
-                let js_err =
-                    variant_workspace_save_and_sync_file_with_cryptpad_error_rs_to_js(err)?;
                 Reflect::set(&js_obj, &"error".into(), &js_err)?;
                 js_obj
             }

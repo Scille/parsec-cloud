@@ -12,6 +12,8 @@ from .common import (
     DateTime,
     DeviceID,
     EntryName,
+    Enum,
+    EnumItemUnit,
     ErrorVariant,
     FsPath,
     Handle,
@@ -896,56 +898,13 @@ async def workspace_decrypt_path_addr(
     raise NotImplementedError
 
 
-class CryptpadSessionKeys(Structure):
-    view_key: str
-    edit_key: str | None
+class EditicsPersistDocumentOutcome(Enum):
+    Done = EnumItemUnit
+    Unreachable = EnumItemUnit
+    Confined = EnumItemUnit
 
 
-class WorkspaceRegisterCryptpadSessionError(ErrorVariant):
-    class Offline:
-        pass
-
-    class Stopped:
-        pass
-
-    class CryptpadUnavailable:
-        pass
-
-    class NoRealmAccess:
-        pass
-
-    class RealmDeleted:
-        pass
-
-    class NoKey:
-        pass
-
-    class InvalidKeysBundle:
-        pass
-
-    class InvalidCertificate:
-        pass
-
-    class InvalidCryptpadSessionKeys:
-        pass
-
-    class TimestampOutOfBallpark:
-        pass
-
-    class Internal:
-        pass
-
-
-async def workspace_register_cryptpad_session(
-    workspace: Handle,
-    vlob_id: VlobID,
-    candidate_view_key: str,
-    candidate_edit_key: str,
-) -> Result[CryptpadSessionKeys, WorkspaceRegisterCryptpadSessionError]:
-    raise NotImplementedError
-
-
-class WorkspaceSaveAndSyncFileWithCryptpadError(ErrorVariant):
+class WorkspaceEditicsPersistDocumentError(ErrorVariant):
     class Offline:
         pass
 
@@ -970,12 +929,6 @@ class WorkspaceSaveAndSyncFileWithCryptpadError(ErrorVariant):
     class NoKey:
         pass
 
-    class EntryNotFound:
-        pass
-
-    class EntryNotAFile:
-        pass
-
     class ServerBlockstoreUnavailable:
         pass
 
@@ -998,13 +951,12 @@ class WorkspaceSaveAndSyncFileWithCryptpadError(ErrorVariant):
         pass
 
 
-async def workspace_save_and_sync_file_with_cryptpad(
+async def workspace_editics_persist_document(
     workspace: Handle,
     entry_id: VlobID,
-    cryptpad_session_channel_id: str,
-    cryptpad_session_timestamp: DateTime,
+    persist_time: DateTime,
     content: Ref[bytes],
-) -> Result[None, WorkspaceSaveAndSyncFileWithCryptpadError]:
+) -> Result[EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError]:
     raise NotImplementedError
 
 

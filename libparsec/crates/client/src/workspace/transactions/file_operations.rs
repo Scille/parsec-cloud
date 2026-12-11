@@ -204,7 +204,7 @@ pub fn prepare_write(
     size: u64,
     offset: u64,
     timestamp: DateTime,
-    origin: FileManifestOrigin,
+    content_origin: FileContentOrigin,
 ) -> (Vec<WriteOperation>, HashSet<ChunkID>) {
     let mut removed_ids = HashSet::new();
     let mut write_operations = vec![];
@@ -266,7 +266,7 @@ pub fn prepare_write(
     manifest.need_sync = true;
     manifest.updated = timestamp;
     manifest.size = new_size;
-    manifest.origin = origin;
+    manifest.content_origin = content_origin;
 
     (write_operations, removed_ids)
 }
@@ -277,7 +277,7 @@ fn prepare_truncate(
     manifest: &mut LocalFileManifest,
     size: u64,
     timestamp: DateTime,
-    origin: FileManifestOrigin,
+    content_origin: FileContentOrigin,
 ) -> HashSet<ChunkID> {
     // Check that there is something to truncate
     if size >= manifest.size {
@@ -347,7 +347,7 @@ fn prepare_truncate(
     manifest.need_sync = true;
     manifest.size = size;
     manifest.updated = timestamp;
-    manifest.origin = origin;
+    manifest.content_origin = content_origin;
 
     removed_ids
 }
@@ -360,18 +360,18 @@ pub fn prepare_resize(
     manifest: &mut LocalFileManifest,
     size: u64,
     timestamp: DateTime,
-    origin: FileManifestOrigin,
+    content_origin: FileContentOrigin,
 ) -> HashSet<ChunkID> {
     if size >= manifest.size {
         // Extend
         manifest.need_sync = true;
         manifest.size = size;
         manifest.updated = timestamp;
-        manifest.origin = origin;
+        manifest.content_origin = content_origin;
         HashSet::new()
     } else {
         // Truncate
-        prepare_truncate(manifest, size, timestamp, origin)
+        prepare_truncate(manifest, size, timestamp, content_origin)
     }
 }
 
