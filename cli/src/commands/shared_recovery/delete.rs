@@ -20,6 +20,7 @@ pub async fn delete_shared_recovery(
     _args: Args,
     client: &StartedClient,
 ) -> anyhow::Result<()> {
+    // poll_server_for_new_certificates needed because delete shamir recovery interacts with certificates
     poll_server_for_new_certificates(&ui, client).await?;
 
     let handle = ui.with_spinner(|_, out| write!(out, "Deleting shared recovery setup"))?;

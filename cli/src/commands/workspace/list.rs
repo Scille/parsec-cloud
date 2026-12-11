@@ -20,7 +20,7 @@ pub async fn list_workspace(
     client: &StartedClient,
 ) -> anyhow::Result<()> {
     log::trace!("Listing workspaces");
-
+    // poll_server_for_new_certificates needed because of the list_workspaces below
     poll_server_for_new_certificates(&ui, client).await?;
     client.refresh_workspaces_list().await?;
     let workspaces = client
