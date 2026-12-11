@@ -431,6 +431,16 @@ operational complexity. Because `last_seen_at` timestamps are bucketed hourly an
 `ON CONFLICT ... DO UPDATE SET last_seen_at = GREATEST(...)`, per-worker in-memory caches combined with ASGI shutdown
 flushes provide eventual consistency across multiple server instances without requiring Redis.
 
+### Time-series database (TSDB)
+
+Storing full connection logs in a dedicated time-series database (such as TimescaleDB or InfluxDB) instead of
+overwriting a single timestamp in PostgreSQL was also considered.
+
+While a TSDB handles time-bucketed ingestion and retention policies efficiently, introducing and operating a
+specialized storage engine adds significant deployment complexity just to identify inactive accounts.
+Maintaining a single overwritten `last_seen_at` row per entity-device pair in PostgreSQL requires zero new
+infrastructure, while historical telemetry remains delegated to future OpenTelemetry instrumentation.
+
 ## Operations
 
 Operates natively on existing PostgreSQL storage with zero external dependencies (such as Redis)
