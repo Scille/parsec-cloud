@@ -1,0 +1,300 @@
+diff --git a/client/editics/collaborative.ts b/client/editics/collaborative.ts
+index 26c0de5913..0fa8052201 100644
+--- a/client/editics/collaborative.ts
++++ b/client/editics/collaborative.ts
+@@ -65,6 +65,11 @@ const SSE_OPEN_TIMEOUT_MS = 2000;
+ // disconnection, so the stream can be restored transparently.
+ const SSE_RECONNECT_DELAY_MS = 2000;
+ 
++// Delay between the retries of the session requests the server answered with
++// a 503, i.e. temporarily unavailable (see `TRANSIENT_HTTP_STATUS` and
++// `editicsFetchRetryingTransient`).
++const TRANSIENT_RETRY_DELAY_MS = 2000;
++
+ // Time we give the parent to answer an original-content crypto request
+ // (encrypt/decrypt) before giving up: sealing a big converted document with
+ // the workspace key can take a while, but the document opening should not be
+@@ -203,20 +208,21 @@ export class EditicsSessionFatalError extends Error {
+   }
+ }
+ 
+-// The HTTP statuses that mean the session cannot work and will never work
+-// again no matter how much we retry (see `EditicsHttpStatus` in
+-// `server/parsec/asgi/editics.py`).
+-// Contrast with the transport errors (retried) and the token expiry (refreshed).
+-const FATAL_HTTP_STATUSES = new Set<number>([
+-  401, // MissingAuthenticationInfo
+-  403, // BadAuthenticationInfo
+-  460, // OrganizationExpired
+-  461, // UserRevoked
+-  462, // UserFrozen
+-  463, // UserNoRealmRole
+-  464, // RealmArchived
+-  465, // BadEditicsServerInstance
+-]);
++// The editics protocol statuses whose response is not a plain success or
++// failure, but is interpreted by the caller where they occur (see
++// `EditicsHttpStatus` in `server/parsec/asgi/editics.py`): the initial content
++// routes' `485 InitialContentMissing` and `486 InitialContentAlreadyUploaded`
++// (see `uploadSessionContent`/`fetchSessionContent`).
++const CALLER_INTERPRETED_HTTP_STATUSES = new Set<number>([485, 486]);
++
++// The server is temporarily unable to serve the session, e.g. it is
++// overloaded or restarting (note a reverse proxy in front of it produces
++// the status as well). Unlike the statuses `editicsFetch` treats as fatal,
++// the session is expected to recover: it is kept up and the connection
++// attempts keep being made from time to time (see `sseLoop` and
++// `editicsFetchRetryingTransient`), with the OnlyOffice editor idling in its
++// reconnecting state in the meantime.
++const TRANSIENT_HTTP_STATUS = 503; // ServiceUnavailable
+ 
+ function logError(message: string, error?: unknown): void {
+   console.error(`[editics-collaborative] ${message}`, error ?? '');
+@@ -251,6 +257,10 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+   // reconnection attempts.
+   private sseAbort: AbortController | undefined = undefined;
+   private closed = false;
++  // Whether the SSE stream is currently established, and the pending
++  // requests waiting for it to be (re)established (see `waitForSseStream`).
++  private sseStreamEstablished = false;
++  private sseStreamWaiters: Array<() => void> = [];
+ 
+   // Where the document currently loaded (or being loaded) into the editor
+   // comes from: `null` until a document is on its way, 'local' for our own x2t
+@@ -437,8 +447,18 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+           signal: controller.signal,
+         });
+         if (!rep.ok) {
+-          logError(`The editics server refused the SSE connection: HTTP ${rep.status}`);
++          if (rep.status === TRANSIENT_HTTP_STATUS) {
++            // The server is temporarily unavailable: an expected condition
++            // the loop recovers from once it is back, hence the info level.
++            logInfo('The editics server is temporarily unavailable, retrying the SSE connection');
++          } else {
++            // Cannot happen: `editicsFetch` already turned every other non-ok
++            // status into a fatal error (except the caller-interpreted ones,
++            // which the listen route never answers). Kept for forensics.
++            logError(`The editics server refused the SSE connection: HTTP ${rep.status}`);
++          }
+         } else {
++          this.setSseStreamEstablished(true);
+           if (first) {
+             first = false;
+             logInfo('SSE stream opened');
+@@ -456,6 +476,9 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+         }
+       } finally {
+         signal.removeEventListener('abort', onAbort);
++        if (streamEstablished) {
++          this.setSseStreamEstablished(false);
++        }
+         if (streamEstablished && !signal.aborted && !this.closed) {
+           this.notifyEditorOfTransportDrop();
+         }
+@@ -467,6 +490,29 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+     }
+   }
+ 
++  // Resolves once the SSE stream is established, or right away when it
++  // already is. Also resolves when the stream drops or the session closes:
++  // the callers re-check the session state then (they only use it to pace
++  // their retries, see `editicsFetchRetryingTransient`).
++  private async waitForSseStream(): Promise<void> {
++    if (this.sseStreamEstablished) {
++      return;
++    }
++    await new Promise<void>((resolve) => {
++      this.sseStreamWaiters.push(resolve);
++    });
++  }
++
++  // Signals a SSE stream state change to the requests waiting on it.
++  private setSseStreamEstablished(established: boolean): void {
++    this.sseStreamEstablished = established;
++    const waiters = this.sseStreamWaiters;
++    this.sseStreamWaiters = [];
++    for (const waiter of waiters) {
++      waiter();
++    }
++  }
++
+   // --- Transport drop/reopen signaling towards the editor -----------------
+   //
+   // The fork's editor expects its "socketio" transport to drive its
+@@ -591,6 +637,10 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+     });
+     this.sseAbort?.abort();
+     this.sseAbort = undefined;
++    // Release the requests waiting for the SSE stream to be (re)established
++    // (see `editicsFetchRetryingTransient`): it will never be established
++    // again, they abandon their request when they notice the closed session.
++    this.setSseStreamEstablished(false);
+   }
+ 
+   // --- Parent requests ---------------------------------------------
+@@ -665,15 +715,27 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+   // the session torn down (see `fatalSessionError`):
+   // - a token that cannot be obtained (the parent is stuck or the generation
+   //   failed: no request can ever be sent);
+-  // - a refusal with a fatal HTTP status (see `FATAL_HTTP_STATUSES`): the
+-  //   token is missing/malformed/not scoped to this session or the
+-  //   organization/user/realm state forbids us, retrying the same request
+-  //   every other second would loop forever;
+   // - a `498 TokenExpired` on top of a token that was already refreshed
+   //   because of a `498`: the client and server clocks are drifted apart more
+-  //   than the ballpark tolerates, so no token will ever be accepted.
++  //   than the ballpark tolerates, so no token will ever be accepted;
++  // - any other non-ok status, whether it is a documented refusal that will
++  //   never recover no matter how much we retry (401/403: the token is
++  //   missing/malformed/not scoped to this session; 460-465: the
++  //   organization/user/realm state forbids us; 480-484: a protocol
++  //   violation from a buggy client) or an unexpected status the editics
++  //   protocol does not define at all (see `EditicsHttpStatus` in
++  //   `server/parsec/asgi/editics.py`), e.g. a 500 from a request crashing
++  //   the server (say, it is out of memory) or a 404 from a misconfigured
++  //   reverse proxy: retrying the same request would just fail the same way,
++  //   and the user would be left with an editor stuck on a loading screen
++  //   forever, so the error is surfaced instead.
+   // A single `498 TokenExpired` is not fatal though: the (aged) token is
+   // refreshed once and the request retried (see `getAuthToken`).
++  // A `503 ServiceUnavailable` is not fatal either (see
++  // `TRANSIENT_HTTP_STATUS`): the session stays up and the request is retried
++  // from time to time (see `editicsFetchRetryingTransient`). The only non-ok
++  // statuses returned to the caller are that one and the ones the callers
++  // interpret themselves (see `CALLER_INTERPRETED_HTTP_STATUSES`).
+   private async editicsFetch(url: string, init: RequestInit = {}): Promise<Response> {
+     const doFetch = async (token: EditicsToken): Promise<Response> => {
+       return await fetch(url, {
+@@ -701,7 +763,7 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+     if (rep.status === 498) {
+       throw fail('The editics server rejected the authentication token and its fresh replacement as expired');
+     }
+-    if (FATAL_HTTP_STATUSES.has(rep.status)) {
++    if (!rep.ok && rep.status !== TRANSIENT_HTTP_STATUS && !CALLER_INTERPRETED_HTTP_STATUSES.has(rep.status)) {
+       // Carry along the server's own description of the refusal (e.g. `Missing
+       // authentication info`, see `EDITICS_HTTP_STATUS_DETAILS` in
+       // `server/parsec/asgi/editics.py`) so the exact cause is not lost.
+@@ -711,6 +773,33 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+     return rep;
+   }
+ 
++  // Performs a session request, retrying it from time to time while the
++  // server answers 503, i.e. temporarily unavailable (see
++  // `TRANSIENT_HTTP_STATUS`): the session is expected to recover, so the
++  // failure is not surfaced to the user, the request simply goes through
++  // once the server is back. The retry waits for the SSE stream to be
++  // established (or for the retry delay to elapse when it already is): the
++  // server pushes some replies on it (e.g. the `auth` handshake), so
++  // retrying while it is down would have them lost even though the request
++  // itself eventually succeeds (note a 503 is a definitive refusal: the
++  // server did not process the request, so the retry cannot double-deliver
++  // it, unlike a retry on a network error).
++  // Resolves `undefined` when the session was closed while waiting: the
++  // caller must then abandon the flow instead of interpreting anything.
++  private async editicsFetchRetryingTransient(url: string, init: RequestInit = {}, retryOnTransient = true): Promise<Response | undefined> {
++    for (;;) {
++      const rep = await this.editicsFetch(url, init);
++      if (!retryOnTransient || rep.status !== TRANSIENT_HTTP_STATUS) {
++        return rep;
++      }
++      logInfo('The editics server is temporarily unavailable, will retry the session request');
++      await Promise.all([this.waitForSseStream(), new Promise((resolve) => setTimeout(resolve, TRANSIENT_RETRY_DELAY_MS))]);
++      if (this.closed) {
++        return undefined;
++      }
++    }
++  }
++
+   // The session cannot work and will never work again: the error is surfaced
+   // to the user through the parent (only once: every subsequent session
+   // request fails the same way) and the session torn down so nothing loops
+@@ -877,9 +966,9 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+       offset += part.byteLength;
+     }
+ 
+-    let rep: Response;
++    let rep: Response | undefined;
+     try {
+-      rep = await this.editicsFetch(this.initialContentUrl, {
++      rep = await this.editicsFetchRetryingTransient(this.initialContentUrl, {
+         method: 'POST',
+         headers: {
+           'Content-Type': INITIAL_CONTENT_MEDIA_TYPE,
+@@ -894,6 +983,12 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+       }
+       throw new Error(`Failed to upload the initial content: ${String(e)}`);
+     }
++    if (rep === undefined || this.closed) {
++      // The session was closed while waiting for the server to be available
++      // again (e.g. the user gave up on the loading): the flow is abandoned,
++      // the page is going away.
++      return;
++    }
+     if (rep.status === 204) {
+       // We won the first-upload-wins race: our local conversion *is* the
+       // session's content.
+@@ -917,9 +1012,9 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+   // parts are decrypted by the parent (the only side with libparsec access)
+   // and loaded into the editor.
+   private async fetchSessionContent(): Promise<void> {
+-    let rep: Response;
++    let rep: Response | undefined;
+     try {
+-      rep = await this.editicsFetch(this.initialContentUrl);
++      rep = await this.editicsFetchRetryingTransient(this.initialContentUrl);
+     } catch (e) {
+       // The session-fatal errors are already reported (see
+       // `fatalSessionError`), don't swallow them into a generic one.
+@@ -928,6 +1023,12 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+       }
+       throw new Error(`Failed to fetch the initial content: ${String(e)}`);
+     }
++    if (rep === undefined || this.closed) {
++      // The session was closed while waiting for the server to be available
++      // again (e.g. the user gave up on the loading): the flow is abandoned,
++      // the page is going away.
++      return;
++    }
+     if (rep.status === 485) {
+       // `InitialContentMissing`: unexpected (we only fetch after an auth
+       // saying the content is uploaded), but the session may have been
+@@ -1027,20 +1128,31 @@ export class CollaborativeEditicsServer implements OO.MockServer {
+   // server pushes the `auth` event on the SSE stream instead (see
+   // `onServerEvent`).
+   private async postClientEvent(event: EditicsClientEvent, opts: { keepalive?: boolean } = {}): Promise<void> {
+-    let rep: Response;
++    let rep: Response | undefined;
+     try {
+-      rep = await this.editicsFetch(this.sendUrl, {
+-        method: 'POST',
+-        headers: {
+-          'Content-Type': 'application/json',
++      rep = await this.editicsFetchRetryingTransient(
++        this.sendUrl,
++        {
++          method: 'POST',
++          headers: {
++            'Content-Type': 'application/json',
++          },
++          body: JSON.stringify(event),
++          keepalive: opts.keepalive === true,
+         },
+-        body: JSON.stringify(event),
+-        keepalive: opts.keepalive === true,
+-      });
++        // The keepalive request (the leave notification when the page goes
++        // away) cannot retry: the page will not be there to send it.
++        opts.keepalive !== true,
++      );
+     } catch (e) {
+       logError(`Failed to send the '${event.type}' event to the editics server`, e);
+       throw e;
+     }
++    if (rep === undefined) {
++      // The session was closed while waiting for the server to be available
++      // again (e.g. the page is being torn down): the event is abandoned.
++      return;
++    }
+     if (!rep.ok) {
+       logError(`The editics server rejected the '${event.type}' event: HTTP ${rep.status}`);
+       return;
