@@ -56,43 +56,30 @@ jobs:
         uses: ./.github/actions/system-info
         timeout-minutes: 1
 
-      - name: Set apt mirror
-        if: (!inputs.style-only)
-        # GitHub Actions apt proxy is super unstable
-        # see https://github.com/actions/runner-images/issues/7048
-        shell: bash -eux -o pipefail {0}
-        run: |
-          COUNTRY=$(curl ipinfo.io | jq -r .country)
-          if [ "$COUNTRY" == null ]; then
-            COUNTRY=$(curl https://api.ipbase.com/v2/info | jq -r .data.location.country.alpha2)
-          fi
-          if [ "$COUNTRY" == null ]; then
-            COUNTRY=$(curl 'https://api.ip2location.io/?format=json' | jq -r .country_code)
-          fi
-          MIRROR_FILE=$(mktemp)
-          curl "http://mirrors.ubuntu.com/$COUNTRY.txt" > $MIRROR_FILE
-          (
-            # make sure there is a `\t` between URL and `priority:*` attributes
-            printf 'http://azure.archive.ubuntu.com/ubuntu	priority:1\n';
-            grep -e '^https' $MIRROR_FILE
-          ) | sudo tee /etc/apt/mirrors.txt
-          sudo sed -i 's/http:\/\/azure.archive.ubuntu.com\/ubuntu\//mirror+file:\/etc\/apt\/mirrors.txt/' /etc/apt/sources.list
-        # Just continue if we cannot set APT repo
-        continue-on-error: true
-
       - name: Configure PostgreSQL APT repository
         if: (!inputs.style-only)
         env:
-          POSTGRES_APT_KEY_SHA_512: df557805862cd279f40819834af14e1723b18044df9dc22bea710b6980c98cc8ed39e75ed5c9adaa1932992710f1180f0491dc9437bfd485b4aa2b75776407d4  /usr/share/keyrings/postgresql-keyring.gpg
+          POSTGRES_APT_KEY_SHA_512: >-
+            f90aa7e1edb46fbe31d46c2e7138437e7fa6444c33b7dc1c70e9d655992504f860e6d6bba2d64954d648463849ea4d9d2f6db92159fa8c54b35555a232597ac7
+            /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
         shell: bash -ex -o pipefail {0}
         run: |
-          wget --quiet -O - https://www.postgresql.org/media/keys/ACCC4CF8.asc \
-            | sudo gpg --dearmor --output /usr/share/keyrings/postgresql-keyring.gpg
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl --fail \
+            -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
 
-          printenv POSTGRES_APT_KEY_SHA_512 | sha512sum --strict -c -
+          printenv POSTGRES_APT_KEY_SHA_512 | tee /dev/stderr | sha512sum --strict -c -
 
-          echo "deb [signed-by=/usr/share/keyrings/postgresql-keyring.gpg] http://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
-            | sudo tee /etc/apt/sources.list.d/postgresql.list
+          . /etc/os-release
+          sudo tee /etc/apt/sources.list.d/pgdg.sources <<EOF
+          Types: deb deb-src
+          URIs: https://apt.postgresql.org/pub/repos/apt
+          Suites: $VERSION_CODENAME-pgdg
+          Architectures: $(dpkg --print-architecture)
+          Components: main
+          Signed-By: /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc
+          EOF
 
           sudo apt-get update
         timeout-minutes: 5
