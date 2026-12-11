@@ -59,13 +59,23 @@ def cli_exception_handler(debug: bool) -> Generator[bool]:
     except* KeyboardInterrupt:
         raise SystemExit(0)
     except* Exception as excgrp:
-        exc = excgrp.exceptions[0]
-        exc_msg = str(exc)
-        if not exc_msg.strip():
-            exc_msg = repr(exc)
-        click.echo(click.style("Error: ", fg="red") + exc_msg)
+        # Recursively flatten the (possibly nested) exception group into the
+        # actual exceptions it contains.
+        def _flatten_exceptions(exc: BaseException) -> list[BaseException]:
+            if not isinstance(exc, BaseExceptionGroup):
+                return [exc]
+            return [leaf for sub_exc in exc.exceptions for leaf in _flatten_exceptions(sub_exc)]
+
+        exceptions = _flatten_exceptions(excgrp)
+        for exc in exceptions:
+            exc_msg = str(exc)
+            if not exc_msg.strip():
+                exc_msg = repr(exc)
+            click.echo(click.style("Error: ", fg="red") + exc_msg)
         if debug:
-            raise exc
+            # Re-raise as-is if there is a single exception, otherwise keep the
+            # exception group so no information is lost in the traceback.
+            raise exceptions[0] if len(exceptions) == 1 else excgrp
         else:
             raise SystemExit(1)
 

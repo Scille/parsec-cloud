@@ -51,7 +51,6 @@ async def components_factory(config: BackendConfig) -> AsyncGenerator[dict[str, 
             block = MemoryBlockComponent(data, blockstore)
             cryptpad = MemoryCryptpadComponent(data, config)
             events = MemoryEventsComponent(data, config, event_bus)
-            editics = EditicsComponent(config, event_bus)
             invite = MemoryInviteComponent(data, event_bus, config)
             organization = MemoryOrganizationComponent(data, event_bus, webhooks, config)
             ping = MemoryPingComponent(event_bus)
@@ -63,28 +62,29 @@ async def components_factory(config: BackendConfig) -> AsyncGenerator[dict[str, 
             user = MemoryUserComponent(data, event_bus)
             vlob = MemoryVlobComponent(data, event_bus, webhooks)
 
-            components = {
-                "account": account,
-                "async_enrollment": async_enrollment,
-                "auth": auth,
-                "block": block,
-                "blockstore": blockstore,
-                "cryptpad": cryptpad,
-                "editics": editics,
-                "event_bus": event_bus,
-                "events": events,
-                "invite": invite,
-                "mocked_data": data,
-                "organization": organization,
-                "ping": ping,
-                "realm": realm,
-                "scws": scws,
-                "sequester": sequester,
-                "shamir": shamir,
-                "totp": totp,
-                "user": user,
-                "vlob": vlob,
-                "webhooks": webhooks,
-            }
+            async with EditicsComponent.run(config, event_bus) as editics:
+                components = {
+                    "account": account,
+                    "async_enrollment": async_enrollment,
+                    "auth": auth,
+                    "block": block,
+                    "blockstore": blockstore,
+                    "cryptpad": cryptpad,
+                    "editics": editics,
+                    "event_bus": event_bus,
+                    "events": events,
+                    "invite": invite,
+                    "mocked_data": data,
+                    "organization": organization,
+                    "ping": ping,
+                    "realm": realm,
+                    "scws": scws,
+                    "sequester": sequester,
+                    "shamir": shamir,
+                    "totp": totp,
+                    "user": user,
+                    "vlob": vlob,
+                    "webhooks": webhooks,
+                }
 
-            yield components
+                yield components

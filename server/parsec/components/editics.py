@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import time
-from collections.abc import AsyncIterator, Generator
-from contextlib import contextmanager
+from collections.abc import AsyncGenerator, AsyncIterator, Generator
+from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass, field
-from enum import auto
+from enum import IntEnum, auto
 from uuid import UUID, uuid4
 
 import anyio
@@ -36,6 +36,8 @@ from parsec.editics_protocol import (
     EditicsClientEventGetMessages,
     EditicsClientEventIsSaveLock,
     EditicsClientEventMessage,
+    EditicsClientEventParsecRequestWorkspacePersist,
+    EditicsClientEventParsecWorkspacePersistOutcome,
     EditicsClientEventSaveChanges,
     EditicsClientEventUnLockDocument,
     EditicsClientEventUnSaveLock,
@@ -56,7 +58,10 @@ from parsec.editics_protocol import (
     EditicsServerEventError,
     EditicsServerEventGetLock,
     EditicsServerEventMessage,
+    EditicsServerEventParsecAssignWorkspacePersist,
+    EditicsServerEventParsecAssignWorkspacePersistReason,
     EditicsServerEventParsecInitialContentUploaded,
+    EditicsServerEventParsecWorkspacePersisted,
     EditicsServerEventReleaseLock,
     EditicsServerEventSaveChanges,
     EditicsServerEventSaveLock,
@@ -82,6 +87,64 @@ logger = get_logger()
 
 PER_PARTICIPANT_MAX_BUFFER_EVENTS = 100
 type EditicsParticipantSessionEventStream = MemoryObjectReceiveStream[EditicsServerEvent]
+
+PERSIST_MONITOR_SLEEP_SECONDS: float = 1.0
+
+
+# Isolate now timestamp generation as it is mocked in the tests.
+def _editics_now() -> EditicsTimestampMs:
+    return time.time_ns() // 1000000
+
+
+# Persist operation consist of having the server asking one of the editor
+# participant to overwrite the file in the workspace with the modified document
+# from its editor, and synchronizing the workspace to that the change is available
+# to everyone.
+# For any given document session, at most a single persist operation can be pending
+# at any given time.
+#
+# The persist logic is eventually consistent, relying on the session's monotonic
+# timestamps instead of the change indices (which an undo may move backward):
+# - The session state only ever moves forward in time:
+#   `last_change_or_truncate_timestamp` is bumped whenever a change or an undo
+#   mutates the session state, and never goes backward (even when the undo
+#   truncates the change history).
+# - The persist monitor assigns a persist operation with a fresh `persistTime`
+#   (i.e. strictly greater than every change/truncation timestamp before it):
+#   the SSE stream being FIFO, the assignee is guaranteed to have received every
+#   event predating the assignment, so its export covers at least the session
+#   state as of `persistTime` (provided it is caught up, which it sanity-checks
+#   using the assignment's `lastChangeTime`).
+# - On a successful outcome, the session state as of the assignment's
+#   `persistTime` is considered persisted into the workspace file: any change or
+#   undo having occurred since then (i.e. with a greater timestamp) keeps the
+#   session marked as needing a new persist round, so the workspace file
+#   converges to the session state once the changes stop.
+@dataclass(slots=True)
+class PendingPersist:
+    # Monotonic server timestamp identifying the current assignment: this is
+    # what the assignee must embed in the `FileContentOrigin::Editics` of
+    # the persisted manifest version, and echo in its outcome.
+    persist_time: EditicsTimestampMs
+    reason: EditicsServerEventParsecAssignWorkspacePersistReason
+    assignee: EditicsParticipantSessionID
+
+
+# We keep track of how successful a participant was in its previous persist
+# operations, this way we can keep assigning successful participants and avoid
+# unreliable ones.
+class PersistAffinity(IntEnum):
+    LatestFailure = -3
+    # The participant has failed (i.e. timeout occurred) in a previous persist operation
+    PreviousFailure = -2
+    # The participant was not ready for a previous persist operation
+    PreviousNotReady = -1
+    # The participant has never done any persist operation
+    Unknown = 0
+    # The participant has succeeded in a previous persist operation
+    PreviousSuccess = 1
+    # The participant is the one that did the last persist operation
+    LatestSuccess = 2
 
 
 @dataclass(slots=True)
@@ -148,6 +211,7 @@ class ParticipantSession:
     # the participants lists (before that, only its SSE connection is
     # registered in the session).
     authed: ParticipantSessionAuthed | None = None
+    persist_affinity: PersistAffinity = PersistAffinity.Unknown
 
     # Whether the participant currently has a live SSE connection: a participant
     # whose connection dropped is hidden from the participants lists and loses
@@ -267,6 +331,33 @@ class EditicsDocumentSession:
     save_lock_holder: EditicsParticipantSessionID | None = None
     region_locks: dict[EditicsRegionLockID, LockRecord] = field(default_factory=dict)
 
+    # The document session is the single source of truth for the document's
+    # content: the `parsec*WorkspacePersist*` events let the server decide
+    # *who* persists the document state into the workspace file, so the
+    # editors don't concurrently export redundant (and manifest-conflicting)
+    # versions of the document.
+
+    # Timestamp of the last change or history truncation (i.e. undo) handled in
+    # the session: the workspace persist logic relies on it to let the changes
+    # settle before an auto-save round and to determine what a completed persist
+    # round covers.
+    last_change_or_truncate_timestamp: EditicsTimestampMs = 0
+    # Timestamp of the first change or history truncation not yet covered by a
+    # completed persist round (`None`: the workspace file is known to contain
+    # the whole session state, the initial content baseline being persisted by
+    # definition). This is what drives the auto-save hard limit: the
+    # `editics_persist_max_wait` timeout measures the age of the oldest
+    # *unpersisted* change, not the time since the last persist, so a lone
+    # modification arriving long after the last persist still gets the
+    # `editics_persist_min_wait` settling window.
+    first_change_or_truncate_since_persist_timestamp: EditicsTimestampMs | None = None
+    # We store here the last change/truncate timestamp when a participant
+    # requests a persist.
+    persist_requested_by_participant_up_to: EditicsTimestampMs | None = None
+    # Persist operation currently assigned to an editor participant.
+    # At most one persist operation per document session is allowed at any given time.
+    pending_persist: PendingPersist | None = None
+
     def monotonic_now(self) -> EditicsTimestampMs:
         """
         Monotonic timestamp as milliseconds since epoch.
@@ -282,7 +373,7 @@ class EditicsDocumentSession:
         # the second (to "avoid issues with MySQL datetime rounding" according to the code).
         # We don't have this issue here and stay with a millisecond precision (since it
         # makes concurrent changes with the same timestamp much less likely).
-        now_ms = time.time_ns() // 1000000
+        now_ms = _editics_now()
         self.last_now = max(now_ms, self.last_now + 1)
         return self.last_now
 
@@ -540,6 +631,12 @@ def _handle_participant_departure(
     """
     leaver_id = participant.participant_session_id
 
+    # The leaver may be the current persist operation assignee
+    if session.pending_persist is not None and session.pending_persist.assignee == leaver_id:
+        # Just need to clear the assignment: the persist monitor will then re-assign
+        # the persist operation to someone else during its next cycle.
+        session.pending_persist = None
+
     # Snapshot of the remaining established editors (i.e. connected
     # participants that completed their handshake and are not waiting for
     # the auth lock) and of the parked participants, before the departure
@@ -642,9 +739,13 @@ class EditicsParticipantSendBadOutcome(BadOutcomeEnum):
 
 
 class EditicsComponent:
-    def __init__(self, config: BackendConfig, event_bus: EventBus) -> None:
+    def __init__(
+        self, config: BackendConfig, event_bus: EventBus, task_group: anyio.abc.TaskGroup
+    ) -> None:
         self._config = config
         self._event_bus = event_bus
+        # Task group used to run the persist monitor in the background
+        self._task_group = task_group
         # Sessions key is (organization ID, realm ID, document ID)
         self._document_sessions: dict[
             tuple[OrganizationID, VlobID, VlobID], EditicsDocumentSession
@@ -669,6 +770,120 @@ class EditicsComponent:
         self._event_bus.connect(self._on_event)
         # Note we don't have a `__del__` to disconnect from the event bus: the lifetime
         # of this component is basically equivalent of the one of the event bus anyway
+
+        self._task_group.start_soon(self._persist_monitor)
+
+    @classmethod
+    @asynccontextmanager
+    async def run(
+        cls, config: BackendConfig, event_bus: EventBus
+    ) -> AsyncGenerator[EditicsComponent]:
+        async with anyio.create_task_group() as tg:
+            yield cls(config, event_bus, tg)
+            tg.cancel()
+
+    async def _persist_monitor(self) -> None:
+        # Persist monitor runs forever and poll each session regularly to determine when
+        # (and by whom!) should a persist operation be run for any given document session.
+        while True:
+            now_ms = await self._persist_monitor_sleep()
+
+            for session in self._document_sessions.values():
+                # Persist operation is already under way
+                if session.pending_persist:
+                    if (
+                        now_ms - session.pending_persist.persist_time
+                    ) < self._config.editics_persist_attempt_timeout:
+                        continue
+                    else:
+                        # Persist operation is too old, consider the assigned participant has failed
+                        for participant in session.participants.values():
+                            if (
+                                participant.participant_session_id
+                                == session.pending_persist.assignee
+                            ):
+                                participant.persist_affinity = PersistAffinity.LatestFailure
+                            elif participant.persist_affinity == PersistAffinity.LatestFailure:
+                                participant.persist_affinity = PersistAffinity.PreviousFailure
+                        session.pending_persist = None
+                        # No `continue` here: we are going to re-assign the persist to someone else
+
+                first_change_ts = session.first_change_or_truncate_since_persist_timestamp
+                if first_change_ts is None:
+                    # No changes
+                    continue
+
+                reason: EditicsServerEventParsecAssignWorkspacePersistReason
+                # Has a manual persist been requested and not fulfilled yet ?
+                if session.persist_requested_by_participant_up_to is not None:
+                    assert (
+                        session.persist_requested_by_participant_up_to
+                        <= session.last_change_or_truncate_timestamp
+                    )
+                    # Manual persist: bypass min/max wait logic
+                    reason = "participantRequest"
+                else:
+                    # The auto-save lets the changes settle for `min_wait`
+                    # (counted from the last change), but forces a round once
+                    # the oldest unpersisted change gets older than `max_wait`
+                    min_wait_reached = (
+                        now_ms - session.last_change_or_truncate_timestamp
+                    ) > self._config.editics_persist_min_wait
+                    max_wait_reached = (
+                        now_ms - first_change_ts
+                    ) > self._config.editics_persist_max_wait
+                    if not min_wait_reached and not max_wait_reached:
+                        # Changes are too recent
+                        continue
+                    reason = "autoSave"
+
+                # Pick who should be in charge of the persist operation
+
+                available_editors = (
+                    p
+                    for p in session.participants.values()
+                    if (
+                        # Obviously ignore disconnected and not authenticated
+                        p.connected
+                        and p.authed
+                        # Skip participant that are still waiting for the server
+                        # `auth` event, as they are are likely to fail with a
+                        # `notReady` outcome.
+                        and not p.authed.parked
+                        # A document can be opened in viewer mode by a user with
+                        # write access on the workspace.
+                        # However it would be strange to have a viewer editor
+                        # triggering save in the workspace!
+                        and not p.authed.view
+                    )
+                )
+                try:
+                    # Pick the editor with the best affinity, break tie on join order (oldest first)
+                    editor = min(available_editors, key=lambda p: (-p.persist_affinity, p.index))
+                except ValueError:
+                    # Nobody available to save the changes :/
+                    continue
+
+                # Register the persist operation and notify the picked participant
+
+                persist_time = session.monotonic_now()
+                session.pending_persist = PendingPersist(
+                    persist_time=persist_time,
+                    reason=reason,
+                    assignee=editor.participant_session_id,
+                )
+                editor.send_event(
+                    EditicsServerEventParsecAssignWorkspacePersist(
+                        persistTime=persist_time,
+                        lastChangeTime=session.last_change_or_truncate_timestamp,
+                        reason=reason,
+                    )
+                )
+
+    # Isolate the sleep and now timestamp generation as they are mocked in the tests.
+    async def _persist_monitor_sleep(self) -> EditicsTimestampMs:
+        await anyio.sleep(PERSIST_MONITOR_SLEEP_SECONDS)
+        return _editics_now()
 
     def _on_event(self, event: Event) -> None:
         match event:
@@ -923,6 +1138,10 @@ class EditicsComponent:
         # `close` client event before closing its SSE connection).
         if session.participants.get(participant.participant_session_id) is not participant:
             return
+        # The participant hasn't send a `close` client event, this is the not-gracious
+        # case so we give the client a less reliable affinity considering its connection
+        # is likely unstable.
+        participant.persist_affinity = PersistAffinity.PreviousNotReady
         _handle_participant_departure(session, participant, notify_lock_release=False)
 
     async def participant_send(
@@ -975,7 +1194,9 @@ class EditicsComponent:
                 | EditicsClientEventSaveChanges
                 | EditicsClientEventIsSaveLock
                 | EditicsClientEventUnSaveLock
-                | EditicsClientEventUnLockDocument,
+                | EditicsClientEventUnLockDocument
+                | EditicsClientEventParsecRequestWorkspacePersist
+                | EditicsClientEventParsecWorkspacePersistOutcome,
             )
         ):
             # ...and get their SSE connection kicked out for this!
@@ -1273,6 +1494,15 @@ class EditicsComponent:
                 if event.deleteIndex is not None:
                     if event.deleteIndex < len(session.changes):
                         del session.changes[event.deleteIndex :]
+                        # Ditto the `saveChanges` handling: the truncation
+                        # mutated the session state, so the timestamps the
+                        # workspace persist logic relies on are bumped.
+                        truncation_time = session.monotonic_now()
+                        session.last_change_or_truncate_timestamp = truncation_time
+                        if session.first_change_or_truncate_since_persist_timestamp is None:
+                            session.first_change_or_truncate_since_persist_timestamp = (
+                                truncation_time
+                            )
                     elif event.deleteIndex > len(session.changes):
                         # Like the real OnlyOffice server's `checkEndAuthLock`:
                         # - A `deleteIndex` equal to the current change count is
@@ -1287,12 +1517,30 @@ class EditicsComponent:
                             f"is incompatible with server's session changes count `{len(session.changes)}`"
                         )
                 # `isSave` asks to cancel an in-progress save: release the save
-                # lock and acknowledge with the cancellation sentinel values
-                # (i.e. `None`, where the OnlyOffice protocol uses `-1`).
-                if event.isSave and session.save_lock_holder == participant.participant_session_id:
+                # lock if the participant holds it.
+                save_canceled = (
+                    event.isSave and session.save_lock_holder == participant.participant_session_id
+                )
+                if save_canceled:
                     session.save_lock_holder = None
+                # The truncation (i.e. the `deleteIndex` handling above, whatever
+                # it did to the history) and the save cancellation are both
+                # acknowledged with a single `unSaveLock` reply with `index=None`
+                # (no save point was established): a truncation acknowledgement
+                # carries the session's current `time`/`syncChangesIndex` (the
+                # client cannot know them by itself), while a pure cancellation
+                # carries `None` for both, like the OnlyOffice protocol's `-1`
+                # cancel sentinels (a canceled save mutates nothing, so there is
+                # no state update to report).
+                # Note no reply is sent otherwise: a mere auth lock release
+                # (`unlock`) or locks release (`releaseLocks`) keeps having
+                # none, like in the OnlyOffice protocol.
+                if save_canceled or event.deleteIndex is not None:
+                    truncated = event.deleteIndex is not None
                     reply = EditicsServerEventUnSaveLock(
-                        index=None, time=None, syncChangesIndex=None
+                        index=None,
+                        time=session.last_change_or_truncate_timestamp if truncated else None,
+                        syncChangesIndex=len(session.changes) if truncated else None,
                     )
                 # `releaseLocks` asks to release the region locks held by the
                 # participant: like the OnlyOffice server, the releasing
@@ -1365,6 +1613,8 @@ class EditicsComponent:
                 # in the session).
 
                 del session.participants[participant_session_id]
+                # No need to update `participant.persist_affinity` here: the whole
+                # `participant` object is going to be destroyed anyway
 
                 # Voluntary leave: the region locks are released *with* a
                 # `releaseLock` broadcast to the other participants (unlike a
@@ -1440,9 +1690,11 @@ class EditicsComponent:
                 # (OnlyOffice semantics: only honored on the first chunk of the
                 # save, `null` meaning no truncation).
                 delete_index = event.deleteIndex if event.startSaveChanges else None
+                history_truncated = False
                 if delete_index is not None:
                     if delete_index < len(session.changes):
                         del session.changes[delete_index:]
+                        history_truncated = True
                     elif delete_index > len(session.changes):
                         # Same defensive handling as `unLockDocument`: a
                         # `deleteIndex` equal to the current change count is a
@@ -1466,6 +1718,15 @@ class EditicsComponent:
                     )
                     for encrypted_change in event.encryptedChanges
                 )
+                # The save mutated the session state (changes stored and/or
+                # history truncated): bump the timestamps the workspace persist
+                # logic relies on. Note `changes_time` is drawn *after* the
+                # truncation, so it is strictly greater than any earlier
+                # change/truncation timestamp.
+                if history_truncated or event.encryptedChanges:
+                    session.last_change_or_truncate_timestamp = changes_time
+                    if session.first_change_or_truncate_since_persist_timestamp is None:
+                        session.first_change_or_truncate_since_persist_timestamp = changes_time
                 # Save point for the saver (OnlyOffice semantics: only the first
                 # chunk of a non-truncating save establishes a new save point).
                 # `None` when no new save point is established (intermediate
@@ -1506,6 +1767,7 @@ class EditicsComponent:
                         )
                         for encrypted_change in event.encryptedChanges
                     ],
+                    time=session.last_change_or_truncate_timestamp,
                     changesIndex=len(session.changes),
                     syncChangesIndex=len(session.changes),
                     endSaveChanges=event.endSaveChanges,
@@ -1524,12 +1786,16 @@ class EditicsComponent:
 
                 if event.endSaveChanges:
                     # Save complete: release the save lock and reply to the saver
-                    # with its new save point.
+                    # with its new save point. The reply's time is the session's
+                    # last change-or-truncation timestamp (i.e. the `saveChanges`
+                    # broadcasts only carry the *others'* changes' times, this
+                    # reply is how the saver also tracks when its own changes and
+                    # undo mutate the session).
                     if session.save_lock_holder == participant.participant_session_id:
                         session.save_lock_holder = None
                     return EditicsServerEventUnSaveLock(
                         index=changes_index,
-                        time=changes_time,
+                        time=session.last_change_or_truncate_timestamp,
                         syncChangesIndex=len(session.changes),
                     )
                 else:
@@ -1540,11 +1806,14 @@ class EditicsComponent:
                     return EditicsServerEventSavePartChanges(
                         changesIndex=changes_index if changes_index is not None else -1,
                         syncChangesIndex=len(session.changes),
+                        time=session.last_change_or_truncate_timestamp,
                     )
 
             case EditicsClientEventUnSaveLock():
                 # Cancel the in-progress save: release the save lock and reply
-                # with the cancellation sentinel values.
+                # with the cancellation reply (i.e. all fields `None`, matching
+                # the OnlyOffice protocol's `-1` cancel sentinels: a canceled
+                # save mutates nothing, so there is no state update to report).
                 if session.save_lock_holder == participant.participant_session_id:
                     session.save_lock_holder = None
                 return EditicsServerEventUnSaveLock(index=None, time=None, syncChangesIndex=None)
@@ -1566,3 +1835,97 @@ class EditicsComponent:
                         continue
                     other_participant.send_event(broadcasted_event)
                 return None
+
+            case EditicsClientEventParsecRequestWorkspacePersist():
+                # Do nothing if the document session is already fully persisted, as
+                # this is likely due to a concurrent persist operation occurring
+                # after the persist request was send.
+                if session.first_change_or_truncate_since_persist_timestamp is not None:
+                    session.persist_requested_by_participant_up_to = (
+                        session.last_change_or_truncate_timestamp
+                    )
+                # No HTTP reply: the requester learns of the completion through
+                # the `parsecWorkspacePersisted` broadcast (or locally, if it
+                # ends up being the assignee).
+                return None
+
+            case EditicsClientEventParsecWorkspacePersistOutcome():
+                pending = session.pending_persist
+                if (
+                    pending is None
+                    or pending.persist_time != event.persistTime
+                    or pending.assignee != participant.participant_session_id
+                ):
+                    logger.info(
+                        "Ignoring mismatched persist outcome",
+                        session=session.document_session_id,
+                        participant=participant.participant_session_id,
+                        persist_time=event.persistTime,
+                        outcome=event.outcome,
+                    )
+                    return None
+
+                match event.outcome:
+                    case "success":
+                        for p in session.participants.values():
+                            if p.persist_affinity == PersistAffinity.LatestSuccess:
+                                p.persist_affinity = PersistAffinity.PreviousSuccess
+                        participant.persist_affinity = PersistAffinity.LatestSuccess
+                        # The assignee reports its persist completed: the workspace
+                        # file now contains at least the session state as of the
+                        # assignment (i.e. every change and history truncation with
+                        # a timestamp smaller than the assignment's `persistTime`,
+                        # the assignee being caught up and the SSE stream being
+                        # FIFO).
+                        #
+                        # Any change or undo the session got since then has a greater
+                        # timestamp, and hence keeps the session marked as needing a
+                        # new persist round.
+                        if session.last_change_or_truncate_timestamp <= pending.persist_time:
+                            # All changes has been persisted
+                            session.first_change_or_truncate_since_persist_timestamp = None
+                        else:
+                            # Some changes occurred after the last persist operation
+                            # has started (and hence are considered not persisted).
+                            #
+                            # First change timestamp must be overwritten since it
+                            # currently correspond of a change that was taken care
+                            # of by the last persist.
+                            #
+                            # However this means we have lost the timestamp of the
+                            # first change that wasn't part of the persist.
+                            # So we use the timestamp of the last change instead
+                            # (which is valid if there was a single change, and a
+                            # good enough approximation otherwise).
+                            session.first_change_or_truncate_since_persist_timestamp = (
+                                session.last_change_or_truncate_timestamp
+                            )
+                        # Clear manual persist request if it has been fully fulfilled
+                        if (
+                            session.persist_requested_by_participant_up_to is not None
+                            and session.persist_requested_by_participant_up_to
+                            <= pending.persist_time
+                        ):
+                            session.persist_requested_by_participant_up_to = None
+                        session.pending_persist = None
+                        broadcasted_event = EditicsServerEventParsecWorkspacePersisted(
+                            persistTime=pending.persist_time,
+                            author=(participant.device_id, participant.index),
+                        )
+                        for other in session.participants.values():
+                            other.send_event(broadcasted_event)
+                        return None
+
+                    case "notReady":
+                        participant.persist_affinity = PersistAffinity.PreviousNotReady
+                        # Just need to clear the assignment: the persist monitor will
+                        # then re-assign the persist operation to someone else during
+                        # its next cycle.
+                        session.pending_persist = None
+                        logger.info(
+                            "Persist assignee not ready",
+                            session=session.document_session_id,
+                            participant=participant.participant_session_id,
+                            details=event.details,
+                        )
+                        return None

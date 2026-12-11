@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncIterator
 from contextlib import AbstractAsyncContextManager, AsyncExitStack
-from typing import Literal
+from typing import Any, Literal
 from uuid import uuid4
 
 import httpx_sse
@@ -24,6 +24,8 @@ from parsec.editics_protocol import (
     EditicsClientEventClose,
     EditicsClientEventGetLock,
     EditicsClientEventIsSaveLock,
+    EditicsClientEventParsecRequestWorkspacePersist,
+    EditicsClientEventParsecWorkspacePersistOutcome,
     EditicsClientEventSaveChanges,
     EditicsClientEventUnLockDocument,
     EditicsClientEventUnSaveLock,
@@ -36,6 +38,7 @@ from parsec.editics_protocol import (
     EditicsServerEventDisconnectReason,
     EditicsServerEventError,
     EditicsServerEventGetLock,
+    EditicsServerEventSaveChanges,
     EditicsServerEventSaveLock,
     EditicsServerEventSavePartChanges,
     EditicsServerEventUnSaveLock,
@@ -76,13 +79,17 @@ def _auth_event(
 
 
 def _save_changes_event(
-    *, delete_index: int | None = None, changes: list[tuple[int, bytes]] | None = None
+    *,
+    delete_index: int | None = None,
+    changes: list[tuple[int, bytes]] | None = None,
+    start_save_changes: bool = True,
+    end_save_changes: bool = True,
 ) -> EditicsClientEventSaveChanges:
     return EditicsClientEventSaveChanges(
         encryptedChanges=[] if changes is None else changes,
         deleteIndex=delete_index,
-        startSaveChanges=True,
-        endSaveChanges=True,
+        startSaveChanges=start_save_changes,
+        endSaveChanges=end_save_changes,
         excelAdditionalInfoIndexCols=None,
         excelAdditionalInfoIndexRows=None,
         encryptedCursorAdditionalInfo=None,
@@ -554,6 +561,12 @@ async def test_viewer_cannot_send_editor_only_events(
         EditicsClientEventUnLockDocument(
             isSave=False, unlock=False, deleteIndex=None, releaseLocks=False
         ),
+        EditicsClientEventParsecRequestWorkspacePersist(),
+        EditicsClientEventParsecWorkspacePersistOutcome(
+            persistTime=0,
+            outcome="notReady",
+            details=None,
+        ),
     ):
         async with bob_editics.listen():
             rep = await bob_editics.send(_auth_event(mode="view"))
@@ -775,11 +788,15 @@ async def test_delete_index_defensive_handling(
             key_index=1, parts=[b"<Alice's initial content>"]
         )
         rep = await alice_editics.send(_save_changes_event(changes=[(1, b"<change1>")]))
-        assert isinstance(rep, EditicsServerEventUnSaveLock)
+        assert rep == EditicsServerEventUnSaveLock(
+            index=0, time=session.last_change_or_truncate_timestamp, syncChangesIndex=1
+        )
         rep = await alice_editics.send(
             _save_changes_event(changes=[(1, b"<change2>"), (1, b"<change3>")])
         )
-        assert isinstance(rep, EditicsServerEventUnSaveLock)
+        assert rep == EditicsServerEventUnSaveLock(
+            index=1, time=session.last_change_or_truncate_timestamp, syncChangesIndex=3
+        )
         assert len(session.changes) == 3
 
         # `deleteIndex` can be passed either in `saveChanges` or `unLockDocument`,
@@ -788,7 +805,9 @@ async def test_delete_index_defensive_handling(
         # An out-of-range `deleteIndex` is accepted but is a noop
 
         rep = await alice_editics.send(_save_changes_event(delete_index=42))
-        assert isinstance(rep, EditicsServerEventUnSaveLock)
+        assert rep == EditicsServerEventUnSaveLock(
+            index=None, time=session.last_change_or_truncate_timestamp, syncChangesIndex=3
+        )
         assert len(session.changes) == 3
 
         rep = await alice_editics.send(
@@ -796,7 +815,9 @@ async def test_delete_index_defensive_handling(
                 isSave=False, unlock=True, deleteIndex=42, releaseLocks=False
             )
         )
-        assert rep is None
+        assert rep == EditicsServerEventUnSaveLock(
+            index=None, time=session.last_change_or_truncate_timestamp, syncChangesIndex=3
+        )
         assert len(session.changes) == 3
 
         # Negative value causes a validation error
@@ -826,6 +847,263 @@ async def test_delete_index_defensive_handling(
             )
         assert exc.value.rep.status_code == 415
         assert len(session.changes) == 3
+
+
+# The save events carry the session's last change-or-truncate timestamp (see the
+# `time` fields of `EditicsServerEventUnSaveLock`/
+# `EditicsServerEventSavePartChanges`/`EditicsServerEventSaveChanges`): this is
+# how a client keeps tracking it, including for its *own* changes and undo
+# (which the `saveChanges` broadcast never tells it about, hence the replies
+# carrying it).
+# The reply shapes must also match the OnlyOffice protocol's:
+# - no save point established: `index` is `None`.
+# - a canceled save: all the fields are `None`.
+@pytest.mark.parametrize(
+    "kind",
+    (
+        "success_with_only_add",
+        "undo",
+        "success_with_undo_and_add",
+        "cancelled",
+        "cancelled_with_undo",
+        "noop_delete_index",
+        "chunked_save",
+        # The `saveChanges` broadcast's `time` is only observable by a second
+        # participant: Bob joins as a viewer for those kinds (viewers never
+        # take part in the save flows, so no auth lock dance is involved).
+        "broadcast_time_on_save",
+        "broadcast_time_on_truncation_without_fragments",
+    ),
+)
+@patch_backend_config_for_editics()
+async def test_save_time_bookkeeping(
+    backend: Backend,
+    coolorg: CoolorgRpcClients,
+    alice_editics: EditicsSessionClient,
+    bob_editics: EditicsSessionClient,
+    kind: str,
+) -> None:
+    async with alice_editics.listen():
+        rep = await alice_editics.send(_auth_event(mode="edit"))
+        assert rep is None
+        assert isinstance(await alice_editics.recv(), EditicsServerEventAuth)
+        await alice_editics.upload_initial_content(key_index=1, parts=[b"<bin>"])
+
+        session = backend.editics._document_sessions[
+            (coolorg.alice.organization_id, coolorg.wksp1_id, alice_editics.document_id)
+        ]
+
+        # Perform a single-chunk save and check the reply carries the
+        # session's current `time`/`syncChangesIndex` (i.e. the tracking
+        # invariant).
+        async def _save_single_chunk(*, index: int | None, **kwargs: Any) -> EditicsTimestampMs:
+            rep = await alice_editics.send(_save_changes_event(**kwargs))
+            assert rep == EditicsServerEventUnSaveLock(
+                index=index,
+                time=session.last_change_or_truncate_timestamp,
+                syncChangesIndex=len(session.changes),
+            )
+            assert isinstance(rep, EditicsServerEventUnSaveLock) and rep.time is not None
+            return rep.time
+
+        match kind:
+            case "success_with_only_add":
+                time_1 = await _save_single_chunk(index=0, changes=[(1, b"<change 1>")])
+                time_2 = await _save_single_chunk(
+                    index=1, changes=[(1, b"<change 2>"), (1, b"<change 3>")]
+                )
+                # The timestamps are strictly monotonic, and all the fragments
+                # of a single save share the same one
+                assert time_2 > time_1
+                assert [c.timestamp for c in session.changes] == [time_1, time_2, time_2]
+
+            case "undo":
+                time_1 = await _save_single_chunk(
+                    index=0, changes=[(1, b"<change 1>"), (1, b"<change 2>")]
+                )
+                # Undo the last change: the history truncation bumps the
+                # timestamp even though no change is added, which is what lets
+                # the client track its own undo.
+                time_2 = await _save_single_chunk(index=None, delete_index=1)
+                assert time_2 > time_1
+                assert len(session.changes) == 1
+                # The remaining stored change predates the truncation
+                assert session.changes[0].timestamp == time_1
+
+            case "success_with_undo_and_add":
+                time_1 = await _save_single_chunk(index=0, changes=[(1, b"<change 1>")])
+                # Undo everything then retype: no save point is established
+                # when the save truncates the history, and the new fragments
+                # carry the truncation's timestamp.
+                time_2 = await _save_single_chunk(
+                    index=None, delete_index=0, changes=[(1, b"<retype>")]
+                )
+                assert time_2 > time_1
+                assert [c.timestamp for c in session.changes] == [time_2]
+
+            case "cancelled":
+                time_1 = await _save_single_chunk(index=0, changes=[(1, b"<change 1>")])
+                # Canceling an in-progress save mutates nothing: the reply
+                # carries the OnlyOffice cancellation shape (i.e. all the
+                # fields `None`), be the cancel through the `unSaveLock`
+                # client event...
+                rep = await alice_editics.send(EditicsClientEventIsSaveLock(syncChangesIndex=1))
+                assert rep == EditicsServerEventSaveLock(lockedBySomebodyElse=False)
+                rep = await alice_editics.send(EditicsClientEventUnSaveLock())
+                assert rep == EditicsServerEventUnSaveLock(
+                    index=None, time=None, syncChangesIndex=None
+                )
+                assert session.last_change_or_truncate_timestamp == time_1
+                assert session.save_lock_holder is None
+                # ...or through `unLockDocument{isSave:true}`
+                rep = await alice_editics.send(EditicsClientEventIsSaveLock(syncChangesIndex=1))
+                assert rep == EditicsServerEventSaveLock(lockedBySomebodyElse=False)
+                rep = await alice_editics.send(
+                    EditicsClientEventUnLockDocument(
+                        isSave=True, unlock=False, deleteIndex=None, releaseLocks=False
+                    )
+                )
+                assert rep == EditicsServerEventUnSaveLock(
+                    index=None, time=None, syncChangesIndex=None
+                )
+                assert session.last_change_or_truncate_timestamp == time_1
+                assert session.save_lock_holder is None
+                assert len(session.changes) == 1
+
+            case "cancelled_with_undo":
+                time_1 = await _save_single_chunk(
+                    index=0, changes=[(1, b"<change 1>"), (1, b"<change 2>")]
+                )
+                rep = await alice_editics.send(EditicsClientEventIsSaveLock(syncChangesIndex=2))
+                assert rep == EditicsServerEventSaveLock(lockedBySomebodyElse=False)
+                # Canceling while truncating: the cancellation sentinels must
+                # not shadow the truncation information (the client cannot
+                # know where the session history stands by itself).
+                rep = await alice_editics.send(
+                    EditicsClientEventUnLockDocument(
+                        isSave=True, unlock=False, deleteIndex=1, releaseLocks=False
+                    )
+                )
+                assert rep == EditicsServerEventUnSaveLock(
+                    index=None,
+                    time=session.last_change_or_truncate_timestamp,
+                    syncChangesIndex=1,
+                )
+                assert session.last_change_or_truncate_timestamp > time_1
+                assert len(session.changes) == 1
+                assert session.save_lock_holder is None
+
+            case "noop_delete_index":
+                time_1 = await _save_single_chunk(
+                    index=0, changes=[(1, b"<change 1>"), (1, b"<change 2>")]
+                )
+                # A `deleteIndex` equal to the current change count is a no-op:
+                # unlike an actual truncation, the timestamp is *not* bumped.
+                time_2 = await _save_single_chunk(index=None, delete_index=2)
+                assert time_2 == time_1
+                assert len(session.changes) == 2
+
+            case "chunked_save":
+                # The intermediate chunks of a save are acknowledged with
+                # `savePartChanges`, which carries the time so the saver stays
+                # up to date even if the save ends up canceled (see below).
+                rep = await alice_editics.send(
+                    _save_changes_event(
+                        changes=[(1, b"<chunk 1>")],
+                        start_save_changes=True,
+                        end_save_changes=False,
+                    )
+                )
+                assert rep == EditicsServerEventSavePartChanges(
+                    changesIndex=0,
+                    syncChangesIndex=1,
+                    time=session.last_change_or_truncate_timestamp,
+                )
+                assert isinstance(rep, EditicsServerEventSavePartChanges) and rep.time is not None
+                time_1 = rep.time
+                rep = await alice_editics.send(
+                    _save_changes_event(
+                        changes=[(1, b"<chunk 2>")],
+                        start_save_changes=False,
+                        end_save_changes=True,
+                    )
+                )
+                # Only the first chunk of a save establishes a save point
+                assert rep == EditicsServerEventUnSaveLock(
+                    index=None,
+                    time=session.last_change_or_truncate_timestamp,
+                    syncChangesIndex=2,
+                )
+                assert isinstance(rep, EditicsServerEventUnSaveLock) and rep.time is not None
+                assert rep.time > time_1
+                # A canceled multi-chunk save leaves the already-stored chunks
+                # in place: their time was already echoed, so the all-`None`
+                # cancellation reply doesn't leave the saver's tracking
+                # behind.
+                rep = await alice_editics.send(
+                    _save_changes_event(
+                        changes=[(1, b"<chunk 3>")],
+                        start_save_changes=True,
+                        end_save_changes=False,
+                    )
+                )
+                assert rep == EditicsServerEventSavePartChanges(
+                    changesIndex=2,
+                    syncChangesIndex=3,
+                    time=session.last_change_or_truncate_timestamp,
+                )
+                assert isinstance(rep, EditicsServerEventSavePartChanges) and rep.time is not None
+                time_3 = rep.time
+                rep = await alice_editics.send(EditicsClientEventUnSaveLock())
+                assert rep == EditicsServerEventUnSaveLock(
+                    index=None, time=None, syncChangesIndex=None
+                )
+                assert len(session.changes) == 3
+                assert session.last_change_or_truncate_timestamp == time_3
+
+            case "broadcast_time_on_save":
+                async with bob_editics.listen():
+                    rep = await bob_editics.send(_auth_event(mode="view"))
+                    assert rep is None
+                    assert isinstance(await bob_editics.recv(), EditicsServerEventAuth)
+
+                    time_1 = await _save_single_chunk(index=0, changes=[(1, b"<change 1>")])
+                    broadcast = await bob_editics.recv()
+                    assert isinstance(broadcast, EditicsServerEventSaveChanges)
+                    # The broadcast carries the session's last
+                    # change-or-truncate timestamp, both top-level and per
+                    # change fragment (which all share it).
+                    assert broadcast.time == time_1 == session.last_change_or_truncate_timestamp
+                    assert [c.time for c in broadcast.changes] == [time_1]
+                    assert broadcast.changesIndex == broadcast.syncChangesIndex == 1
+
+            case "broadcast_time_on_truncation_without_fragments":
+                async with bob_editics.listen():
+                    rep = await bob_editics.send(_auth_event(mode="view"))
+                    assert rep is None
+                    assert isinstance(await bob_editics.recv(), EditicsServerEventAuth)
+
+                    # First a save so the truncation below has something to
+                    # destroy (Bob drains the matching broadcast).
+                    await _save_single_chunk(index=0, changes=[(1, b"<change 1>")])
+                    assert isinstance(await bob_editics.recv(), EditicsServerEventSaveChanges)
+                    # A truncating save with no new fragment bumps the
+                    # session's last change-or-truncate timestamp while the
+                    # broadcast carries no per-change time: the top-level
+                    # `time` is then the only way Bob learns of it.
+                    truncation_time = await _save_single_chunk(index=None, delete_index=0)
+                    broadcast = await bob_editics.recv()
+                    assert isinstance(broadcast, EditicsServerEventSaveChanges)
+                    assert broadcast.changes == []
+                    assert (
+                        broadcast.time
+                        == truncation_time
+                        == session.last_change_or_truncate_timestamp
+                    )
+                    assert broadcast.changesIndex == broadcast.syncChangesIndex == 0
+
+            case unknown:
+                assert False, unknown
 
 
 @patch_backend_config_for_editics()
