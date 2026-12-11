@@ -22,6 +22,8 @@ mod write_file;
 mod linux_fusermount;
 #[cfg(target_family = "unix")]
 mod unix_clean_mountpoint_base_dir;
+#[cfg(target_os = "linux")]
+mod unix_drop_with_busy_mount;
 #[cfg(target_family = "unix")]
 mod unix_permissions;
 #[cfg(target_os = "windows")]

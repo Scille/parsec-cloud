@@ -7,7 +7,9 @@ use std::os::macos::fs::MetadataExt;
 use std::os::linux::fs::MetadataExt;
 
 use std::{
+    ffi::CString,
     io::ErrorKind,
+    os::unix::ffi::OsStrExt,
     path::{Path, PathBuf},
     process::Command,
     sync::Arc,
@@ -21,6 +23,11 @@ pub struct Mountpoint {
     path: std::path::PathBuf,
     session_loop: Option<fuser::BackgroundSession>,
 }
+
+/// Maximum time given to the FUSE session to complete its teardown when
+/// unmounting a mountpoint, before finishing the teardown in the background
+/// instead.
+const FUSE_SESSION_JOIN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
 impl Mountpoint {
     pub fn path(&self) -> &std::path::Path {
@@ -197,9 +204,18 @@ impl Mountpoint {
         // Unmount operation consist of blocking code, so run it in a thread
         tokio::task::spawn_blocking(move || {
             if let Some(session_loop) = self.session_loop.take() {
-                session_loop
-                    .umount_and_join()
-                    .context("cannot unmount and join fuser session")?;
+                match unmount_session_and_join(
+                    session_loop,
+                    &self.path,
+                    Some(FUSE_SESSION_JOIN_TIMEOUT),
+                ) {
+                    // Note: the `TimedOut` outcome is not an error, the FUSE session
+                    // teardown is simply left finishing in the background (the
+                    // session exits by itself once the last file descriptor on
+                    // the unmounted filesystem is closed).
+                    UnmountOutcome::Unmounted | UnmountOutcome::TimedOut => (),
+                    UnmountOutcome::Failed(err) => return Err(err),
+                }
             }
 
             // We do the same as WinFSP: remove the directory.
@@ -224,15 +240,216 @@ impl Drop for Mountpoint {
             //   all the workspace's mountpoints are dropped as a fast-close mechanism)
             //
             // In both cases, we must unmount the filesystem in best effort (i.e. we
-            // cannot do anything if errors occur).
-
-            if let Err(e) = session_loop.umount_and_join() {
-                log::warn!("Failed to unmount and join fuser session: {e}");
+            // cannot do anything if errors occur) and we shouldn't block if the umount
+            // gets stuck.
+            match unmount_session_and_join(session_loop, &self.path, None) {
+                UnmountOutcome::Unmounted => (),
+                UnmountOutcome::TimedOut => log::warn!(
+                    "FUSE session for mountpoint '{}' is still in use, its teardown \
+                     will finish in the background",
+                    self.path.display()
+                ),
+                UnmountOutcome::Failed(e) => {
+                    log::warn!("Failed to unmount and join fuser session: {e}");
+                }
             }
 
             // We do the same as WinFSP: remove the directory.
             let _ = std::fs::remove_dir(&self.path);
         }
+    }
+}
+
+/// Outcome of unmounting a FUSE mountpoint and joining its session.
+#[derive(Debug)]
+enum UnmountOutcome {
+    /// The mountpoint has been unmounted and the FUSE session has exited (or,
+    /// on a fire-and-forget unmount, its teardown has been left finishing in
+    /// the background).
+    Unmounted,
+    /// The mountpoint has been (lazily) unmounted, but the FUSE session was
+    /// still running when the join timeout was reached (i.e. the unmounted
+    /// filesystem is still in use, e.g. a document left open by the user);
+    /// its teardown is left finishing in the background (the session exits by
+    /// itself once the last file descriptor is closed).
+    TimedOut,
+    /// The mountpoint could not be unmounted, or the FUSE session exited with
+    /// an error.
+    Failed(anyhow::Error),
+}
+
+/// Unmount the FUSE filesystem in a way that cannot block forever, bounded by
+/// `join_timeout`.
+///
+/// Note: contrary to Linux (see below), the mountpoint is not unmounted
+/// separately here: fuser's `umount_and_join` already handles the unmount
+/// (a force unmount on macOS) and is itself bounded (i.e. it gives up on
+/// joining the session thread after a few seconds and returns an error when
+/// the filesystem is still in use).
+#[cfg(target_os = "macos")]
+fn unmount_session_and_join(
+    session_loop: fuser::BackgroundSession,
+    _mountpoint_path: &Path,
+    join_timeout: Option<std::time::Duration>,
+) -> UnmountOutcome {
+    let (session_stopped_tx, session_stopped_rx) = std::sync::mpsc::channel::<anyhow::Result<()>>();
+    std::thread::spawn(move || {
+        let outcome = session_loop
+            .umount_and_join()
+            .context("cannot unmount and join fuser session");
+        let _ = session_stopped_tx.send(outcome);
+    });
+
+    let Some(join_timeout) = join_timeout else {
+        // Fire-and-forget: the unmount and the FUSE session join are left
+        // finishing in the background.
+        return UnmountOutcome::Unmounted;
+    };
+
+    match session_stopped_rx.recv_timeout(join_timeout) {
+        // The FUSE session exited as expected, report the outcome
+        Ok(Ok(())) => UnmountOutcome::Unmounted,
+        Ok(Err(err)) => UnmountOutcome::Failed(err),
+        // The FUSE session is still running (i.e. the unmounted filesystem
+        // is still in use), let its join finish in the background (the session
+        // will exit by itself once the last file descriptor is closed).
+        Err(_) => {
+            log::warn!(
+                "FUSE session is still in use (i.e. open file descriptors on the \
+                 unmounted filesystem), its teardown will finish in the background"
+            );
+            UnmountOutcome::TimedOut
+        }
+    }
+}
+
+/// Unmount the FUSE filesystem in a way that cannot block forever when the
+/// mountpoint is busy (i.e. some file descriptors are still open in the
+/// mounted workspace, e.g. a document left open by the user):
+#[cfg(target_os = "linux")]
+fn unmount_session_and_join(
+    session_loop: fuser::BackgroundSession,
+    mountpoint_path: &Path,
+    join_timeout: Option<std::time::Duration>,
+) -> UnmountOutcome {
+    // 1) Lazily unmount the mountpoint (never blocks)
+    // This should release the mountpoint from the namespace right away (the
+    // filesystem keeps serving the already opened file descriptors from the
+    // now detached mount, and the FUSE session exits by itself once the last
+    // one is closed).
+
+    if let Err(err) = unmount_mountpoint_path(mountpoint_path) {
+        // This should not happen (i.e. we have been able to mount in the first
+        // place, so the unmount helper should be available too), but just in
+        // case fallback on the regular unmount+join (which is blocking, but
+        // there is nothing better to do here).
+        log::warn!("Cannot lazily unmount {}: {err}", mountpoint_path.display());
+        return match session_loop.umount_and_join() {
+            Ok(()) => UnmountOutcome::Unmounted,
+            Err(err) => UnmountOutcome::Failed(
+                anyhow::Error::new(err).context("cannot unmount and join fuser session"),
+            ),
+        };
+    }
+
+    // 2) Join the FUSE session without blocking forever
+
+    let (session_stopped_tx, session_stopped_rx) = std::sync::mpsc::channel::<anyhow::Result<()>>();
+    std::thread::spawn(move || {
+        let outcome = session_loop
+            .umount_and_join()
+            .context("cannot unmount and join fuser session");
+        let _ = session_stopped_tx.send(outcome);
+    });
+
+    let Some(join_timeout) = join_timeout else {
+        // Fire-and-forget: the FUSE session exits by itself once the last
+        // file descriptor on the (now detached) mount is closed.
+        return UnmountOutcome::Unmounted;
+    };
+
+    match session_stopped_rx.recv_timeout(join_timeout) {
+        // The FUSE session exited as expected, report the outcome
+        Ok(Ok(())) => UnmountOutcome::Unmounted,
+        Ok(Err(err)) => UnmountOutcome::Failed(err),
+        // The FUSE session is still running (i.e. the lazily unmounted
+        // filesystem is still in use), let its join finish in the background
+        // (the session will exit by itself once the last file descriptor is
+        // closed).
+        Err(_) => {
+            log::warn!(
+                "FUSE session for mountpoint '{}' is still in use (i.e. open file \
+                 descriptors on the lazily unmounted filesystem), its teardown will \
+                 finish in the background",
+                mountpoint_path.display()
+            );
+            UnmountOutcome::TimedOut
+        }
+    }
+}
+
+/// Best effort unmount of a mountpoint path, without any FUSE session handle
+/// (i.e. typically a mountpoint leftover from a previous Parsec process that
+/// crashed without properly unmounting).
+///
+/// The unmount is lazy whenever possible, so it succeeds even when the mountpoint
+///  is busy: the mountpoint is immediately released from the namespace, and the
+///  FUSE filesystem keeps serving the already opened file descriptors from the
+/// (now detached) mount until the last one is closed (at which point the FUSE
+/// session exits by itself).
+fn unmount_mountpoint_path(mountpoint_path: &Path) -> anyhow::Result<()> {
+    // 1) Try to do the unmount ourselves with the unmount syscall
+    //
+    // Note: this only works when running as root (or with the appropriate
+    // capabilities), otherwise it fails with `EPERM` and we have to rely on
+    // the setuid-root `fusermount` helper (as `fuser` itself does).
+    let c_mountpoint_path = CString::new(mountpoint_path.as_os_str().as_bytes())
+        .map_err(|_| anyhow::anyhow!("Invalid mountpoint path"))?;
+    // SAFETY: the unmount syscall takes a NUL-terminated path (which `CString`
+    // guarantees) and a constant flags value, so there is nothing here that
+    // could lead to undefined behavior.
+    #[cfg(target_os = "linux")]
+    let unmount_result = unsafe { libc::umount2(c_mountpoint_path.as_ptr(), libc::MNT_DETACH) };
+    #[cfg(target_os = "macos")]
+    let unmount_result = unsafe { libc::unmount(c_mountpoint_path.as_ptr(), libc::MNT_FORCE) };
+    if unmount_result == 0 {
+        return Ok(());
+    }
+    let unmount_syscall_error = std::io::Error::last_os_error();
+
+    // 2) Otherwise rely on the setuid-root `fusermount` helper in lazy mode
+    #[cfg(target_os = "linux")]
+    {
+        match Command::new("fusermount")
+            .arg("-uz")
+            .arg(mountpoint_path)
+            .status()
+        {
+            Ok(status) if status.success() => return Ok(()),
+            // The helper is not available, try the next strategy
+            Err(err) if err.kind() == ErrorKind::NotFound => (),
+            // The helper exists but cannot be executed
+            Err(err) => return Err(anyhow::anyhow!("Cannot execute fusermount: {err}")),
+            Ok(status) => log::warn!(
+                "Bad exit status when lazily unmounting {} with fusermount: {status}",
+                mountpoint_path.display()
+            ),
+        }
+    }
+
+    // 3) Last resort: the regular `umount` command
+    match Command::new("umount").arg(mountpoint_path).status() {
+        Ok(status) if status.success() => Ok(()),
+        Ok(status) => Err(anyhow::anyhow!(
+            "Cannot unmount {}: umount exited with status {status} \
+             (unmount syscall error: {unmount_syscall_error})",
+            mountpoint_path.display(),
+        )),
+        Err(err) => Err(anyhow::anyhow!(
+            "Cannot unmount {}: unmount syscall error: {unmount_syscall_error}, \
+             umount command error: {err}",
+            mountpoint_path.display(),
+        )),
     }
 }
 
@@ -287,8 +504,11 @@ pub async fn clean_base_mountpoint_dir(
                     // (e.g. Parsec crashed without properly unmounting).
                     // The only way to remove it is to manually force unmount.
                     log::debug!("Base home dir cleanup, unmounting: {}", entry_path.display());
-                    if !try_unmount_path(&entry_path) {
-                        log::warn!("Failed to unmount path {}, skipping ...", entry_path.display());
+                    if let Err(err) = unmount_mountpoint_path(&entry_path) {
+                        log::warn!(
+                            "Failed to unmount path {}: {err}, skipping ...",
+                            entry_path.display()
+                        );
                         continue;
                     }
 
@@ -420,36 +640,4 @@ async fn create_suitable_mountpoint_dir(
     }
 
     unreachable!()
-}
-
-fn try_unmount_path(path: &Path) -> bool {
-    try_unmount_path_using_command("fusermount", &["-u"], path)
-        || try_unmount_path_using_command("umount", &[], path)
-}
-
-fn try_unmount_path_using_command(command: &str, prefix_args: &[&str], path: &Path) -> bool {
-    let display_path = path.display();
-    log::debug!("Try unmount {display_path} using `{command}`");
-    match Command::new(command).args(prefix_args).arg(path).status() {
-        Ok(status) => {
-            if status.success() {
-                log::debug!("Unmount of {display_path} successful using `{command}`");
-                return true;
-            } else {
-                log::warn!(
-                    "Bad exit status when trying to unmount {display_path} with `{command}`: {status}"
-                )
-            }
-        }
-        Err(err) => {
-            if err.kind() == ErrorKind::NotFound {
-                log::debug!(
-                    "Failed to unmount {display_path} because `{command}` was not found ({err})"
-                );
-            } else {
-                log::warn!("Failed to unmount {display_path} using `{command}` with error: {err}");
-            }
-        }
-    }
-    false
 }
