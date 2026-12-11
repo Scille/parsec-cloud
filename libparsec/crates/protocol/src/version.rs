@@ -64,6 +64,9 @@ use libparsec_types::prelude::*;
 //   * Add `name/help_link/icon` fields to `server_config.openbao.auths` response
 //   * Add `realm_list_info` to authenticated commands.
 //   * Add `OrganizationConfig.editics_server_urls` field in `events_listen` response
+//   * Incompatible change to remove `cryptpad_register_session` authenticated command
+//     (we consider this acceptable though since this API has never been actually
+//     used in production).
 
 pub const API_V1_VERSION: &ApiVersion = &ApiVersion {
     version: 1,
