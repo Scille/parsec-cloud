@@ -116,7 +116,7 @@ jobs:
 
       # Install cargo nextest command
       - name: Install tools
-        uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: nextest@0.9.152, wasm-pack@0.13.1, cargo-deny@0.19.0, cargo-udeps@0.1.56, mold
 
@@ -373,7 +373,7 @@ jobs:
         timeout-minutes: 5
 
       # Install cargo nextest command
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+      - uses: taiki-e/install-action@b581dad4aab2de49d9f6c9a8dfadeeef765c8960 # v2.90.13
         with:
           tool: nextest@0.9.152
 
