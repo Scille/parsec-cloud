@@ -48,7 +48,6 @@ You can also use the search function in the top left corner.
     hosting/deployment/server-deploy
     hosting/deployment/editics/index
     hosting/deployment/webapp/index
-    hosting/maintenance/index
     hosting/administration/index
     hosting/sequester/index
     hosting/openbao/index
