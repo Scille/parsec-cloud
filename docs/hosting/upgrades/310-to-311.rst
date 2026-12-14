@@ -22,25 +22,25 @@ The reference Docker Compose file has been updated with two healthcheck improvem
 
 Apply these updates if your deployment is derived from the reference Compose file.
 
-Cryptpad (Document editor)
+CryptPad (Document editor)
 ==========================
 
 Document editing is being integrated within Parsec itself, starting with the ``editics``
 service in v3.11.
 
-If you have deployed a Cryptpad server:
+If you have deployed a CryptPad server:
 
-- Optional CrytpPad removal:
+- Optional CryptPad removal:
 
   .. important::
 
      Older clients (such as v3.10) will lose in-app document editing if CryptPad is removed.
      If you still support older clients, keep CryptPad active (skip this step)
 
-  To remove Cryptpad, unset ``PARSEC_CRYPTPAD_SERVER_URL`` (or ``--cryptpad-server-url``)
-  and shut down your Cryptpad instance.
+  To remove CryptPad, unset ``PARSEC_CRYPTPAD_SERVER_URL`` (or ``--cryptpad-server-url``)
+  and shut down your CryptPad instance.
 
-  You can then decomission the Cryptpad server.
+  You can then decommission the CryptPad server.
 
 - Web application ``editics`` setup (desktop client already bundles ``editics`` for offline editing)
 
