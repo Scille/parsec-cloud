@@ -2,14 +2,14 @@
 
 .. cspell:words minio pkiweb
 
-.. _doc_hosting_upgrades_309_to_310:
+.. _doc_hosting_migration_309_to_310:
 
-===========================
-Upgrading server 3.9 → 3.10
-===========================
+====================
+Migration 3.9 → 3.10
+====================
 
 Before following this guide, follow the
-:ref:`base upgrade steps <doc_hosting_upgrades_base_steps>`
+:ref:`base upgrade steps <doc_hosting_migration_base_steps>`
 to update, backup and migrate your server to the new version.
 
 Python version
@@ -17,7 +17,7 @@ Python version
 
 The server now requires **Python 3.14** (previous versions required Python 3.12).
 
-This only concerns installations made directly on Linux (e.g. with ``pip``): the Docker images are not affected.
+This only concerns installations made directly on Linux (e.g. with ``pip``), the Docker images are not affected.
 
 Check that your system provides Python 3.14 and update your environment before installing the new server version.
 

@@ -6,18 +6,18 @@
 
    |english-only|
 
-.. _doc_hosting_upgrades_310_to_311:
+.. _doc_hosting_migration_310_to_311:
 
-============================
-Upgrading server 3.10 → 3.11
-============================
+=====================
+Migration 3.10 → 3.11
+=====================
 
 Before following this guide, follow the
-:ref:`base upgrade steps <doc_hosting_upgrades_base_steps>`
+:ref:`base upgrade steps <doc_hosting_migration_base_steps>`
 to update, backup and migrate your server to the new version.
 
-Cryptpad / File edition
-=======================
+Cryptpad (Document editor)
+==========================
 
 If you deployed a Cryptpad server, Parsec is internalizing the file edition capabilities, this is the first release in that direction:
 
