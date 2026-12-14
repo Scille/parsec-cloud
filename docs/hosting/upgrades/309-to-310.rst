@@ -8,25 +8,24 @@
 Migration 3.9 → 3.10
 ====================
 
-Before following this guide, follow the
-:ref:`base upgrade steps <doc_hosting_migration_base_steps>`
-to update, backup and migrate your server to the new version.
+.. include:: _migration-template.rst
+   :start-after: .. start-header
+   :end-before: .. end-header
 
 Python version
 ==============
 
-The server now requires **Python 3.14** (previous versions required Python 3.12).
+Direct Linux installs (such as via ``pip``) now require **Python 3.14**
+instead of Python 3.12; Docker deployments are unaffected.
 
-This only concerns installations made directly on Linux (e.g. with ``pip``), the Docker images are not affected.
-
-Check that your system provides Python 3.14 and update your environment before installing the new server version.
+Upgrade your host Python runtime before installing this release.
 
 Docker Compose
 ==============
 
-The reference Docker Compose stack has been deeply reworked with this release:
+The reference Docker Compose setup was redesigned with this release:
 
-- Services have been renamed:
+- Services have been renamed, dropping the ``parsec-`` prefix:
 
   ================================= =============================
   v3.9                              v3.10
@@ -38,12 +37,12 @@ The reference Docker Compose stack has been deeply reworked with this release:
   ``parsec-server``                 ``parsec``
   ================================= =============================
 
-- The object storage service is no longer MinIO_ but `RustFS`_, and the TLS
-  secrets/certificates layout of the whole stack has changed accordingly
-  (new ``CA``-signed secrets, see :ref:`Server deployment <doc_hosting_deployment>`).
+- The object storage service is no longer MinIO_ but `RustFS`_, updating TLS
+  secrets and certificates to a new ``CA``-signed layout
+  (see :ref:`Server deployment <doc_hosting_deployment>`).
 
-- Database migrations are now applied automatically on stack startup by a
-  dedicated ``pre-parsec`` one-shot service, no need to run ``migrate`` by hand.
+- Database migrations are now applied automatically on startup by a dedicated
+  ``pre-parsec`` one-shot service (no need to run ``migrate`` by hand).
 
 If you based your deployment on the reference stack, consider starting back from
 the new :ref:`Server deployment <doc_hosting_deployment>` instructions instead
@@ -59,7 +58,7 @@ Administration API
 An invalid organization ID provided in a URL path now results in a ``422``
 response (instead of ``404``).
 
-This only concerns custom scripts interacting with the administration API.
+Update any custom automation scripts that inspect this status code.
 
 SCWS configuration
 ==================
@@ -74,10 +73,8 @@ Alternatively, you can keep providing the key in a PEM file with
 Custom templates
 ================
 
-The email and HTML page templates have been reworked (new ``user_label`` block,
-new preheader...).
+Default HTML and email templates were updated (including new preheader and
+``user_label`` blocks).
 
 If you override the default templates with ``--template-dir``, you should
 re-sync your custom templates with the new ones provided by this release.
-
-Otherwise, no other configuration change is required to upgrade to this version.
