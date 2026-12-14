@@ -14,5 +14,3 @@ and how to backup and restore the PostgreSQL database and the Object Storage.
     :name: section-hosting-maintenance-guide
 
     backup-restore
-    upgrade
-    downgrade
