@@ -328,9 +328,6 @@ async fn overwrite_file_content(
         },
     );
 
-    // From now on the file's update lock is taken and won't be released on drop!
-    // So `updater.close()` must be explicitly called before any return.
-
     // Ensure the current file content is not a more recent Editics snapshot (
     // e.g. due to an inbound sync while we were waiting for the file's update
     // lock).
@@ -339,8 +336,6 @@ async fn overwrite_file_content(
     } = &manifest.content_origin
         && *existing_timestamp >= timestamp
     {
-        updater.close(&ops.store);
-
         // Current file content is a more recent Editics snapshot, this can be due to:
         // A. Another client that has done a persist operation and we have inbound synced.
         // B. A concurrent persist operation on our client.
@@ -398,23 +393,18 @@ async fn overwrite_file_content(
         new_chunks.push((write_operation.chunk_view.id, chunk_data));
     }
 
-    let update_outcome = updater
+    updater
         .update_file_manifest_and_continue(
             &ops.store,
             manifest,
             new_chunks.into_iter(),
             removed_chunks.into_iter(),
         )
-        .await;
-
-    // Always release the file's update lock: `FileUpdater` doesn't release it
-    // on drop, so skipping `close` would leave the file locked forever.
-    updater.close(&ops.store);
-
-    update_outcome.map_err(|err| match err {
-        WorkspaceStoreOperationError::Stopped => WorkspaceEditicsPersistDocumentError::Stopped,
-        WorkspaceStoreOperationError::Internal(err) => err.into(),
-    })?;
+        .await
+        .map_err(|err| match err {
+            WorkspaceStoreOperationError::Stopped => WorkspaceEditicsPersistDocumentError::Stopped,
+            WorkspaceStoreOperationError::Internal(err) => err.into(),
+        })?;
 
     let event = EventWorkspaceOpsOutboundSyncNeeded {
         realm_id: ops.realm_id,

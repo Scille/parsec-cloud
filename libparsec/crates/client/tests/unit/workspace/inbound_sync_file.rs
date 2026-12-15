@@ -578,10 +578,6 @@ async fn entry_busy(
         wksp1_ops.inbound_sync(wksp1_bar_txt_id).await,
         Ok(InboundSyncOutcome::EntryIsBusy)
     );
-
-    for guard in manual_entry_locks.lock().unwrap().drain(..) {
-        wksp1_ops.store.test_manual_unlock_entry(guard);
-    }
 }
 
 // TODO: test inbound sync on an opened file: the sync should be rejected

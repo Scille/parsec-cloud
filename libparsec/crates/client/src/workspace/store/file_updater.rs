@@ -14,7 +14,7 @@ use super::{
     cache::{
         PopulateCacheFromLocalStorageOrServerError, populate_cache_from_local_storage_or_server,
     },
-    per_manifest_update_lock::ManifestUpdateLockGuard,
+    per_manifest_update_lock::{ManifestUpdateClearCacheOnCancellation, ManifestUpdateLockGuard},
 };
 
 pub(super) type UpdateFileManifestAndContinueError = super::WorkspaceStoreOperationError;
@@ -50,15 +50,6 @@ pub(super) async fn for_update_file(
     entry_id: VlobID,
     wait: bool,
 ) -> Result<(FileUpdater, Arc<LocalFileManifest>), ForUpdateFileError> {
-    // Guard's drop will panic if the lock is not released
-    macro_rules! release_guard_on_error {
-        ($update_guard:expr) => {
-            store.data.with_current_view_cache(|cache| {
-                cache.lock_update_manifests.release($update_guard);
-            });
-        };
-    }
-
     // Step 1, 2 and 3 are about retrieving the manifest and locking it for update
 
     let mut maybe_need_wait = None;
@@ -112,8 +103,6 @@ pub(super) async fn for_update_file(
             }
         };
 
-        // Be careful here: `update_guard` must be manually released in case of error !
-
         // 3) ...and, in case of cache miss, fetch from local storage or server
 
         let outcome = populate_cache_from_local_storage_or_server(store, entry_id)
@@ -146,10 +135,7 @@ pub(super) async fn for_update_file(
 
         match outcome {
             Ok(manifest) => break (update_guard, manifest),
-            Err(err) => {
-                release_guard_on_error!(update_guard);
-                return Err(err);
-            }
+            Err(err) => return Err(err),
         }
     };
 
@@ -158,7 +144,6 @@ pub(super) async fn for_update_file(
     let manifest = match manifest {
         ArcLocalChildManifest::File(manifest) => manifest,
         ArcLocalChildManifest::Folder(manifest) => {
-            release_guard_on_error!(update_guard);
             return Err(ForUpdateFileError::EntryNotAFile {
                 entry_id: manifest.base.id,
             });
@@ -166,7 +151,7 @@ pub(super) async fn for_update_file(
     };
 
     let updater = FileUpdater {
-        update_guard,
+        _update_guard: update_guard,
         #[cfg(debug_assertions)]
         entry_id: manifest.base.id,
     };
@@ -174,15 +159,10 @@ pub(super) async fn for_update_file(
     Ok((updater, manifest))
 }
 
-/// /!\ The underlying lock doesn't get released on drop /!\
-///
-/// Instead `FileUpdater::close` must be called once you are done.
-/// The reason for this is that, unlike folder updater, the file updater is expected to
-/// have a long lifetime (i.e. the time the file is open). Hence the file update doesn't
-/// keep hold on the store.
 #[derive(Debug)]
 pub(crate) struct FileUpdater {
-    update_guard: ManifestUpdateLockGuard,
+    // Kept only to hold the update lock, which is released when the updater is dropped
+    _update_guard: ManifestUpdateLockGuard,
     #[cfg(debug_assertions)]
     entry_id: VlobID,
 }
@@ -205,6 +185,12 @@ impl FileUpdater {
             need_sync: manifest.need_sync,
             encrypted: manifest.dump_and_encrypt(&store.device.local_symkey),
         };
+
+        // Guard against a cancellation between the storage commit and the cache update
+        // (which would leave the cache with an outdated manifest).
+        let clear_cache_on_cancellation =
+            ManifestUpdateClearCacheOnCancellation::new(store, manifest.base.id);
+
         let new_chunks = new_chunks
             .map(|(chunk_id, cleartext)| (chunk_id, store.device.local_symkey.encrypt(cleartext)));
         store
@@ -228,12 +214,8 @@ impl FileUpdater {
                 .insert(ArcLocalChildManifest::File(manifest));
         });
 
-        Ok(())
-    }
+        clear_cache_on_cancellation.defuse();
 
-    pub fn close(self, store: &super::WorkspaceStore) {
-        store.data.with_current_view_cache(|cache| {
-            cache.lock_update_manifests.release(self.update_guard);
-        });
+        Ok(())
     }
 }

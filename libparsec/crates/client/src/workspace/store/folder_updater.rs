@@ -15,7 +15,7 @@ use super::{
     cache::{
         PopulateCacheFromLocalStorageOrServerError, populate_cache_from_local_storage_or_server,
     },
-    per_manifest_update_lock::ManifestUpdateLockGuard,
+    per_manifest_update_lock::{ManifestUpdateClearCacheOnCancellation, ManifestUpdateLockGuard},
 };
 
 pub(super) type UpdateFolderManifestError = super::WorkspaceStoreOperationError;
@@ -48,15 +48,6 @@ pub(super) async fn for_update_folder(
     store: &super::WorkspaceStore,
     entry_id: VlobID,
 ) -> Result<(FolderUpdater<'_>, Arc<LocalFolderManifest>), ForUpdateFolderError> {
-    // Guard's drop will panic if the lock is not released
-    macro_rules! release_guard_on_error {
-        ($update_guard:expr) => {
-            store.data.with_current_view_cache(|cache| {
-                cache.lock_update_manifests.release($update_guard);
-            });
-        };
-    }
-
     // Step 1, 2 and 3 are about retrieving the manifest and locking it for update
 
     let mut maybe_need_wait = None;
@@ -104,8 +95,6 @@ pub(super) async fn for_update_folder(
             }
         };
 
-        // Be careful here: `update_guard` must be manually released in case of error !
-
         // 3) ...and, in case of cache miss, fetch from local storage or server
 
         let outcome = populate_cache_from_local_storage_or_server(store, entry_id)
@@ -140,10 +129,7 @@ pub(super) async fn for_update_folder(
 
         match outcome {
             Ok(manifest) => break (update_guard, manifest),
-            Err(err) => {
-                release_guard_on_error!(update_guard);
-                return Err(err);
-            }
+            Err(err) => return Err(err),
         }
     };
 
@@ -152,14 +138,13 @@ pub(super) async fn for_update_folder(
     let manifest = match manifest {
         ArcLocalChildManifest::Folder(manifest) => manifest,
         ArcLocalChildManifest::File(_) => {
-            release_guard_on_error!(update_guard);
             return Err(ForUpdateFolderError::EntryNotAFolder);
         }
     };
 
     let updater = FolderUpdater {
         store,
-        update_guard: Some(update_guard),
+        _update_guard: update_guard,
         #[cfg(debug_assertions)]
         entry_id: manifest.base.id,
     };
@@ -199,16 +184,12 @@ pub async fn resolve_path_for_update_folder<'a>(
                 ResolvePathError::Internal(err) => err.context("cannot resolve path").into(),
             })?;
 
-    // From now on we shouldn't fail given `update_guard` doesn't release the lock on drop...
-
     let updater = FolderUpdater {
         store,
-        update_guard: Some(update_guard),
+        _update_guard: update_guard,
         #[cfg(debug_assertions)]
         entry_id: manifest.id(),
     };
-
-    // ...until this point, where `FolderUpdater`'s drop will take care of releasing the lock !
 
     match manifest {
         ArcLocalChildManifest::Folder(manifest) => Ok((manifest, confinement, updater)),
@@ -218,7 +199,8 @@ pub async fn resolve_path_for_update_folder<'a>(
 
 pub(crate) struct FolderUpdater<'a> {
     store: &'a super::WorkspaceStore,
-    update_guard: Option<ManifestUpdateLockGuard>,
+    // Kept only to hold the update lock, which is released when the updater is dropped
+    _update_guard: ManifestUpdateLockGuard,
     #[cfg(debug_assertions)]
     entry_id: VlobID,
 }
@@ -248,6 +230,17 @@ impl FolderUpdater<'_> {
             need_sync: manifest.need_sync,
             encrypted: manifest.dump_and_encrypt(&self.store.device.local_symkey),
         };
+
+        // Guard against a cancellation between the storage commit and the cache update
+        // (which would leave the cache with an outdated manifest).
+        let clear_cache_on_cancellation = ManifestUpdateClearCacheOnCancellation::new_multiple(
+            self.store,
+            manifest.base.id,
+            new_child.as_ref().map(|x| x.id()),
+            None,
+            None,
+        );
+
         match new_child {
             None => {
                 self.store
@@ -311,16 +304,8 @@ impl FolderUpdater<'_> {
             }
         }
 
-        Ok(())
-    }
-}
+        clear_cache_on_cancellation.defuse();
 
-impl Drop for FolderUpdater<'_> {
-    fn drop(&mut self) {
-        if let Some(update_guard) = self.update_guard.take() {
-            self.store.data.with_current_view_cache(|cache| {
-                cache.lock_update_manifests.release(update_guard);
-            });
-        }
+        Ok(())
     }
 }

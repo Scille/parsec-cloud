@@ -122,6 +122,12 @@ mod manifest_hash_map {
             &self.manifests
         }
     }
+
+    impl std::ops::DerefMut for ManifestsHashMap {
+        fn deref_mut(&mut self) -> &mut Self::Target {
+            &mut self.manifests
+        }
+    }
 }
 pub(super) use manifest_hash_map::ManifestsHashMap;
 

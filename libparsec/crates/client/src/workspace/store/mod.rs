@@ -41,7 +41,9 @@ pub(crate) use sync_updater::{
     ForUpdateSyncError, ForUpdateSyncLocalOnlyError, IntoSyncConflictUpdaterError, SyncUpdater,
 };
 #[cfg(test)]
-pub(super) struct TestManualEntryLock(per_manifest_update_lock::ManifestUpdateLockGuard);
+pub(super) struct TestManualEntryLock {
+    _guard: per_manifest_update_lock::ManifestUpdateLockGuard,
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum WorkspaceStoreOperationError {
@@ -561,7 +563,8 @@ impl WorkspaceStore {
     /// Notes:
     /// - Server access may occur to fetch the entry manifest if it is missing.
     /// - The returned `FileUpdater` is designed to have a long lifetime (typically
-    ///   as long a the file is open) and hence must be manually closed once you are done.
+    ///   as long a the file is open), the update lock it holds is released when it
+    ///   is dropped.
     /// - If the entry is already locked for update, this method will return
     ///   without waiting. This is because in this case the caller is supposed to
     ///   already posses the `FileUpdater` responsible for the lock.
@@ -639,14 +642,7 @@ impl WorkspaceStore {
     pub(super) fn test_manual_lock_entry(&self, entry_id: VlobID) -> Option<TestManualEntryLock> {
         self.data
             .with_current_view_cache(|cache| cache.lock_update_manifests.try_take(entry_id))
-            .map(TestManualEntryLock)
-    }
-
-    #[cfg(test)]
-    pub(super) fn test_manual_unlock_entry(&self, guard: TestManualEntryLock) {
-        let TestManualEntryLock(guard) = guard;
-        self.data
-            .with_current_view_cache(|cache| cache.lock_update_manifests.release(guard))
+            .map(|guard| TestManualEntryLock { _guard: guard })
     }
 
     pub async fn get_chunk_or_block_local_only(

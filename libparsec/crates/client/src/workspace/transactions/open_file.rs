@@ -304,15 +304,11 @@ pub async fn open_file_by_id(
 
     let cursor_insertion_outcome = loop {
         let for_update_outcome = ops.store.for_update_file(entry_id, false).await;
-        // /!\ From now on, `outcome` may contain a file updater requiring manual
-        //     close if we encounter an error !
 
         let mut opened_files_guard = ops.opened_files.lock().expect("Mutex is poisoned");
         if !opened_files_guard.new_open_allowed {
-            // File updater must be manually closed before returning error
-            if let Ok((updater, _)) = for_update_outcome {
-                updater.close(&ops.store);
-            }
+            // Returning the error drops `for_update_outcome` (and hence the file updater
+            // and its update lock).
             return Err(WorkspaceOpenFileError::Stopped);
         }
 
@@ -346,7 +342,7 @@ pub async fn open_file_by_id(
                     WriteMode::Allowed => Some(updater),
                     WriteMode::Denied => {
                         // Since we are not going to update the file, we can release the updater.
-                        updater.close(&ops.store);
+                        drop(updater);
                         None
                     }
                 };
