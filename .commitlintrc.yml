@@ -43,6 +43,8 @@ rules:
     - 1
     - always
     - sentence-case
+  # Disable rule requiring that commit subject must not end with `.`
+  subject-full-stop: [0, never, .]
   # Disable body max line length
   body-max-line-length: [0, always, Infinity]
   # The body between the commit's title and footer
