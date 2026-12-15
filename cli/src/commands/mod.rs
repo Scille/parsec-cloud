@@ -15,6 +15,7 @@ pub mod run_testenv;
 pub mod sequester;
 pub mod server;
 pub mod shared_recovery;
+pub mod to_redirection_url;
 pub mod tos;
 pub mod user;
 pub mod workspace;
