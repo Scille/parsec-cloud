@@ -12,8 +12,11 @@ Migration 3.9 → 3.10
    :start-after: .. start-header
    :end-before: .. end-header
 
+Infrastructure/Runtime changes
+==============================
+
 Python version
-==============
+--------------
 
 Direct Linux installs (such as via ``pip``) now require **Python 3.14**
 instead of Python 3.12; Docker deployments are unaffected.
@@ -21,7 +24,7 @@ instead of Python 3.12; Docker deployments are unaffected.
 Upgrade your host Python runtime before installing this release.
 
 Docker Compose
-==============
+--------------
 
 The reference Docker Compose setup was redesigned with this release:
 
@@ -52,8 +55,11 @@ all been reorganized.
 .. _MinIO: https://min.io/
 .. _RustFS: https://github.com/rustfs/rustfs
 
+Feature/Configuration changes
+=============================
+
 Administration API
-==================
+------------------
 
 An invalid organization ID provided in a URL path now results in a ``422``
 response (instead of ``404``).
@@ -61,7 +67,7 @@ response (instead of ``404``).
 Update any custom automation scripts that inspect this status code.
 
 SCWS configuration
-==================
+------------------
 
 If you configured SCWS (see :ref:`Idopte PKI web <doc_hosting_deployment_idopte_pkiweb>`),
 the ``PARSEC_SCWS_WEB_APPLICATION_PRIVATE_KEY_CONTENT`` environment variable
@@ -71,7 +77,7 @@ Alternatively, you can keep providing the key in a PEM file with
 ``PARSEC_SCWS_WEB_APPLICATION_PRIVATE_KEY_FILE``.
 
 Custom templates
-================
+----------------
 
 Default HTML and email templates were updated (including new preheader and
 ``user_label`` blocks).

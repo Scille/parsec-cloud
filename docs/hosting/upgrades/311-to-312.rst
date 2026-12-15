@@ -1,0 +1,40 @@
+.. Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
+
+.. cspell:words pg_isready
+
+.. _doc_hosting_migration_311_to_312:
+
+=====================
+Migration 3.11 → 3.12
+=====================
+
+.. include:: _migration-template.rst
+   :start-after: .. start-header
+   :end-before: .. end-header
+
+Infrastructure/Runtime changes
+==============================
+
+No infrastructure or runtime changes are required to upgrade to this version.
+
+Feature/Configuration changes
+=============================
+
+Editics (Document editor)
+-------------------------
+
+Document editing is now fully integrated within Parsec in the ``editics`` service.
+
+- The option to enable ``editics`` service has been replaced allowing to specify multiple servers
+  acting as Editics domains.
+
+  - Old option: ``PARSEC_EDITICS_SERVER_ADDR``  (or ``--editics-server-addr``)
+  - New option: ``PARSEC_EDITICS_SERVER_ADDRS`` (or ``--editics-server-addrs``)
+
+  If you enabled Editics support in v3.11, **simply update the option to the new name**
+  (it still supports specifying a single server address).
+
+  .. note::
+
+    If you want to set up multiple server for Editics domains, see
+    :ref:`Editics Horizontal scaling <doc_hosting_deployment_editics_horizontal_scaling>`

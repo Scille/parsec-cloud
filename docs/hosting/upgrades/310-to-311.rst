@@ -12,8 +12,11 @@ Migration 3.10 → 3.11
    :start-after: .. start-header
    :end-before: .. end-header
 
+Infrastructure/Runtime changes
+==============================
+
 Docker Compose
-==============
+--------------
 
 The reference Docker Compose file has been updated with two healthcheck improvements:
 
@@ -22,11 +25,17 @@ The reference Docker Compose file has been updated with two healthcheck improvem
 
 Apply these updates if your deployment is derived from the reference Compose file.
 
-CryptPad (Document editor)
-==========================
+Feature/Configuration changes
+=============================
 
-Document editing is being integrated within Parsec itself, starting with the ``editics``
-service in v3.11.
+Editics (Document editor)
+-------------------------
+
+Document editing is being integrated within Parsec, starting with v3.11:
+
+- Parsec Server: the ``editics`` service replaces the external CryptPad server
+- Parsec desktop application: bundles ``editics`` by default for offline editing (no action needed)
+- Parsec web application: requires enabling ``editics`` service on server (see below)
 
 If you have deployed a CryptPad server:
 
@@ -42,7 +51,7 @@ If you have deployed a CryptPad server:
 
   You can then decommission the CryptPad server.
 
-- Web application ``editics`` setup (desktop client already bundles ``editics`` for offline editing)
+- Web client application ``editics`` setup
 
   The service must be run on the ``editics.`` subdomain of your Parsec domain.
 
