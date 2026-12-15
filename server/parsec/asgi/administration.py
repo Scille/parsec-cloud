@@ -403,7 +403,7 @@ async def administration_patch_organization(
         case OrganizationUpdateBadOutcome.ORGANIZATION_NOT_FOUND:
             raise OrganizationNotFound()
 
-    await backend.webhooks.on_organization_config_updated(org)
+    await backend.webhooks.on_organization_config_updated(now, org)
 
     return PatchOrganizationOut(
         expired_on=org.expired_on,

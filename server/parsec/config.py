@@ -294,6 +294,20 @@ class CryptpadConfig:
     server_url: str
 
 
+@dataclass(slots=True)
+class WebhookConfig:
+    url: str
+    """
+    URL to send webhook events (excluding sequester webhooks)
+    """
+    secret_hmac_key: bytes
+    """
+    HMAC Key shared between this server (producer) and client (consumer) used to sign and verify webhook payload.
+
+    NB: This key is not used for sequester webhooks.
+    """
+
+
 @dataclass(slots=True, kw_only=True)
 class BackendConfig:
     debug: bool
@@ -362,7 +376,7 @@ class BackendConfig:
 
     advisory_device_file_protection: tuple[AdvisoryDeviceFileProtection, ...] = ()
 
-    webhook_url: str | None = None
+    webhook_config: WebhookConfig | None = None
     organization_spontaneous_bootstrap: bool = False
     organization_initial_active_users_limit: ActiveUsersLimit = field(
         default_factory=lambda: ActiveUsersLimit.NO_LIMIT

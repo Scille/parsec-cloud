@@ -37,6 +37,7 @@ from parsec.cli.scws import scws_server_options
 from parsec.cli.utils import (
     cli_exception_handler,
 )
+from parsec.cli.webhook import webhook_server_options
 from parsec.config import (
     AccountConfig,
     BackendConfig,
@@ -50,6 +51,7 @@ from parsec.config import (
     OpenBaoConfig,
     ScwsConfig,
     SmtpEmailConfig,
+    WebhookConfig,
 )
 from parsec.logging import get_logger
 from parsec.templates import get_environment
@@ -354,17 +356,7 @@ and 2) the organization hasn't been created by administration (which would act a
 reservation and change the bootstrap token)
 """,
 )
-@click.option(
-    "--webhook-url",
-    envvar="PARSEC_WEBHOOK_URL",
-    show_envvar=True,
-    metavar="URL",
-    help="""
-    URL to notify 3rd party service about server events (organization bootstrapped, ...)
-
-    The server will send a JSON payload to the configured URL, for more information read the OpenAPI specification about webhook events.
-    """,
-)
+@webhook_server_options
 @click.option(
     "--organization-initial-active-users-limit",
     envvar="PARSEC_ORGANIZATION_INITIAL_ACTIVE_USERS_LIMIT",
@@ -664,7 +656,7 @@ async def run_cmd(
     openbao_transit_mount_path: str,
     openbao_auths: list[OpenBaoAuthConfig] | None,
     spontaneous_organization_bootstrap: bool,
-    webhook_url: str | None,
+    webhook_config: WebhookConfig | None,
     organization_initial_active_users_limit: int | None,
     organization_initial_user_profile_outsider_allowed: bool,
     organization_initial_realm_deletion_min_archiving_period: int,
@@ -768,7 +760,7 @@ async def run_cmd(
             cryptpad_config=cryptpad_config,
             openbao_config=openbao_config,
             scws_config=scws_config,
-            webhook_url=webhook_url,
+            webhook_config=webhook_config,
             organization_spontaneous_bootstrap=spontaneous_organization_bootstrap,
             x509_trust_anchor=trusted_x509_root_dir,
             organization_initial_active_users_limit=ActiveUsersLimit.limited_to(

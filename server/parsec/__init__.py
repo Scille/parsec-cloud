@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+from parsec._parsec import ActiveUsersLimit
 from parsec._version import __version__
 from parsec.asgi import AsgiApp, app_factory
 from parsec.backend import Backend, backend_factory
 from parsec.config import (
-    ActiveUsersLimit,
     BackendConfig,
     MockedBlockStoreConfig,
     MockedEmailConfig,

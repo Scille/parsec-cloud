@@ -187,25 +187,35 @@ class WebhooksComponent:
         self._config = config
         self._http_client = http_client
 
-    async def send_webhook(self, data: BaseModel) -> None:
-        if not self._config.webhook_url:
+    async def send_webhook(self, now: DateTime, data: BaseModel) -> None:
+        if not self._config.webhook_config:
             return
 
-        json = data.model_dump(mode="json")
+        json = data.model_dump_json()
+        signature = generate_signature_header(
+            self._config.webhook_config.secret_hmac_key, now, json.encode()
+        )
 
         try:
-            ret = await self._http_client.post(self._config.webhook_url, json=json)
+            ret = await self._http_client.post(
+                self._config.webhook_config.url,
+                content=json,
+                headers=httpx.Headers(
+                    {"Content-Type": "application/json", "Webhook-Signature": signature}
+                ),
+            )
             ret.raise_for_status()
         except httpx.HTTPError as exc:
             logger.warning(
                 "webhook failure",
-                url=self._config.webhook_url,
+                url=self._config.webhook_config,
                 data=data,
                 exc_info=exc,
             )
 
     async def on_organization_bootstrap(
         self,
+        now: DateTime,
         organization_id: OrganizationID,
         device_id: DeviceID,
         device_label: DeviceLabel,
@@ -213,17 +223,21 @@ class WebhooksComponent:
         human_label: str,
     ) -> None:
         return await self.send_webhook(
+            now,
             OrganizationBootstrapWebhook(
                 organization_id=organization_id,
                 device_id=device_id,
                 device_label=device_label,
                 human_email=human_email,
                 human_label=human_label,
-            )
+            ),
         )
 
-    async def on_organization_config_updated(self, organization: Organization) -> None:
+    async def on_organization_config_updated(
+        self, now: DateTime, organization: Organization
+    ) -> None:
         return await self.send_webhook(
+            now,
             OrganizationConfigUpdated(
                 organization_id=organization.organization_id,
                 expired_on=organization.expired_on,
@@ -231,32 +245,37 @@ class WebhooksComponent:
                 active_users_limit=organization.active_users_limit,
                 realm_minimum_archiving_period_before_deletion=organization.realm_minimum_archiving_period_before_deletion,
                 tos=organization.tos,
-            )
+            ),
         )
 
     async def on_user_created(
-        self, organization_id: OrganizationID, user_profile: UserProfile
+        self, now: DateTime, organization_id: OrganizationID, user_profile: UserProfile
     ) -> None:
         return await self.send_webhook(
-            UserCreated(organization_id=organization_id, user_profile=user_profile)
+            now, UserCreated(organization_id=organization_id, user_profile=user_profile)
         )
 
     async def on_user_profile_updated(
-        self, organization_id, previous_profile: UserProfile, new_profile: UserProfile
+        self,
+        now: DateTime,
+        organization_id,
+        previous_profile: UserProfile,
+        new_profile: UserProfile,
     ) -> None:
         return await self.send_webhook(
+            now,
             UserProfileUpdated(
                 organization_id=organization_id,
                 previous_profile=previous_profile,
                 new_profile=new_profile,
-            )
+            ),
         )
 
     async def on_user_revoked(
-        self, organization_id: OrganizationID, user_profile: UserProfile
+        self, now: DateTime, organization_id: OrganizationID, user_profile: UserProfile
     ) -> None:
         return await self.send_webhook(
-            UserRevoked(organization_id=organization_id, user_profile=user_profile)
+            now, UserRevoked(organization_id=organization_id, user_profile=user_profile)
         )
 
     async def sequester_service_on_vlob_create_or_update(
@@ -397,6 +416,17 @@ class WebhooksComponent:
                 )
 
 
+def generate_signature_header(secret_key: bytes, now: DateTime, body: bytes) -> str:
+    import base64
+    import hashlib
+    import hmac
+
+    timestamp: int = now.as_timestamp_micros()
+    to_sign = f"{timestamp}".encode() + b"." + body
+    signature = hmac.digest(secret_key, to_sign, hashlib.sha256)
+    return f"t={timestamp},HMAC-SHA256=" + base64.b64encode(signature).decode()
+
+
 class MockedWebhooksComponent(WebhooksComponent):
     """
     Webhooks that does nothing,
@@ -408,6 +438,7 @@ class MockedWebhooksComponent(WebhooksComponent):
 
     async def on_organization_bootstrap(
         self,
+        now: DateTime,
         organization_id: OrganizationID,
         device_id: DeviceID,
         device_label: DeviceLabel,

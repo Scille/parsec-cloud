@@ -79,6 +79,9 @@ async def test_webhook_ok(
             ).model_dump(mode="json"),
         )
     ]
+    ev = with_mock_webhook.events.pop()
+    # TODO: Sequester does not sign webhook payload and would use a different key than for "standard" webhooks
+    assert not ev.signature_is_valid
 
 
 def test_snapshot():
