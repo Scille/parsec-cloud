@@ -135,7 +135,7 @@ impl CLIDisplay for TotpResetLink {
         fmt: &crate::ui::ColorFormatter,
         mut w: W,
     ) -> std::io::Result<()> {
-        write!(
+        writeln!(
             w,
             "TOTP reset URL for user {} is {}",
             fmt.wrap_in_color(Color::Green, &self.uid),
