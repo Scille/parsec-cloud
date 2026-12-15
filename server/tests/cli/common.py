@@ -4,17 +4,19 @@ from __future__ import annotations
 
 import os
 import re
-from functools import partial
+from collections.abc import Sequence
 from pathlib import Path
-from typing import IO, Sequence
+from typing import IO
+
+import pytest
 
 try:
     import fcntl
 except ModuleNotFoundError:  # Not available on Windows
-    pass
+    fcntl = None
 import subprocess
 import sys
-from contextlib import asynccontextmanager, contextmanager
+from contextlib import contextmanager
 from time import sleep
 
 import anyio
@@ -22,12 +24,9 @@ import anyio
 # Required because the top-level module of anyio does not correctly load the submodule to_thread
 # see https://github.com/microsoft/pyright/issues/10912
 import anyio.to_thread
+import click
 from click.testing import CliRunner, Result
 
-from parsec._parsec import (
-    ParsecAddr,
-    ParsecOrganizationAddr,
-)
 from parsec.cli import cli
 
 # TODO
@@ -37,11 +36,29 @@ from parsec.cli import cli
 # )
 
 
-CWD = Path(__file__).parent.parent
+# Resolve server dir (assuming tests/cli/common.py is 2 levels below)
+SERVER_DIR = str(Path(__file__).resolve().parents[2])
+
+CWD = Path(__file__).resolve().parents[1]
+
 # Starting parsec cli as a new subprocess can be very slow (typically a couple
 # of seconds on my beafy machine !), so we use an unusually large value here to
 # avoid issues in the CI.
 SUBPROCESS_TIMEOUT = 30
+
+
+# Helper to set up cli runtime environment
+def _build_env(extra_env: dict[str, str] | None = None) -> dict[str, str]:
+    existing_pythonpath = os.environ.get("PYTHONPATH", "")
+    pythonpath = (
+        f"{SERVER_DIR}{os.pathsep}{existing_pythonpath}" if existing_pythonpath else SERVER_DIR
+    )
+    return {
+        **os.environ.copy(),
+        "DEBUG": "true",
+        "PYTHONPATH": pythonpath,
+        **(extra_env or {}),
+    }
 
 
 def _short_cmd(cmd: str) -> str:
@@ -51,25 +68,7 @@ def _short_cmd(cmd: str) -> str:
         return f"{cmd[:40]}…"
 
 
-def cli_run(
-    cmd: str, env: dict[str, str] = {}, timeout: float = SUBPROCESS_TIMEOUT, capture: bool = True
-):
-    print(f"========= RUN {cmd} ==============")
-    env = {**os.environ.copy(), "DEBUG": "true", **env}
-    cooked_cmd = (sys.executable + " -m parsec.cli " + cmd).split()
-    kwargs = {}
-    if capture:
-        kwargs["stdout"] = kwargs["stderr"] = subprocess.PIPE
-    ret = subprocess.run(cooked_cmd, cwd=CWD, env=env, timeout=timeout, **kwargs)
-    if capture:
-        print(ret.stdout.decode(), file=sys.stdout)
-        print(ret.stderr.decode(), file=sys.stderr)
-    print(f"========= DONE {ret.returncode} ({_short_cmd(cmd)}) ==============")
-    assert ret.returncode == 0
-    return ret
-
-
-class LivingStream:
+class LiveStream:
     def __init__(self, stream: IO[bytes]):
         self.stream = stream
         self._already_read_data = ""
@@ -81,11 +80,45 @@ class LivingStream:
         return self._already_read_data
 
 
+class LivePopen(subprocess.Popen[bytes]):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        assert self.stdout is not None
+        assert self.stderr is not None
+        self.live_stdout = LiveStream(self.stdout)
+        self.live_stderr = LiveStream(self.stderr)
+
+    def wait_for(self, wait_txt: str) -> str:
+        for _ in range(SUBPROCESS_TIMEOUT * 10):
+            sleep(0.1)
+            stdout = self.live_stdout.read()
+            if wait_txt in stdout:
+                return stdout
+        raise AssertionError("Too slow")
+
+    def wait_for_regex(self, regex: str, stderr: bool = False) -> re.Match[str]:
+        for _ in range(SUBPROCESS_TIMEOUT * 10):
+            sleep(0.1)
+            output = self.live_stderr.read() if stderr else self.live_stdout.read()
+            match = re.search(regex, output, re.MULTILINE)
+            if match:
+                return match
+        raise AssertionError("Too slow")
+
+
 @contextmanager
-def cli_running(cmd: str, wait_for: str | None = None, env: dict[str, str] = {}):
-    env = {**os.environ.copy(), "DEBUG": "true", **env}
-    cooked_cmd = ("python -m parsec " + cmd).split()
-    p = subprocess.Popen(
+def cli_running(cmd: str, wait_for: str | None = None, env: dict[str, str] | None = None):
+    if fcntl is None:
+        # since this is used in tests, we can skip instead of raising a standard exception
+        # so Windows test runs skip those tests rather than failing
+        pytest.skip("cli_running requires fcntl, which is not supported on Windows")
+
+    # Use sys.executable instead of "python" to stay in the active virtualenv
+    # Note that using a list also safely handles Windows or macOS paths to sys.executable that
+    # might contain spaces, whereas string concatenation followed by .split() would break them.
+    cooked_cmd = [sys.executable, "-m", "parsec", *cmd.split()]
+    env = _build_env(env)
+    p = LivePopen(
         cooked_cmd,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
@@ -93,24 +126,22 @@ def cli_running(cmd: str, wait_for: str | None = None, env: dict[str, str] = {})
         cwd=CWD,
         env=env,
     )
-    p.wait_for = partial(_wait_for, p)  # type: ignore
-    p.wait_for_regex = partial(_wait_for_regex, p)  # type: ignore
-    p.live_stdout = LivingStream(p.stdout)  # type: ignore
-    p.live_stderr = LivingStream(p.stderr)  # type: ignore
     # Turn stdin/stdout/stderr non-blocking
     for stream in [p.stdin, p.stdout, p.stderr]:
+        assert stream is not None
         fl = fcntl.fcntl(stream, fcntl.F_GETFL)
         fcntl.fcntl(stream, fcntl.F_SETFL, fl | os.O_NONBLOCK)
     try:
         if wait_for:
-            out = ""
+            printed_len = 0
             for _ in range(SUBPROCESS_TIMEOUT * 10):  # 10ms sleep steps
                 if p.poll() is not None:
                     raise RuntimeError("Command exited before we found 'wait_for' in output")
-                out = p.live_stdout.read()[len(out) :]
-                if out:
-                    print(out, end="")
-                if wait_for in out:
+                full_out = p.live_stdout.read()
+                if len(full_out) > printed_len:
+                    print(full_out[printed_len:], end="")
+                    printed_len = len(full_out)
+                if wait_for in full_out:
                     break
                 sleep(0.1)
             else:
@@ -129,40 +160,16 @@ def cli_running(cmd: str, wait_for: str | None = None, env: dict[str, str] = {})
         print(p.live_stderr.read())
 
 
-def _wait_for(p: subprocess.Popen, wait_txt: str) -> str:
-    for _ in range(SUBPROCESS_TIMEOUT * 10):  # 10ms sleep steps
-        sleep(0.1)
-        stdout = p.live_stdout.read()
-        if wait_txt in stdout:
-            return stdout
-    else:
-        raise AssertionError("Too slow")
-
-
-def _wait_for_regex(p: subprocess.Popen, regex: str, stderr: bool = False) -> re.Match[str]:
-    for _ in range(SUBPROCESS_TIMEOUT * 10):  # 10ms sleep steps
-        sleep(0.1)
-        if stderr:
-            output = p.live_stderr.read()
-        else:
-            output = p.live_stdout.read()
-        match = re.search(regex, output, re.MULTILINE)
-        if match:
-            return match
-    else:
-        raise AssertionError("Too slow")
-
-
 async def cli_invoke_in_thread(
     cmd: str | Sequence[str],
     runner: CliRunner | None = None,
     input: str | None = None,
-    env: dict[str, str] = {},
+    env: dict[str, str] | None = None,
     command: click.Command = cli,
 ) -> Result:
     runner = runner or CliRunner()
     # We must run the command from another thread given it will create it own asyncio loop
     # Pass DEBUG environment variable for better output on crash
     return await anyio.to_thread.run_sync(
-        lambda: runner.invoke(command, cmd, input=input, env={"DEBUG": "1", **env})
+        lambda: runner.invoke(command, cmd, input=input, env={"DEBUG": "1", **(env or {})})
     )
