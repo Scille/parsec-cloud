@@ -621,7 +621,7 @@ pub(crate) async fn resolve_path_for_reparenting(
                         .dst_parent_guard
                         .take()
                         .expect("always present"),
-                    dst_child_update_lock_guard: auto_release_guards.dst_parent_guard.take(),
+                    dst_child_update_lock_guard: auto_release_guards.dst_child_guard.take(),
                     src_parent_manifest,
                     src_child_manifest,
                     dst_parent_manifest,
