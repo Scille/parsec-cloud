@@ -38,5 +38,6 @@ async fn main() -> anyhow::Result<()> {
         Command::Sequester(group) => sequester::dispatch_command(ui, group).await,
         #[cfg(feature = "shell-completion")]
         Command::AutoComplete(args) => auto_complete::main(ui, args).await,
+        Command::ToRedirectionUrl(args) => to_redirection_url::main(ui, args).await,
     }
 }

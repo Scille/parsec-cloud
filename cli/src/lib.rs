@@ -70,6 +70,7 @@ pub enum Command {
     /// Contains subcommands related to shared recovery devices (shamir)
     #[command(subcommand)]
     SharedRecovery(shared_recovery::Group),
+    ToRedirectionUrl(to_redirection_url::Args),
     /// Print CLI man pages to the console or a file
     #[cfg(feature = "manpage")]
     ManPage(man_page::Args),

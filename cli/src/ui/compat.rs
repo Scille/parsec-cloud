@@ -394,3 +394,17 @@ impl CLIDisplay for TOSDisplay {
         Ok(())
     }
 }
+
+#[derive(Serialize)]
+pub struct SimpleDisplay<T>(pub T)
+where
+    T: serde::Serialize + std::fmt::Display;
+
+impl<T> CLIDisplay for SimpleDisplay<T>
+where
+    T: serde::Serialize + std::fmt::Display,
+{
+    fn plain_write<W: Write>(&self, _fmt: &ColorFormatter, mut w: W) -> std::io::Result<()> {
+        writeln!(w, "{}", self.0)
+    }
+}

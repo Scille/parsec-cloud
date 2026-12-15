@@ -16,6 +16,7 @@ mod rm;
 mod sequester;
 mod server;
 mod shared_recovery;
+mod to_redirection_url;
 mod tos;
 mod user;
 mod version;

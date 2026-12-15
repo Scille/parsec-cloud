@@ -64,7 +64,7 @@ serde_with.workspace = true
 spinners = { workspace = true, features = ["osc-progress"] }
 textwrap.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-std"] }
-url = { workspace = true, optional = true }
+url = { workspace = true, features = ["serde"] }
 uuid = { workspace = true }
 itertools = { workspace = true, features = ["use_std"] }
 thiserror = { workspace = true }
