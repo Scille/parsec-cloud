@@ -16,6 +16,6 @@
    :ref:`base upgrade steps <doc_hosting_migration_base_steps>`
    to back up, update, and migrate your server.
 
-   No other configuration changes are required to upgrade to this version.
+   No other infrastructure or configuration changes are required to upgrade to this version.
 
 .. end-header
