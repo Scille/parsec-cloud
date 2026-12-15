@@ -43,6 +43,7 @@ const ENABLED_FILE_VIEWERS = [
   FileContentType.PdfDocument,
   FileContentType.Video,
   FileContentType.Text,
+  FileContentType.Archive,
 ];
 
 interface PathOpener {
