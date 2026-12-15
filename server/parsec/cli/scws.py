@@ -3,26 +3,15 @@
 from collections.abc import Callable
 from functools import wraps
 from pathlib import Path
-from typing import Concatenate, Protocol
+from typing import Concatenate
 
 import click
 
 from parsec.config import ScwsConfig
 
 
-class WithScwsConfig[**P, R](Protocol):
-    def __call__(
-        self,
-        *args: P.args,
-        # Pyright complain about `scws_config` being after `*args` using ParamSpec,
-        # But here I want to defined a new named parameters, I don't want it to be positional
-        scws_config: ScwsConfig | None,  # type: ignore[reportGeneralTypeIssues]
-        **kwargs: P.kwargs,
-    ) -> R: ...
-
-
 def scws_server_options[**P, R](
-    fn: WithScwsConfig[P, R],
+    fn: Callable[P, R],
 ) -> Callable[Concatenate[Path | None, Path | None, str | None, P], R]:
     @click.option(
         "--scws-idopte-public-keys-file",
@@ -78,6 +67,7 @@ def scws_server_options[**P, R](
                 "Both idopte public key and SCWS service private key should be provided together"
             )
 
-        return fn(*args, **kwargs, scws_config=scws_config)
+        kwargs["scws_config"] = scws_config
+        return fn(*args, **kwargs)
 
     return wrapper

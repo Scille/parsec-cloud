@@ -84,6 +84,8 @@ async def test_webhook_ok(backend: Backend, with_mock_webhook: MockWebhook):
             ).model_dump(mode="json"),
         )
     ]
+    ev = with_mock_webhook.events.pop()
+    assert ev.signature_is_valid
 
 
 def test_snapshot():

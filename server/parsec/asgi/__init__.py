@@ -25,7 +25,8 @@ from parsec._version import __version__ as parsec_version
 from parsec.asgi.administration import administration_router
 from parsec.asgi.editics import editics_router
 from parsec.asgi.redirect import redirect_router
-from parsec.asgi.rpc import Backend, rpc_router
+from parsec.asgi.rpc import rpc_router
+from parsec.backend import Backend
 from parsec.config import BackendConfig
 from parsec.logging import get_logger
 from parsec.webhooks import webhooks_router

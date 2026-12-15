@@ -336,9 +336,10 @@ class BaseOrganizationComponent:
         client_ctx: AnonymousClientContext,
         req: anonymous_cmds.latest.organization_bootstrap.Req,
     ) -> anonymous_cmds.latest.organization_bootstrap.Rep:
+        now = DateTime.now()
         outcome = await self.bootstrap(
             id=client_ctx.organization_id,
-            now=DateTime.now(),
+            now=now,
             bootstrap_token=req.bootstrap_token,
             root_verify_key=req.root_verify_key,
             user_certificate=req.user_certificate,
@@ -352,6 +353,7 @@ class BaseOrganizationComponent:
                 # TODO: replace this by a background task listening for event
                 # Finally notify webhook
                 await self.webhooks.on_organization_bootstrap(
+                    now,
                     organization_id=client_ctx.organization_id,
                     device_id=first_device.device_id,
                     device_label=first_device.device_label,

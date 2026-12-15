@@ -536,8 +536,9 @@ class BaseUserComponent:
     async def api_user_create(
         self, client_ctx: AuthenticatedClientContext, req: authenticated_cmds.latest.user_create.Req
     ) -> authenticated_cmds.latest.user_create.Rep:
+        now = DateTime.now()
         outcome = await self.create_user(
-            now=DateTime.now(),
+            now=now,
             organization_id=client_ctx.organization_id,
             author=client_ctx.device_id,
             author_verify_key=client_ctx.device_verify_key,
@@ -548,7 +549,9 @@ class BaseUserComponent:
         )
         match outcome:
             case (UserCertificate() as user_certif, _):
-                await self.webhooks.on_user_created(client_ctx.organization_id, user_certif.profile)
+                await self.webhooks.on_user_created(
+                    now, client_ctx.organization_id, user_certif.profile
+                )
                 return authenticated_cmds.latest.user_create.RepOk()
             case UserCreateUserStoreBadOutcome.HUMAN_HANDLE_ALREADY_TAKEN:
                 return authenticated_cmds.latest.user_create.RepHumanHandleAlreadyTaken()
@@ -625,8 +628,9 @@ class BaseUserComponent:
     async def api_user_update(
         self, client_ctx: AuthenticatedClientContext, req: authenticated_cmds.latest.user_update.Req
     ) -> authenticated_cmds.latest.user_update.Rep:
+        now = DateTime.now()
         outcome = await self.update_user(
-            now=DateTime.now(),
+            now,
             organization_id=client_ctx.organization_id,
             author=client_ctx.device_id,
             author_verify_key=client_ctx.device_verify_key,
@@ -635,6 +639,7 @@ class BaseUserComponent:
         match outcome:
             case (UserUpdateCertificate() as user_cert, UserProfile() as previous_profile):
                 await self.webhooks.on_user_profile_updated(
+                    now,
                     client_ctx.organization_id,
                     previous_profile=previous_profile,
                     new_profile=user_cert.new_profile,
@@ -674,8 +679,9 @@ class BaseUserComponent:
     async def api_user_revoke(
         self, client_ctx: AuthenticatedClientContext, req: authenticated_cmds.latest.user_revoke.Req
     ) -> authenticated_cmds.latest.user_revoke.Rep:
+        now = DateTime.now()
         outcome = await self.revoke_user(
-            now=DateTime.now(),
+            now=now,
             organization_id=client_ctx.organization_id,
             author=client_ctx.device_id,
             author_verify_key=client_ctx.device_verify_key,
@@ -684,7 +690,7 @@ class BaseUserComponent:
         match outcome:
             case (RevokedUserCertificate(), UserProfile() as revoked_user_profile):
                 await self.webhooks.on_user_revoked(
-                    client_ctx.organization_id, revoked_user_profile
+                    now, client_ctx.organization_id, revoked_user_profile
                 )
                 return authenticated_cmds.latest.user_revoke.RepOk()
             case CertificateBasedActionIdempotentOutcome() as error:
