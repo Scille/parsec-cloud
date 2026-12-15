@@ -18,7 +18,7 @@ use super::{
     cache::{
         PopulateCacheFromLocalStorageOrServerError, populate_cache_from_local_storage_or_server,
     },
-    per_manifest_update_lock::ManifestUpdateLockGuard,
+    per_manifest_update_lock::{ManifestUpdateClearCacheOnCancellation, ManifestUpdateLockGuard},
     resolve_path::RetrievePathFromIdAndLockForUpdateError,
 };
 
@@ -86,15 +86,6 @@ pub(super) async fn for_update_sync_local_only(
     store: &super::WorkspaceStore,
     entry_id: VlobID,
 ) -> Result<(SyncUpdater<'_>, Option<ArcLocalChildManifest>), ForUpdateSyncLocalOnlyError> {
-    // Guard's drop will panic if the lock is not released
-    macro_rules! release_guard_on_error {
-        ($entry_guard:expr) => {
-            store.data.with_current_view_cache(|cache| {
-                cache.lock_update_manifests.release($entry_guard);
-            });
-        };
-    }
-
     // Step 1, 2 and 3 are about retrieving the manifest and locking it for update
 
     let (entry_guard, manifest) = 'get_lock_and_manifest: {
@@ -143,8 +134,6 @@ pub(super) async fn for_update_sync_local_only(
             }
         };
 
-        // Be careful here: `entry_guard` must be manually released in case of error !
-
         // 3) ...and, in case of cache miss, fetch from local storage
 
         let outcome = populate_cache_from_local_storage(store, entry_id).await;
@@ -155,7 +144,6 @@ pub(super) async fn for_update_sync_local_only(
                 break 'get_lock_and_manifest (entry_guard, None);
             }
             Err(err) => {
-                release_guard_on_error!(entry_guard);
                 return Err(match err {
                     PopulateCacheFromLocalStorageError::Stopped => {
                         ForUpdateSyncLocalOnlyError::Stopped
@@ -171,7 +159,7 @@ pub(super) async fn for_update_sync_local_only(
 
     let updater = SyncUpdater {
         store,
-        update_guard: Some(entry_guard),
+        update_guard: entry_guard,
         original_manifest: manifest.clone(),
         #[cfg(debug_assertions)]
         entry_id,
@@ -216,8 +204,6 @@ pub(super) async fn for_update_sync(
                 }
             })?;
 
-    // From now on we shouldn't fail given `update_guard` doesn't release the lock on drop...
-
     let original_manifest = match &entry {
         RetrievePathFromIDEntry::Missing => None,
         RetrievePathFromIDEntry::Unreachable { manifest } => Some(manifest.clone()),
@@ -226,20 +212,18 @@ pub(super) async fn for_update_sync(
 
     let updater = SyncUpdater {
         store,
-        update_guard: Some(update_guard),
+        update_guard,
         original_manifest,
         #[cfg(debug_assertions)]
         entry_id,
     };
-
-    // ...until this point, where `SyncUpdater`'s drop will take care of releasing the lock !
 
     Ok((updater, entry))
 }
 
 pub(crate) struct SyncUpdater<'a> {
     store: &'a super::WorkspaceStore,
-    update_guard: Option<ManifestUpdateLockGuard>,
+    update_guard: ManifestUpdateLockGuard,
     /// Keeping the original manifest has two role here:
     /// - To keep track of child&parent ID since they are required when switching
     ///   to a conflict updater.
@@ -299,6 +283,12 @@ impl<'a> SyncUpdater<'a> {
                 encrypted: manifest.dump_and_encrypt(&self.store.device.local_symkey),
             },
         };
+
+        // Guard against a cancellation between the storage commit and the cache update
+        // (which would leave the cache with an outdated manifest).
+        let clear_cache_on_cancellation =
+            ManifestUpdateClearCacheOnCancellation::new(self.store, manifest.id());
+
         self.store
             .data
             .with_storage(|maybe_storage| async move {
@@ -317,6 +307,8 @@ impl<'a> SyncUpdater<'a> {
         self.store.data.with_current_view_cache(|cache| {
             cache.manifests.insert(manifest);
         });
+
+        clear_cache_on_cancellation.defuse();
 
         Ok(())
     }
@@ -350,6 +342,12 @@ impl<'a> SyncUpdater<'a> {
         let new_chunks = new_chunks.map(|(chunk_id, cleartext)| {
             (chunk_id, self.store.device.local_symkey.encrypt(cleartext))
         });
+
+        // Guard against a cancellation between the storage commit and the cache update
+        // (which would leave the cache with an outdated manifest).
+        let clear_cache_on_cancellation =
+            ManifestUpdateClearCacheOnCancellation::new(self.store, manifest.base.id);
+
         self.store
             .data
             .with_storage(|maybe_storage| async move {
@@ -371,11 +369,13 @@ impl<'a> SyncUpdater<'a> {
                 .insert(ArcLocalChildManifest::File(manifest));
         });
 
+        clear_cache_on_cancellation.defuse();
+
         Ok(())
     }
 
     pub async fn into_sync_conflict_updater(
-        mut self,
+        self,
     ) -> Result<
         (SyncConflictUpdater<'a>, Arc<LocalFolderManifest>),
         (SyncUpdater<'a>, IntoSyncConflictUpdaterError),
@@ -445,8 +445,6 @@ impl<'a> SyncUpdater<'a> {
                 }
             };
 
-            // Be careful here: `parent_update_guard` must be manually released in case of error !
-
             // 3) ...and, in case of cache miss, fetch from local storage
 
             let parent_manifest =
@@ -482,9 +480,6 @@ impl<'a> SyncUpdater<'a> {
                                 err.context("cannot populate cache").into()
                             }
                         };
-                        self.store.data.with_current_view_cache(|cache| {
-                            cache.lock_update_manifests.release(parent_update_guard)
-                        });
                         return Err((self, err));
                     }
                 };
@@ -499,14 +494,13 @@ impl<'a> SyncUpdater<'a> {
             }
         };
 
-        // `update_guard` is always set when building `SyncUpdater`, then only set to
-        // `None` either in the drop or here (where we have ownership over `self`, so
-        // it is going to be dropped and hence will never be reused).
-        let child_update_guard = self.update_guard.take().expect("always present");
+        // The updater is consumed here, so its update guard is simply moved to the
+        // new struct to be kept until the conflict update is done.
+        let child_update_guard = self.update_guard;
 
         let updater = SyncConflictUpdater {
             store: self.store,
-            update_guards: Some((child_update_guard, parent_update_guard)),
+            _update_guards: (child_update_guard, parent_update_guard),
             #[cfg(debug_assertions)]
             original_parent_manifest: parent_manifest.clone(),
             #[cfg(debug_assertions)]
@@ -517,20 +511,10 @@ impl<'a> SyncUpdater<'a> {
     }
 }
 
-impl Drop for SyncUpdater<'_> {
-    fn drop(&mut self) {
-        if let Some(update_guard) = self.update_guard.take() {
-            self.store.data.with_current_view_cache(|cache| {
-                cache.lock_update_manifests.release(update_guard);
-            });
-        }
-    }
-}
-
 pub(crate) struct SyncConflictUpdater<'a> {
     store: &'a super::WorkspaceStore,
-    /// Child & parent update guards
-    update_guards: Option<(ManifestUpdateLockGuard, ManifestUpdateLockGuard)>,
+    /// Child & parent update guards, kept alive until the updater is dropped
+    _update_guards: (ManifestUpdateLockGuard, ManifestUpdateLockGuard),
     #[cfg(debug_assertions)]
     /// Keep the original manifest to ensure the updated one the caller will
     /// provide us later on doesn't contains invalid changes:
@@ -617,6 +601,17 @@ impl SyncConflictUpdater<'_> {
                 encrypted: manifest.dump_and_encrypt(&self.store.device.local_symkey),
             },
         };
+
+        // Guard against a cancellation between the storage commit and the cache update
+        // (which would leave the cache with outdated manifests).
+        let clear_cache_on_cancellation = ManifestUpdateClearCacheOnCancellation::new_multiple(
+            self.store,
+            child_manifest.id(),
+            Some(parent_manifest.base.id),
+            Some(conflicting_new_child_manifest.id()),
+            None,
+        );
+
         self.store
             .data
             .with_storage(|maybe_storage| async move {
@@ -647,17 +642,8 @@ impl SyncConflictUpdater<'_> {
             cache.manifests.insert(conflicting_new_child_manifest);
         });
 
-        Ok(())
-    }
-}
+        clear_cache_on_cancellation.defuse();
 
-impl Drop for SyncConflictUpdater<'_> {
-    fn drop(&mut self) {
-        if let Some((child_update_guard, parent_update_guard)) = self.update_guards.take() {
-            self.store.data.with_current_view_cache(|cache| {
-                cache.lock_update_manifests.release(child_update_guard);
-                cache.lock_update_manifests.release(parent_update_guard);
-            });
-        }
+        Ok(())
     }
 }

@@ -7,7 +7,9 @@ use libparsec_types::prelude::*;
 use crate::workspace::store::resolve_path::ResolvePathForReparentingError;
 use libparsec_platform_storage::workspace::UpdateManifestData;
 
-use super::per_manifest_update_lock::ManifestUpdateLockGuard;
+use super::per_manifest_update_lock::{
+    ManifestUpdateClearCacheOnCancellation, ManifestUpdateLockGuard,
+};
 
 pub(super) type UpdateManifestsForReparentingError = super::WorkspaceStoreOperationError;
 pub(crate) type ForUpdateReparentingError = ResolvePathForReparentingError;
@@ -40,12 +42,12 @@ pub(super) async fn resolve_path_for_update_reparenting<'a>(
         dst_child_manifest: resolution.dst_child_manifest,
         guards: ReparentingUpdaterGuards {
             store,
-            update_guards: Some((
+            _update_guards: (
                 resolution.src_parent_update_lock_guard,
                 resolution.src_child_update_lock_guard,
                 resolution.dst_parent_update_lock_guard,
                 resolution.dst_child_update_lock_guard,
-            )),
+            ),
         },
     })
 }
@@ -58,33 +60,14 @@ pub(crate) struct ReparentingUpdater<'a> {
     guards: ReparentingUpdaterGuards<'a>,
 }
 
-/// Destructuring and `impl Drop` are not compatible, hence this structure that is
-/// responsible to drop the update guards, while `ReparentingUpdater` can still be
-/// destructured (which is done in `update_manifests` to populate the cache with
-/// it manifests).
 struct ReparentingUpdaterGuards<'a> {
     store: &'a super::WorkspaceStore,
-    update_guards: Option<(
+    _update_guards: (
         ManifestUpdateLockGuard,
         ManifestUpdateLockGuard,
         ManifestUpdateLockGuard,
         Option<ManifestUpdateLockGuard>,
-    )>,
-}
-
-impl Drop for ReparentingUpdaterGuards<'_> {
-    fn drop(&mut self) {
-        if let Some((guard1, guard2, guard3, guard4)) = self.update_guards.take() {
-            self.store.data.with_current_view_cache(move |cache| {
-                cache.lock_update_manifests.release(guard1);
-                cache.lock_update_manifests.release(guard2);
-                cache.lock_update_manifests.release(guard3);
-                if let Some(guard4) = guard4 {
-                    cache.lock_update_manifests.release(guard4);
-                }
-            });
-        }
-    }
+    ),
 }
 
 impl ReparentingUpdater<'_> {
@@ -128,6 +111,16 @@ impl ReparentingUpdater<'_> {
             need_sync: dst_parent_manifest.need_sync,
             encrypted: dst_parent_manifest.dump_and_encrypt(&store.device.local_symkey),
         };
+
+        // Guard against a cancellation between the storage commit and the cache update
+        // (which would leave the cache with outdated manifests).
+        let clear_cache_on_cancellation = ManifestUpdateClearCacheOnCancellation::new_multiple(
+            store,
+            src_parent_manifest.base.id,
+            Some(src_child_manifest.id()),
+            Some(dst_parent_manifest.base.id),
+            dst_child_manifest.as_ref().map(|manifest| manifest.id()),
+        );
 
         match &dst_child_manifest {
             // 3 manifests to update
@@ -209,6 +202,8 @@ impl ReparentingUpdater<'_> {
                 cache.manifests.insert(dst_child_manifest);
             }
         });
+
+        clear_cache_on_cancellation.defuse();
 
         Ok(())
     }

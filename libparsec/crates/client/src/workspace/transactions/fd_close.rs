@@ -85,9 +85,9 @@ pub async fn close_all_fds(ops: &WorkspaceOps) -> Result<(), WorkspaceFdCloseErr
                 Ok(opened_file_mutex) => {
                     // Unwrap the mutex to obtain ownership on the `OpenedFile` object...
                     let opened_file = opened_file_mutex.into_inner();
-                    // ...and finally close the updater !
+                    // ...and finally close the updater (which releases the update lock) !
                     if let Some(updater) = opened_file.updater {
-                        updater.close(&ops.store);
+                        drop(updater);
                     }
                     break;
                 }
@@ -218,9 +218,9 @@ pub async fn fd_close(ops: &WorkspaceOps, fd: FileDescriptor) -> Result<(), Work
             }
         };
 
-        // Finally close the updater !
+        // Finally close the updater (which releases the update lock) !
         if let Some(updater) = owned_opened_file.updater {
-            updater.close(&ops.store);
+            drop(updater);
         }
 
         // Last step is to broadcast an event if the file has been modified.

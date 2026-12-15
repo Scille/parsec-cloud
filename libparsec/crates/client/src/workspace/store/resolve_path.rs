@@ -60,8 +60,6 @@ pub(crate) enum ResolvePathError {
     Internal(#[from] anyhow::Error),
 }
 
-/// Be careful with the returned `ManifestUpdateLockGuard` as it must be released manually !
-///
 /// This function is for internal use (i.e. not to be exposed by `WorkspaceStore`) for
 /// implementing file & folder updater. The reason for this is we need to have a way
 /// to atomically resolve the path and lock the target manifest for update.
@@ -218,8 +216,6 @@ fn cache_only_path_resolution(
             Some(part) => part,
             // The path is entirely resolved !
             None => {
-                // Note it is *vital* to return `maybe_update_lock_guard` to the caller
-                // given it may contains a lock that won't be released on drop !
                 let maybe_update_lock_guard = if lock_for_update {
                     let id = match &last_step {
                         StepKind::Root => realm_id,
@@ -392,35 +388,9 @@ pub(crate) async fn resolve_path_for_reparenting(
     loop {
         // On top of path resolution, the key part of this function is to atomically
         // lock three update guards.
-        // However it is easy to mess up the logic that releases what has been locked
-        // so far in case a subsequent lock cannot be achieved for now (e.g. because
-        // of cache miss or lock already held by another coroutine).
-        // Hence this `AutoReleaseGuards` structure whose drop makes sure the locks
-        // are released no matter what.
-
-        struct AutoReleaseGuards<'a> {
-            cache: &'a mut super::CurrentViewCache,
-            src_parent_guard: Option<ManifestUpdateLockGuard>,
-            src_child_guard: Option<ManifestUpdateLockGuard>,
-            dst_parent_guard: Option<ManifestUpdateLockGuard>,
-            dst_child_guard: Option<ManifestUpdateLockGuard>,
-        }
-        impl Drop for AutoReleaseGuards<'_> {
-            fn drop(&mut self) {
-                if let Some(guard) = self.src_parent_guard.take() {
-                    self.cache.lock_update_manifests.release(guard);
-                }
-                if let Some(guard) = self.src_child_guard.take() {
-                    self.cache.lock_update_manifests.release(guard);
-                }
-                if let Some(guard) = self.dst_parent_guard.take() {
-                    self.cache.lock_update_manifests.release(guard);
-                }
-                if let Some(guard) = self.dst_child_guard.take() {
-                    self.cache.lock_update_manifests.release(guard);
-                }
-            }
-        }
+        // The guards are kept in local variables within the cache closure, so that
+        // they get automatically released on error (e.g. cache miss, lock already held
+        // by another coroutine, etc.).
 
         enum WhoIsInNeed {
             SrcParent,
@@ -435,36 +405,24 @@ pub(crate) async fn resolve_path_for_reparenting(
         }
 
         let outcome = store.data.with_current_view_cache(|cache| {
-            let mut auto_release_guards = AutoReleaseGuards {
-                cache,
-                src_parent_guard: None,
-                src_child_guard: None,
-                dst_parent_guard: None,
-                dst_child_guard: None,
-            };
-
             // 1) Resolve the destination parent path and lock for update
 
-            let dst_parent_resolution_outcome = cache_only_path_resolution(
-                store.realm_id,
-                auto_release_guards.cache,
-                dst_parent_path_parts,
-                true,
-            );
-            let dst_parent_manifest = match dst_parent_resolution_outcome {
+            let dst_parent_resolution_outcome =
+                cache_only_path_resolution(store.realm_id, cache, dst_parent_path_parts, true);
+            let (dst_parent_manifest, dst_parent_guard) = match dst_parent_resolution_outcome {
                 CacheOnlyPathResolutionOutcome::Done {
                     manifest,
                     maybe_update_lock_guard,
                     ..
                 } => {
-                    auto_release_guards.dst_parent_guard =
-                        Some(maybe_update_lock_guard.expect("always present"));
-                    match manifest {
+                    let dst_parent_guard = maybe_update_lock_guard.expect("always present");
+                    let manifest = match manifest {
                         ArcLocalChildManifest::File(_) => {
                             return Err(ResolvePathForReparentingError::DestinationNotFound);
                         }
                         ArcLocalChildManifest::Folder(manifest) => manifest,
-                    }
+                    };
+                    (manifest, dst_parent_guard)
                 }
 
                 CacheOnlyPathResolutionOutcome::EntryNotFound => {
@@ -481,26 +439,22 @@ pub(crate) async fn resolve_path_for_reparenting(
 
             // 2) Resolve the source parent path and lock for update
 
-            let src_parent_resolution_outcome = cache_only_path_resolution(
-                store.realm_id,
-                auto_release_guards.cache,
-                src_parent_path_parts,
-                true,
-            );
-            let src_parent_manifest = match src_parent_resolution_outcome {
+            let src_parent_resolution_outcome =
+                cache_only_path_resolution(store.realm_id, cache, src_parent_path_parts, true);
+            let (src_parent_manifest, src_parent_guard) = match src_parent_resolution_outcome {
                 CacheOnlyPathResolutionOutcome::Done {
                     manifest,
                     maybe_update_lock_guard,
                     ..
                 } => {
-                    auto_release_guards.src_parent_guard =
-                        Some(maybe_update_lock_guard.expect("always present"));
-                    match manifest {
+                    let src_parent_guard = maybe_update_lock_guard.expect("always present");
+                    let manifest = match manifest {
                         ArcLocalChildManifest::File(_) => {
                             return Err(ResolvePathForReparentingError::SourceNotFound);
                         }
                         ArcLocalChildManifest::Folder(manifest) => manifest,
-                    }
+                    };
+                    (manifest, src_parent_guard)
                 }
 
                 CacheOnlyPathResolutionOutcome::EntryNotFound => {
@@ -517,34 +471,29 @@ pub(crate) async fn resolve_path_for_reparenting(
 
             // 3) Resolve the source child path and lock for update
 
-            let src_child_manifest = {
+            let (src_child_manifest, src_child_guard) = {
                 let src_child_id = match src_parent_manifest.children.get(src_child_name) {
                     Some(src_child_id) => *src_child_id,
                     None => return Err(ResolvePathForReparentingError::SourceNotFound),
                 };
 
-                let src_child_manifest =
-                    match auto_release_guards.cache.manifests.get(&src_child_id) {
-                        Some(manifest) => manifest.to_owned(),
-                        // Cache miss !
-                        None => {
-                            return Ok(CacheOnlyResolutionOutcome::Need((
-                                CacheOnlyPathResolutionOutcome::NeedPopulateCache(src_child_id),
-                                WhoIsInNeed::SrcChild,
-                            )));
-                        }
-                    };
+                let src_child_manifest = match cache.manifests.get(&src_child_id) {
+                    Some(manifest) => manifest.to_owned(),
+                    // Cache miss !
+                    None => {
+                        return Ok(CacheOnlyResolutionOutcome::Need((
+                            CacheOnlyPathResolutionOutcome::NeedPopulateCache(src_child_id),
+                            WhoIsInNeed::SrcChild,
+                        )));
+                    }
+                };
 
                 // Ensure the child agrees with the parent on the parenting relationship
                 if src_child_manifest.parent() != src_parent_manifest.base.id {
                     return Err(ResolvePathForReparentingError::SourceNotFound);
                 }
 
-                let maybe_update_lock_guard = match auto_release_guards
-                    .cache
-                    .lock_update_manifests
-                    .take(src_child_id)
-                {
+                let maybe_update_lock_guard = match cache.lock_update_manifests.take(src_child_id) {
                     ManifestUpdateLockTakeOutcome::Taken(lock) => Some(lock),
                     ManifestUpdateLockTakeOutcome::NeedWait(need_wait) => {
                         return Ok(CacheOnlyResolutionOutcome::Need((
@@ -553,42 +502,37 @@ pub(crate) async fn resolve_path_for_reparenting(
                         )));
                     }
                 };
-                auto_release_guards.src_child_guard =
-                    Some(maybe_update_lock_guard.expect("always present"));
+                let src_child_guard = maybe_update_lock_guard.expect("always present");
 
-                src_child_manifest
+                (src_child_manifest, src_child_guard)
             };
 
             // 4) Resolve the destination child path and lock for update
 
-            let dst_child_manifest = if let Some(dst_child_name) = dst_child_name {
+            let (dst_child_manifest, dst_child_guard) = if let Some(dst_child_name) = dst_child_name
+            {
                 let dst_child_id = match dst_parent_manifest.children.get(dst_child_name) {
                     Some(dst_child_id) => *dst_child_id,
                     None => return Err(ResolvePathForReparentingError::DestinationNotFound),
                 };
 
-                let dst_child_manifest =
-                    match auto_release_guards.cache.manifests.get(&dst_child_id) {
-                        Some(manifest) => manifest.to_owned(),
-                        // Cache miss !
-                        None => {
-                            return Ok(CacheOnlyResolutionOutcome::Need((
-                                CacheOnlyPathResolutionOutcome::NeedPopulateCache(dst_child_id),
-                                WhoIsInNeed::DstChild,
-                            )));
-                        }
-                    };
+                let dst_child_manifest = match cache.manifests.get(&dst_child_id) {
+                    Some(manifest) => manifest.to_owned(),
+                    // Cache miss !
+                    None => {
+                        return Ok(CacheOnlyResolutionOutcome::Need((
+                            CacheOnlyPathResolutionOutcome::NeedPopulateCache(dst_child_id),
+                            WhoIsInNeed::DstChild,
+                        )));
+                    }
+                };
 
                 // Ensure the child agrees with the parent on the parenting relationship
                 if dst_child_manifest.parent() != dst_parent_manifest.base.id {
                     return Err(ResolvePathForReparentingError::DestinationNotFound);
                 }
 
-                let maybe_update_lock_guard = match auto_release_guards
-                    .cache
-                    .lock_update_manifests
-                    .take(dst_child_id)
-                {
+                let maybe_update_lock_guard = match cache.lock_update_manifests.take(dst_child_id) {
                     ManifestUpdateLockTakeOutcome::Taken(lock) => Some(lock),
                     ManifestUpdateLockTakeOutcome::NeedWait(need_wait) => {
                         return Ok(CacheOnlyResolutionOutcome::Need((
@@ -597,31 +541,21 @@ pub(crate) async fn resolve_path_for_reparenting(
                         )));
                     }
                 };
-                auto_release_guards.dst_child_guard =
-                    Some(maybe_update_lock_guard.expect("always present"));
+                let dst_child_guard = maybe_update_lock_guard.expect("always present");
 
-                Some(dst_child_manifest)
+                (Some(dst_child_manifest), Some(dst_child_guard))
             } else {
-                None
+                (None, None)
             };
 
-            // 5) All done, we defuse the auto release system to return its guards
+            // 5) All done, we return the guards to the caller
 
             Ok(CacheOnlyResolutionOutcome::Resolved(
                 ResolvePathForReparenting {
-                    src_parent_update_lock_guard: auto_release_guards
-                        .src_parent_guard
-                        .take()
-                        .expect("always present"),
-                    src_child_update_lock_guard: auto_release_guards
-                        .src_child_guard
-                        .take()
-                        .expect("always present"),
-                    dst_parent_update_lock_guard: auto_release_guards
-                        .dst_parent_guard
-                        .take()
-                        .expect("always present"),
-                    dst_child_update_lock_guard: auto_release_guards.dst_child_guard.take(),
+                    src_parent_update_lock_guard: src_parent_guard,
+                    src_child_update_lock_guard: src_child_guard,
+                    dst_parent_update_lock_guard: dst_parent_guard,
+                    dst_child_update_lock_guard: dst_child_guard,
                     src_parent_manifest,
                     src_child_manifest,
                     dst_parent_manifest,
@@ -709,8 +643,6 @@ fn cache_only_retrieve_path_from_id(
     lock_for_update: bool,
     last_not_found_during_populate: Option<VlobID>,
 ) -> CacheOnlyPathRetrievalOutcome {
-    // Note it is *vital* to return the update lock guard to the caller given
-    // it contains a lock that won't be released on drop !
     macro_rules! maybe_take_update_lock_guard_for_entry {
         () => {
             if lock_for_update {
