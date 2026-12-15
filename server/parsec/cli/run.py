@@ -125,6 +125,17 @@ def _parse_openbao_auths(raw_param: str | None) -> list[OpenBaoAuthConfig] | Non
     ]
 
 
+def _parse_editics_server_addrs(raw_param: str | None) -> set[ParsecAddr]:
+    if raw_param is None:
+        return set()
+
+    try:
+        return {ParsecAddr.from_url(x) for x in raw_param.split(",") if x}
+    except ValueError as exc:
+        # Include error from ParsecAddr in click's output
+        raise click.BadParameter(str(exc))
+
+
 class DevOption(click.Option):
     def handle_parse_result(
         self, ctx: click.Context, opts: Any, args: list[str]
@@ -475,7 +486,7 @@ for any given email address).
     envvar="PARSEC_EDITICS_SERVER_ADDRS",
     show_envvar=True,
     metavar="URL1,URL2",
-    callback=lambda ctx, param, value: {ParsecAddr.from_url(x) for x in value.split(",") if x},
+    callback=lambda ctx, param, value: _parse_editics_server_addrs(value),
     default="",
     help="""Coma-separated list of URLs for all servers instances where editics (i.e. document collaborative edition) is enabled.
 
