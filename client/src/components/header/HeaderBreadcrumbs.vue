@@ -76,7 +76,6 @@ export interface RouterPathNode {
 
 <script setup lang="ts">
 import HeaderBreadcrumbPopover from '@/components/header/HeaderBreadcrumbPopover.vue';
-import { WorkspaceName } from '@/parsec';
 import { Query, Routes } from '@/router';
 import { IonBreadcrumb, IonBreadcrumbs, IonIcon, IonText, popoverController } from '@ionic/vue';
 import { checkmark, chevronDown, closeCircle, copy } from 'ionicons/icons';
@@ -85,7 +84,7 @@ import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vu
 
 const props = withDefaults(
   defineProps<{
-    workspaceName: WorkspaceName;
+    rootName: string;
     pathNodes: RouterPathNode[];
     itemsBeforeCollapse?: number;
     itemsAfterCollapse?: number;
@@ -138,18 +137,18 @@ const currentFolderName = computed(() => {
   }
 
   if (props.pathNodes.length === 1) {
-    return props.workspaceName;
+    return props.rootName;
   }
 
   const lastNode = props.pathNodes[props.pathNodes.length - 1];
-  return lastNode.display || props.workspaceName;
+  return lastNode.display || props.rootName;
 });
 
 async function onCopyPath(): Promise<boolean | undefined> {
   if (props.pathNodes.length <= 1) {
     return;
   }
-  const path = `${props.workspaceName}:${props.pathNodes[props.pathNodes.length - 1].query?.documentPath}`;
+  const path = `${props.rootName}:${props.pathNodes[props.pathNodes.length - 1].query?.documentPath}`;
   return await Clipboard.writeText(path);
 }
 

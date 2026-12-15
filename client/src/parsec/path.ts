@@ -65,6 +65,25 @@ function quickJoin(path1: FsPath, path2: FsPath): FsPath {
   return path1.endsWith('/') ? `${path1}${path2}` : `${path1}/${path2}`;
 }
 
+function quickParent(path: FsPath): { parent: FsPath, current: EntryName } {
+  if (path === '/') {
+    return { parent: '/', current: '/' };
+  }
+  const index = path.lastIndexOf('/');
+  if (index === 0) {
+    return { parent: '/', current: path.slice(1) };
+  }
+  return { parent: path.slice(0, index), current: path.slice(index + 1) };
+}
+
+function quickParse(path: FsPath): Array<EntryName> {
+  const parts = path.split('/');
+  if (parts[0] === '') {
+    return parts.slice(1);
+  }
+  return parts;
+}
+
 export const Path = {
   parse,
   join,
@@ -78,4 +97,6 @@ export const Path = {
   joinPaths,
   quickJoin,
   splitName,
+  quickParent,
+  quickParse,
 };

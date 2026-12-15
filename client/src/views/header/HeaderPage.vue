@@ -98,7 +98,7 @@
             v-if="currentRouteIs(Routes.Documents) || (currentRouteIs(Routes.Workspaces) && isLargeDisplay)"
           >
             <header-breadcrumbs
-              :workspace-name="currentWorkspace?.name ?? ''"
+              :root-name="currentWorkspace?.name ?? ''"
               :path-nodes="fullPath"
               @change="onNodeSelected"
               :from-header-page="true"

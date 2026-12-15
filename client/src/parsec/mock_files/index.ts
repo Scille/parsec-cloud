@@ -11,6 +11,7 @@ export enum MockFileType {
   MP4 = 'MP4',
   MP3 = 'MP3',
   PPTX = 'PPTX',
+  ZIP = 'ZIP',
 }
 
 // Import content dynamically so it's not loaded if not needed
@@ -36,5 +37,7 @@ export async function getMockFileContent(type: MockFileType): Promise<Uint8Array
       return (await import('@/parsec/mock_files/mp3')).default;
     case MockFileType.PPTX:
       return (await import('@/parsec/mock_files/pptx')).default;
+    case MockFileType.ZIP:
+      return (await import('@/parsec/mock_files/zip')).default;
   }
 }

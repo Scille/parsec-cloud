@@ -55,7 +55,7 @@
         :items-before-collapse="1"
         :items-after-collapse="2"
         :available-width="breadcrumbsWidth"
-        :workspace-name="workspaceInfo.name"
+        :root-name="workspaceInfo.name"
       />
       <div
         v-if="isSmallDisplay"
