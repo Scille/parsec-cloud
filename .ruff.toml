@@ -1,6 +1,8 @@
 line-length = 100
 
-exclude = ["misc/bench.py", "server/tests/cli/common.py", "server/tests/cli/test_sequester.py"]
+exclude = [
+    "misc/bench.py", # 3rd party
+]
 
 target-version = "py312"
 
