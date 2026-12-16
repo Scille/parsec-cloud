@@ -5,12 +5,8 @@ from __future__ import annotations
 from functools import partial
 from typing import override
 
-import anyio
-
-# Required because the top-level module of anyio does not correctly load the submodule to_thread
-# see https://github.com/microsoft/pyright/issues/10912
-import anyio.to_thread
 import boto3
+from anyio import to_thread
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
@@ -36,7 +32,7 @@ class S3BlockStoreComponent(BaseBlockStoreComponent):
 
     Objects are keyed as ``<organization_id>/<block_id.hyphenated>``.
     Because ``boto3`` is synchronous, all network I/O is offloaded to worker
-    threads via ``anyio.to_thread.run_sync``.
+    threads via ``to_thread.run_sync``.
 
     Any ``BotoCoreError`` or ``ClientError`` (including missing keys) is caught and mapped to
     ``STORE_UNAVAILABLE`` so callers never have to handle SDK exceptions.
@@ -77,7 +73,7 @@ class S3BlockStoreComponent(BaseBlockStoreComponent):
     ) -> bytes | BlockStoreReadBadOutcome:
         slug = build_s3_slug(organization_id=organization_id, block_id=block_id)
         try:
-            obj = await anyio.to_thread.run_sync(self._s3_bucket.Object(slug).get)
+            obj = await to_thread.run_sync(self._s3_bucket.Object(slug).get)
         except (BotoCoreError, ClientError) as exc:
             self._logger.warning(
                 "Block read error",
@@ -95,7 +91,7 @@ class S3BlockStoreComponent(BaseBlockStoreComponent):
     ) -> BlockStoreCreateBadOutcome | None:
         slug = build_s3_slug(organization_id=organization_id, block_id=block_id)
         try:
-            await anyio.to_thread.run_sync(partial(self._s3_bucket.Object(slug).put, Body=block))
+            await to_thread.run_sync(partial(self._s3_bucket.Object(slug).put, Body=block))
         except (BotoCoreError, ClientError) as exc:
             self._logger.warning(
                 "Block create error",
@@ -106,7 +102,7 @@ class S3BlockStoreComponent(BaseBlockStoreComponent):
             return BlockStoreCreateBadOutcome.STORE_UNAVAILABLE
 
     async def wipe_organization_data(self, organization_id: OrganizationID) -> None:
-        await anyio.to_thread.run_sync(
+        await to_thread.run_sync(
             partial(self.sync_wipe_organization_data, organization_id=organization_id)
         )
 

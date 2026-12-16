@@ -5,12 +5,8 @@ from __future__ import annotations
 from functools import partial
 from typing import override
 
-import anyio
-
-# Required because the top-level module of anyio does not correctly load the submodule to_thread
-# see https://github.com/microsoft/pyright/issues/10912
-import anyio.to_thread
 import pbr.version
+from anyio import to_thread
 
 # Workaround for frozen/bundled builds (e.g., PyInstaller) where package metadata (`.dist-info`)
 # is stripped: `swiftclient.version` calls `pbr.version.VersionInfo("python-swiftclient")` at import
@@ -59,7 +55,7 @@ class SwiftBlockStoreComponent(BaseBlockStoreComponent):
     Objects are keyed as ``<organization_id>/<block_id.hyphenated>``.
 
     Synchronous ``swiftclient`` calls are executed in worker threads via
-    ``anyio.to_thread.run_sync``.
+    ``to_thread.run_sync``.
 
     Any ``ClientException`` is caught and returned as ``STORE_UNAVAILABLE``.
     """
@@ -80,9 +76,7 @@ class SwiftBlockStoreComponent(BaseBlockStoreComponent):
     ) -> bytes | BlockStoreReadBadOutcome:
         slug = build_swift_slug(organization_id=organization_id, id=block_id)
         try:
-            _, obj = await anyio.to_thread.run_sync(
-                self.swift_client.get_object, self._container, slug
-            )
+            _, obj = await to_thread.run_sync(self.swift_client.get_object, self._container, slug)
             # TODO: further tests are needed to ensure this is okay
             assert isinstance(obj, bytes)
 
@@ -103,7 +97,7 @@ class SwiftBlockStoreComponent(BaseBlockStoreComponent):
     ) -> BlockStoreCreateBadOutcome | None:
         slug = build_swift_slug(organization_id=organization_id, id=block_id)
         try:
-            await anyio.to_thread.run_sync(
+            await to_thread.run_sync(
                 partial(self.swift_client.put_object, self._container, slug, block)
             )
 
@@ -127,4 +121,4 @@ class SwiftBlockStoreComponent(BaseBlockStoreComponent):
             for obj in objects:
                 self.swift_client.delete_object(self._container, obj["name"])
 
-        await anyio.to_thread.run_sync(_wipe)
+        await to_thread.run_sync(_wipe)

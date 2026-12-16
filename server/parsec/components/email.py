@@ -9,11 +9,7 @@ from base64 import b64decode
 from email.message import Message
 from enum import auto
 
-import anyio
-
-# Required because the top-level module of anyio does not correctly load the submodule to_thread
-# see https://github.com/microsoft/pyright/issues/10912
-import anyio.to_thread
+from anyio import to_thread
 
 from parsec._parsec import DateTime, EmailAddress
 from parsec.config import EmailConfig, MockedEmailConfig, MockedSentEmail, SmtpEmailConfig
@@ -130,4 +126,4 @@ def _send_email(
 async def send_email(
     email_config: EmailConfig, to_addr: EmailAddress, message: Message
 ) -> SendEmailBadOutcome | None:
-    return await anyio.to_thread.run_sync(_send_email, email_config, to_addr, message)
+    return await to_thread.run_sync(_send_email, email_config, to_addr, message)
