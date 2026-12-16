@@ -362,11 +362,18 @@ jobs:
         working-directory: bindings/electron
         timeout-minutes: 1
 
+      - name: Pre-build libparsec
+        shell: bash
+        run: |
+          cargo build --package libparsec $(python make.py electron-release-libparsec-cargo-flags --quiet | tr -d "'")
+        # MacOS is really slow when building rust
+        timeout-minutes: 35
+
       - name: Build Electron bindings
         run: npm run build:release
         working-directory: bindings/electron
         # MacOS is really slow when building rust
-        timeout-minutes: 35
+        timeout-minutes: 15
 
       - name: Inspect rust electron build
         run: ls -Rl .
