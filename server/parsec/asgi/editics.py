@@ -547,6 +547,7 @@ async def _editics_listen_auth(
     raw_document_id: str,
     psid: EditicsParticipantSessionID,
     request: Request,
+    response: Response,
 ) -> AsyncGenerator[EditicsParticipantSessionEventStream]:
     backend: Backend = request.app.state.backend
 
@@ -556,6 +557,8 @@ async def _editics_listen_auth(
     api_version, auth_info, document_id = await _editics_auth_or_abort(
         backend, request, raw_organization_id, raw_realm_id, raw_document_id
     )
+
+    response.headers["Api-Version"] = str(api_version)
 
     with backend.editics.participant_listen(
         auth_info,
