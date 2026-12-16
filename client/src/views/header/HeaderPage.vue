@@ -98,9 +98,10 @@
             v-if="currentRouteIs(Routes.Documents) || (currentRouteIs(Routes.Workspaces) && isLargeDisplay)"
           >
             <header-breadcrumbs
-              :workspace-name="currentWorkspace?.name ?? ''"
-              :path-nodes="fullPath"
+              :root-name="I18n.valueAsTranslatable(currentWorkspace?.name ?? '')"
+              :nodes="breadcrumbNodes"
               @change="onNodeSelected"
+              :on-copy="onCopyPath"
               :from-header-page="true"
               :available-width="breadcrumbsWidth"
             />
@@ -241,7 +242,7 @@ import WifiIcon from '@/assets/images/wifi-icon.svg?raw';
 import WifiOffIcon from '@/assets/images/wifi-off-icon.svg?raw';
 import { pxToRem } from '@/common/utils';
 import HeaderBackButton from '@/components/header/HeaderBackButton.vue';
-import HeaderBreadcrumbs, { RouterPathNode } from '@/components/header/HeaderBreadcrumbs.vue';
+import HeaderBreadcrumbs, { BreadcrumbNode } from '@/components/header/HeaderBreadcrumbs.vue';
 import InvitationsButton from '@/components/header/InvitationsButton.vue';
 import SmallDisplaySecurityRecommendations from '@/components/header/SmallDisplaySecurityRecommendations.vue';
 import { RecommendationAction, SecurityWarnings, getSecurityWarnings } from '@/components/misc';
@@ -259,6 +260,7 @@ import {
 } from '@/parsec';
 import {
   ProfilePages,
+  Query,
   Routes,
   currentRouteIs,
   currentRouteIsFileRoute,
@@ -304,8 +306,14 @@ import {
   modalController,
 } from '@ionic/vue';
 import { alertCircle, archive, chevronDown, chevronForward, ellipsisHorizontal, home, trash, warning } from 'ionicons/icons';
-import { MsImage, MsModalResult, SidebarToggle, Translatable, useWindowSize } from 'megashark-lib';
+import { Clipboard, I18n, MsImage, MsModalResult, SidebarToggle, Translatable, useWindowSize } from 'megashark-lib';
 import { Ref, computed, inject, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+
+interface RouteData {
+  route: Routes;
+  params?: object;
+  query?: Query;
+}
 
 const { windowWidth, isLargeDisplay, isSmallDisplay } = useWindowSize();
 const hotkeyManager: HotkeyManager = inject(HotkeyManagerKey)!;
@@ -316,7 +324,7 @@ let eventDistributorCbId: string | null = null;
 const { isVisible: isSidebarMenuVisible, reset: resetSidebarMenu, hide: hideSidebarMenu } = useSidebarMenu();
 const { isHeaderVisible } = useHeaderControl();
 const userInfo: Ref<ClientInfo | null> = ref(null);
-const fullPath: Ref<RouterPathNode[]> = ref([]);
+const breadcrumbNodes: Ref<BreadcrumbNode<RouteData>[]> = ref([]);
 const eventDistributor: Ref<EventDistributor> = inject(EventDistributorKey)!;
 const securityWarnings = ref<SecurityWarnings | undefined>();
 const isOnline = ref(false);
@@ -409,7 +417,7 @@ const routeTitle = computed((): Translatable => {
   return '';
 });
 
-const topbarWidthWatchCancel = watch([windowWidth, fullPath], () => {
+const topbarWidthWatchCancel = watch([windowWidth, breadcrumbNodes], () => {
   if (topbarLeftRef.value?.offsetWidth && backBlockRef.value?.offsetWidth) {
     breadcrumbsWidth.value = pxToRem(topbarLeftRef.value.offsetWidth - backBlockRef.value.offsetWidth);
   }
@@ -432,26 +440,35 @@ async function goToShamir(): Promise<void> {
   await navigateTo(Routes.MyProfile, { query: { profilePage: ProfilePages.Recovery } });
 }
 
-async function onNodeSelected(node: RouterPathNode): Promise<void> {
-  await navigateTo(node.route, { params: node.params, query: node.query });
+async function onNodeSelected(node: BreadcrumbNode<RouteData>): Promise<void> {
+  await navigateTo(node.data.route, { params: node.data.params, query: node.data.query });
+}
+
+async function onCopyPath(node: BreadcrumbNode<RouteData>): Promise<boolean> {
+  if (!currentWorkspace.value || !node.data.query) {
+    return false;
+  }
+  const path = `${currentWorkspace.value.name}:${node.data.query.documentPath}`;
+  return await Clipboard.writeText(path);
 }
 
 async function updateRoute(): Promise<void> {
   currentWorkspace.value = undefined;
 
   if (!currentRouteIsFileRoute()) {
-    fullPath.value = [];
+    breadcrumbNodes.value = [];
     return;
   }
 
   if (currentRouteIs(Routes.Workspaces)) {
-    fullPath.value = [
+    breadcrumbNodes.value = [
       {
-        id: 0,
         title: 'HeaderPage.titles.workspaces',
         icon: home,
-        route: Routes.Workspaces,
-        params: {},
+        data: {
+          route: Routes.Workspaces,
+          params: {},
+        },
       },
     ];
   } else if (currentRouteIs(Routes.Documents)) {
@@ -463,43 +480,40 @@ async function updateRoute(): Promise<void> {
       }
     }
 
-    const finalPath: RouterPathNode[] = [];
+    const finalNodes: BreadcrumbNode<RouteData>[] = [];
 
-    let firstItem = { icon: home, title: '', route: Routes.Workspaces };
+    let firstItem: BreadcrumbNode<RouteData> = { icon: home, title: '', data: { route: Routes.Workspaces, params: {} } };
     if (currentWorkspace.value?.isArchived) {
-      firstItem = { icon: archive, title: 'HeaderPage.breadcrumbs.archived', route: Routes.Archived };
+      firstItem = { icon: archive, title: 'HeaderPage.breadcrumbs.archived', data: { route: Routes.Archived, params: {} } };
     } else if (currentWorkspace.value?.isTrashed) {
-      firstItem = { icon: trash, title: 'HeaderPage.breadcrumbs.trashed', route: Routes.Trash };
+      firstItem = { icon: trash, title: 'HeaderPage.breadcrumbs.trashed', data: { route: Routes.Trash, params: {} } };
     }
-
-    finalPath.push({
-      id: 0,
-      ...firstItem,
-      params: {},
-    });
+    finalNodes.push(firstItem);
 
     const rebuildPath: string[] = [];
     const workspacePath = await Path.parse(getDocumentPath());
-    finalPath.push({
-      id: 1,
-      display: currentWorkspace.value?.name ?? '',
-      route: Routes.Documents,
+    finalNodes.push({
+      title: I18n.valueAsTranslatable(currentWorkspace.value?.name ?? ''),
       popoverIcon: home,
-      query: { documentPath: '/', workspaceHandle: workspaceHandle },
-      params: getCurrentRouteParams(),
+      data: {
+        route: Routes.Documents,
+        query: { documentPath: '/', workspaceHandle: workspaceHandle },
+        params: getCurrentRouteParams(),
+      },
     });
     for (let i = 0; i < workspacePath.length; i++) {
       rebuildPath.push(workspacePath[i]);
-      finalPath.push({
-        id: i + 2,
-        display: workspacePath[i],
-        route: Routes.Documents,
-        query: { documentPath: `/${rebuildPath.join('/')}`, workspaceHandle: workspaceHandle },
-        params: getCurrentRouteParams(),
+      finalNodes.push({
+        title: I18n.valueAsTranslatable(workspacePath[i]),
+        data: {
+          route: Routes.Documents,
+          query: { documentPath: `/${rebuildPath.join('/')}`, workspaceHandle: workspaceHandle },
+          params: getCurrentRouteParams(),
+        },
       });
     }
 
-    fullPath.value = finalPath;
+    breadcrumbNodes.value = finalNodes;
   }
 }
 

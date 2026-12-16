@@ -93,13 +93,13 @@
         </div>
         <header-breadcrumbs
           v-if="workspaceInfo"
-          :path-nodes="headerPath"
+          :nodes="breadcrumbNodes"
           @change="onPathChange"
           class="navigation-breadcrumb"
           :items-before-collapse="1"
           :items-after-collapse="2"
           :available-width="breadcrumbsWidth"
-          :workspace-name="workspaceInfo.name"
+          :root-name="I18n.valueAsTranslatable(workspaceInfo.name)"
         />
         <div
           class="workspace-info"
@@ -115,13 +115,13 @@
       <ion-list class="folder-list">
         <ion-text
           class="current-folder"
-          v-if="headerPath.length > 0 && pathLength > 1"
+          v-if="breadcrumbNodes.length > 1"
         >
           <ms-image
             :image="Folder"
             class="current-folder__icon"
           />
-          <span class="current-folder__text">{{ `${headerPath[headerPath.length - 1].display}` }}</span>
+          <span class="current-folder__text">{{ $msTranslate(breadcrumbNodes.at(-1)?.title) }}</span>
         </ion-text>
 
         <ion-text
@@ -241,14 +241,14 @@ import { getFileContent, getFileIcon } from '@/common/file';
 import { FileContentType, detectOpenableFile } from '@/common/fileTypes';
 import { pxToRem } from '@/common/utils';
 import FileDropZone from '@/components/files/explorer/FileDropZone.vue';
-import HeaderBreadcrumbs, { RouterPathNode } from '@/components/header/HeaderBreadcrumbs.vue';
+import HeaderBreadcrumbs, { BreadcrumbNode } from '@/components/header/HeaderBreadcrumbs.vue';
 import { EntryStat, FsPath, Path, WorkspaceHandle, WorkspaceInfo, getWorkspaceInfo, statFolderChildren } from '@/parsec';
-import { Routes } from '@/router';
 import { IonButton, IonIcon, IonItem, IonLabel, IonList, IonText, modalController } from '@ionic/vue';
 import { business, checkmarkCircle, chevronBack, chevronForward, desktop, home, image } from 'ionicons/icons';
 import {
   DocumentImport,
   Folder,
+  I18n,
   MsImage,
   MsModal,
   MsModalResult,
@@ -273,8 +273,7 @@ const selectedPath = ref<FsPath>('/');
 const selectedEntry: Ref<EntryStat | null> = ref(null);
 const currentEntries: Ref<EntryStat[]> = ref([]);
 const workspaceInfo: Ref<WorkspaceInfo | null> = ref(null);
-const headerPath: Ref<RouterPathNode[]> = ref([]);
-const pathLength = ref(0);
+const breadcrumbNodes: Ref<BreadcrumbNode<string>[]> = ref([]);
 const backStack: FsPath[] = [];
 const forwardStack: FsPath[] = [];
 const breadcrumbsWidth = ref(0);
@@ -286,11 +285,11 @@ const importedImage: Ref<File | null> = ref(null);
 
 const { windowWidth, isSmallDisplay, isLargeDisplay } = useWindowSize();
 
-const topbarWidthWatchCancel = watch([windowWidth, pathLength], () => {
+const topbarWidthWatchCancel = watch([windowWidth, breadcrumbNodes], () => {
   if (navigationRef.value?.offsetWidth && buttonsRef.value?.offsetWidth) {
     breadcrumbsWidth.value = pxToRem(navigationRef.value.offsetWidth - buttonsRef.value.offsetWidth);
     if (isSmallDisplay.value) {
-      breadcrumbsWidth.value += pathLength.value > 1 ? 2 : 1;
+      breadcrumbsWidth.value += breadcrumbNodes.value.length > 1 ? 2 : 1;
     }
   }
 });
@@ -333,26 +332,20 @@ async function update(): Promise<void> {
   }
 
   let path = '/';
-  headerPath.value = [];
-  headerPath.value.push({
-    id: 0,
-    display: workspaceInfo.value ? workspaceInfo.value.name : '',
-    route: Routes.Documents,
+  const nodes: BreadcrumbNode<string>[] = [];
+  nodes.push({
+    title: I18n.valueAsTranslatable(workspaceInfo.value ? workspaceInfo.value.name : ''),
     popoverIcon: home,
-    query: { documentPath: path },
+    data: path,
   });
-  let id = 1;
   for (const comp of components) {
     path = await Path.join(path, comp);
-    headerPath.value.push({
-      id: id,
-      display: comp === '/' ? '' : comp,
-      route: Routes.Documents,
-      query: { documentPath: path },
+    nodes.push({
+      title: I18n.valueAsTranslatable(comp),
+      data: path,
     });
-    id += 1;
   }
-  pathLength.value = headerPath.value.length;
+  breadcrumbNodes.value = nodes;
 }
 
 async function forward(): Promise<void> {
@@ -379,13 +372,11 @@ async function back(): Promise<void> {
   await update();
 }
 
-async function onPathChange(node: RouterPathNode): Promise<void> {
+async function onPathChange(node: BreadcrumbNode<string>): Promise<void> {
   forwardStack.splice(0, forwardStack.length);
-  if (node.query && node.query.documentPath) {
-    selectedPath.value = node.query.documentPath;
-    selectedEntry.value = null;
-    await update();
-  }
+  selectedPath.value = node.data;
+  selectedEntry.value = null;
+  await update();
 }
 
 function isImageFile(entry: EntryStat): boolean {

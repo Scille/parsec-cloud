@@ -13,24 +13,24 @@
           :icon="breadcrumb.popoverIcon ? breadcrumb.popoverIcon : returnDownForward"
           class="breadcrumb-item__icon"
         />
-        <ion-text class="breadcrumb-item__text">{{ breadcrumb.display }}</ion-text>
+        <ion-text class="breadcrumb-item__text">{{ $msTranslate(breadcrumb.title) }}</ion-text>
       </ion-item>
     </ion-list>
   </ion-content>
 </template>
 
 <script setup lang="ts">
-import { RouterPathNode } from '@/components/header/HeaderBreadcrumbs.vue';
+import { BreadcrumbNode } from '@/components/header/HeaderBreadcrumbs.vue';
 import { IonContent, IonIcon, IonItem, IonList, IonText, popoverController } from '@ionic/vue';
 import { returnDownForward } from 'ionicons/icons';
 
 const props = defineProps<{
-  breadcrumbs: RouterPathNode[];
+  breadcrumbs: BreadcrumbNode[];
 }>();
 
-const filteredBreadcrumbs = props.breadcrumbs.filter((breadcrumb) => breadcrumb.display !== undefined);
+const filteredBreadcrumbs = props.breadcrumbs.filter((breadcrumb) => breadcrumb.title);
 
-async function onClick(breadcrumb: RouterPathNode): Promise<void> {
+async function onClick(breadcrumb: BreadcrumbNode): Promise<void> {
   await popoverController.dismiss({ breadcrumb: breadcrumb });
 }
 </script>
