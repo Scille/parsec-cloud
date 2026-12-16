@@ -97,3 +97,28 @@ async def test_swift_read_unavailable(
     res = await swift_store.read(OrganizationID("CoolOrg"), BlockID.new())
 
     assert res == BlockStoreReadBadOutcome.STORE_UNAVAILABLE
+
+
+async def test_swift_wipe_organization_data(
+    swift_store: SwiftBlockStoreComponent,
+    swift_client_mock: MagicMock,
+) -> None:
+    org_id = OrganizationID("CoolOrg")
+    block_1 = BlockID.new()
+    block_2 = BlockID.new()
+    slug_1 = build_swift_slug(org_id, block_1)
+    slug_2 = build_swift_slug(org_id, block_2)
+
+    swift_client_mock.get_container.return_value = (
+        {},
+        [{"name": slug_1}, {"name": slug_2}],
+    )
+
+    await swift_store.wipe_organization_data(org_id)
+
+    swift_client_mock.get_container.assert_called_once_with(
+        "parsec-container", prefix="CoolOrg/", full_listing=True
+    )
+    assert swift_client_mock.delete_object.call_count == 2
+    swift_client_mock.delete_object.assert_any_call("parsec-container", slug_1)
+    swift_client_mock.delete_object.assert_any_call("parsec-container", slug_2)
