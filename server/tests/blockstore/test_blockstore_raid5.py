@@ -139,7 +139,7 @@ async def test_raid5_create_partial_ok_fails_on_two_node_errors() -> None:
 
 @pytest.mark.parametrize("node_count", [0, 1, 2])
 def test_raid5_init_requires_at_least_three_nodes(node_count: int) -> None:
-    with pytest.raises(ValueError, match="RAID5 block store needs at least 3 child block stores"):
+    with pytest.raises(ValueError, match="RAID5 block store needs at least 3 nodes"):
         RAID5BlockStoreComponent([FakeBlockStore() for _ in range(node_count)])
 
 
