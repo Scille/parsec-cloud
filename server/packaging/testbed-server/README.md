@@ -36,7 +36,7 @@ For example, `https://github.com/Scille/parsec-cloud/blob/master/.github/workflo
 ```yaml
     services:
       parsec-testbed-server:
-        image: ghcr.io/scille/parsec-cloud/parsec-testbed-server:3.11.1-a.0.dev.20797.184795c
+        image: ghcr.io/scille/parsec-cloud/parsec-testbed-server:3.11.1-a.0.dev.20803.73b5f80
 ```
 
 ## Build and Publish a new testbed server Docker image
