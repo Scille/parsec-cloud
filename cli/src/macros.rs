@@ -227,7 +227,7 @@ macro_rules! clap_parser_with_shared_opts_builder {
             $(#[$struct_attr])*
             $visibility struct $name {
                 #[doc = "Server address (e.g: parsec3://127.0.0.1:6770?no_ssl=true)"]
-                #[arg(short, long, env = "PARSEC_SERVER_ADDR", value_hint = clap::ValueHint::Url)]
+                #[arg(short, long, value_parser = libparsec::ParsecAddr::from_any, env = "PARSEC_SERVER_ADDR", value_hint = clap::ValueHint::Url)]
                 pub(crate) addr: libparsec::ParsecAddr,
                 $(
                     $(#[$field_attr])*

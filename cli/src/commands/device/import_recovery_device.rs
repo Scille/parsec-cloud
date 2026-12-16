@@ -27,7 +27,6 @@ pub async fn main(ui: crate::Ui, args: Args) -> anyhow::Result<()> {
         label,
         auth,
     } = args;
-    // TODO: fail if password std and keyring ?
     log::trace!(
         "Importing recovery device from {} (confdir={})",
         input.display(),

@@ -2,8 +2,9 @@
 
 use std::io::Write;
 
+use anyhow::Context;
 use dialoguer::Confirm;
-use libparsec::ParsecAddr;
+use libparsec::{ParsecAddr, Url};
 
 use crate::{
     ui::{Color, compat::AvailableDeviceDisplay},
@@ -14,13 +15,23 @@ crate::clap_parser_with_shared_opts_builder!(
     #[with = config_dir, device, force]
     pub struct Args {
         /// The new server URL
-        #[arg(short, long, value_parser = ParsecAddr::from_http_url, value_hint = clap::ValueHint::Url)]
-        server_url: ParsecAddr,
+        #[arg(short, long, value_hint = clap::ValueHint::Url)]
+        server_url: Url,
     }
 );
 
 pub async fn main(ui: crate::Ui, args: Args) -> anyhow::Result<()> {
-    let device = load_device_file(&args.config_dir, args.device.clone()).await?;
+    let Args {
+        config_dir,
+        device: device_short_id,
+        server_url,
+        force,
+    } = args;
+    let device = load_device_file(&config_dir, device_short_id.clone()).await?;
+
+    let server_url = ParsecAddr::from_http_url(server_url.as_str())
+        .or_else(|_| server_url.as_str().parse())
+        .context("Invalid provided URL")?;
 
     let device = AvailableDeviceDisplay(device);
 
@@ -37,22 +48,22 @@ pub async fn main(ui: crate::Ui, args: Args) -> anyhow::Result<()> {
         writeln!(
             out,
             "New server URL: {url}",
-            url = fmt.wrap_in_color(Color::Yellow, &args.server_url)
+            url = fmt.wrap_in_color(Color::Yellow, &server_url)
         )
     })?;
 
-    if args.force || Confirm::new().with_prompt("Are you sure? ").interact()? {
+    if force || Confirm::new().with_prompt("Are you sure? ").interact()? {
         let access_strategy = crate::utils::get_access_strategy_for_device(
-            &args.config_dir,
-            args.device,
-            Some(args.server_url.clone()),
+            &config_dir,
+            device_short_id,
+            Some(server_url.clone()),
         )
         .await?;
 
         libparsec_platform_device_loader::update_device_overwrite_server_addr(
-            &args.config_dir,
+            &config_dir,
             &access_strategy,
-            args.server_url.clone(),
+            server_url.clone(),
         )
         .await?;
 

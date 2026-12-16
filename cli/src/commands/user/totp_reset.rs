@@ -2,7 +2,8 @@
 
 use std::fmt::Write as _;
 
-use libparsec::{EmailAddress, OrganizationID, ParsecAddr, UserID};
+use libparsec::{EmailAddress, OrganizationID, ParsecAddr, ParsecTOTPResetAddr, UserID};
+use reqwest::Url;
 
 use crate::ui::{CLIDisplay, Color};
 
@@ -22,11 +23,13 @@ crate::clap_parser_with_shared_opts_builder!(
     }
 );
 
+#[serde_with::serde_as]
 #[derive(serde::Deserialize)]
 struct ResetTotpRepOk {
     user_id: String,
     user_email: String,
-    totp_reset_url: String,
+    #[serde_as(as = "serde_with::DisplayFromStr")]
+    totp_reset_url: ParsecTOTPResetAddr,
     email_sent_status: String,
 }
 
@@ -117,7 +120,7 @@ pub async fn main(ui: crate::Ui, args: Args) -> anyhow::Result<()> {
     })?;
     ui.data_print(&TotpResetLink {
         uid: res.user_id,
-        url: res.totp_reset_url,
+        url: res.totp_reset_url.to_http_redirection_url(),
     })?;
 
     Ok(())
@@ -126,7 +129,7 @@ pub async fn main(ui: crate::Ui, args: Args) -> anyhow::Result<()> {
 #[derive(serde::Serialize)]
 struct TotpResetLink {
     uid: String,
-    url: String,
+    url: Url,
 }
 
 impl CLIDisplay for TotpResetLink {

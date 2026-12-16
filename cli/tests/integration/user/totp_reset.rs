@@ -18,13 +18,13 @@ async fn totp_reset_by_email(
     #[case] get_user_id: impl FnOnce(&LocalDevice) -> String,
     #[values(true, false)] send_email: bool,
 ) {
-    let (url, devices, org_id) = bootstrap_cli_test(test_ui, &tmp_path).await.unwrap();
+    let (parsec_url, devices, org_id) = bootstrap_cli_test(test_ui, &tmp_path).await.unwrap();
 
     let mut cmd = assert_cmd::cargo::cargo_bin_cmd!("parsec-cli");
     cmd.arg("user");
     cmd.arg("totp-reset");
     cmd.arg("--addr");
-    cmd.arg(url.to_string());
+    cmd.arg(parsec_url.to_string());
     cmd.arg("--token");
     cmd.arg(DEFAULT_ADMINISTRATION_TOKEN);
     cmd.arg("--organization");
@@ -35,7 +35,7 @@ async fn totp_reset_by_email(
     }
     let assert_cmd = cmd.assert().success().stdout(
         predicates::str::is_match(format!(
-            "^TOTP reset URL for user {uid} is parsec3://.*/{org_id}\\?.*a=totp_reset&p=.*\n$",
+            "^TOTP reset URL for user {uid} is http://.*/redirect/{org_id}\\?.*a=totp_reset&p=.*\n$",
             uid = devices.alice.user_id.hex(),
         ))
         .unwrap(),
