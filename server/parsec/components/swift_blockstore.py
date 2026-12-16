@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from functools import partial
 from typing import override
-from unittest.mock import Mock
 
 import anyio
 
@@ -13,22 +12,29 @@ import anyio
 import anyio.to_thread
 import pbr.version
 
-# TODO: is this still needed ? for what purpose ?
-original_version_info = pbr.version.VersionInfo
+# Workaround for frozen/bundled builds (e.g., PyInstaller) where package metadata (`.dist-info`)
+# is stripped: `swiftclient.version` calls `pbr.version.VersionInfo("python-swiftclient")` at import
+# time and crashes if metadata is missing. Temporarily stubbing it avoids looking up metadata on disk.
+_original_version_info = pbr.version.VersionInfo
 
 
-def side_effect(key: str) -> str:
-    if key == "python-swiftclient":
-        return "3.5.0"
+def _patched_version_info(package: str) -> object:
+    if package == "python-swiftclient":
+        # Any hard-coded version sentinel is OK because python-swiftclient only uses version_string
+        # to populate the HTTP User-Agent header (python-swiftclient/0.0.0) and does not perform
+        # version comparisons or feature gating on it.
+        return "0.0.0"
+    return _original_version_info(package)
 
-    else:
-        return original_version_info(key)  # type: ignore
 
+pbr.version.VersionInfo = _patched_version_info  # type: ignore[misc]
 
-pbr.version.VersionInfo = Mock(side_effect=side_effect)
-
-import swiftclient
-from swiftclient.exceptions import ClientException
+try:
+    import swiftclient
+    from swiftclient.exceptions import ClientException
+finally:
+    # restore original version info after importing swiftclient
+    pbr.version.VersionInfo = _original_version_info  # type: ignore[misc]
 
 from parsec._parsec import BlockID, OrganizationID
 from parsec.components.blockstore import (
@@ -109,3 +115,16 @@ class SwiftBlockStoreComponent(BaseBlockStoreComponent):
                 exc_info=exc,
             )
             return BlockStoreCreateBadOutcome.STORE_UNAVAILABLE
+
+    @override
+    async def wipe_organization_data(self, organization_id: OrganizationID) -> None:
+        prefix = f"{organization_id.str}/"
+
+        def _wipe() -> None:
+            _, objects = self.swift_client.get_container(
+                self._container, prefix=prefix, full_listing=True
+            )
+            for obj in objects:
+                self.swift_client.delete_object(self._container, obj["name"])
+
+        await anyio.to_thread.run_sync(_wipe)
