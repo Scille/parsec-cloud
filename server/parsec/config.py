@@ -85,30 +85,7 @@ class MockedDatabaseConfig(BaseDatabaseConfig):
 
 class BaseBlockStoreConfig:
     # Overloaded by children
-    type: Literal["RAID0", "RAID1", "RAID5", "S3", "SWIFT", "POSTGRESQL", "MOCKED", "DISABLED"]
-
-
-@dataclass(slots=True)
-class RAID0BlockStoreConfig(BaseBlockStoreConfig):
-    type = "RAID0"
-
-    blockstores: list[BaseBlockStoreConfig]
-
-
-@dataclass(slots=True)
-class RAID1BlockStoreConfig(BaseBlockStoreConfig):
-    type = "RAID1"
-
-    blockstores: list[BaseBlockStoreConfig]
-    partial_create_ok: bool = False
-
-
-@dataclass(slots=True)
-class RAID5BlockStoreConfig(BaseBlockStoreConfig):
-    type = "RAID5"
-
-    blockstores: list[BaseBlockStoreConfig]
-    partial_create_ok: bool = False
+    type: Literal["S3", "SWIFT", "POSTGRESQL", "MOCKED", "DISABLED"]
 
 
 @dataclass(slots=True)

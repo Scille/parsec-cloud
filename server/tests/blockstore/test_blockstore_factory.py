@@ -8,9 +8,6 @@ import pytest
 from parsec.components.blockstore import BaseBlockStoreComponent, blockstore_factory
 from parsec.components.memory import MemoryBlockStoreComponent
 from parsec.components.postgresql.block import PGBlockStoreComponent
-from parsec.components.raid0_blockstore import RAID0BlockStoreComponent
-from parsec.components.raid1_blockstore import RAID1BlockStoreComponent
-from parsec.components.raid5_blockstore import RAID5BlockStoreComponent
 from parsec.components.s3_blockstore import S3BlockStoreComponent
 from parsec.components.swift_blockstore import SwiftBlockStoreComponent
 from parsec.config import (
@@ -18,9 +15,6 @@ from parsec.config import (
     DisabledBlockStoreConfig,
     MockedBlockStoreConfig,
     PostgreSQLBlockStoreConfig,
-    RAID0BlockStoreConfig,
-    RAID1BlockStoreConfig,
-    RAID5BlockStoreConfig,
     S3BlockStoreConfig,
     SWIFTBlockStoreConfig,
 )
@@ -121,76 +115,6 @@ def test_blockstore_factory_swift_import_error(monkeypatch: pytest.MonkeyPatch) 
         swift_password="password",
     )
     with pytest.raises(ValueError, match="Swift block store is not available"):
-        blockstore_factory(config)
-
-
-def test_blockstore_factory_raid0_ok() -> None:
-    pg_pool = MagicMock()
-    config = RAID0BlockStoreConfig(
-        blockstores=[
-            PostgreSQLBlockStoreConfig(),
-            DisabledBlockStoreConfig(),
-        ]
-    )
-    store = blockstore_factory(config, postgresql_pool=pg_pool)
-    assert isinstance(store, RAID0BlockStoreComponent)
-
-
-def test_blockstore_factory_raid0_insufficient_nodes() -> None:
-    config = RAID0BlockStoreConfig(blockstores=[])
-    with pytest.raises(ValueError, match="RAID0 block store needs at least 1 child block store"):
-        blockstore_factory(config)
-
-
-def test_blockstore_factory_raid1_ok() -> None:
-    pg_pool = MagicMock()
-    config = RAID1BlockStoreConfig(
-        blockstores=[
-            PostgreSQLBlockStoreConfig(),
-            DisabledBlockStoreConfig(),
-        ],
-        partial_create_ok=True,
-    )
-    store = blockstore_factory(config, postgresql_pool=pg_pool)
-    assert isinstance(store, RAID1BlockStoreComponent)
-
-
-def test_blockstore_factory_raid1_insufficient_nodes() -> None:
-    config = RAID1BlockStoreConfig(blockstores=[])
-    with pytest.raises(ValueError, match="RAID1 block store needs at least 1 child block store"):
-        blockstore_factory(config)
-
-
-def test_blockstore_factory_raid5_ok() -> None:
-    pg_pool = MagicMock()
-    config = RAID5BlockStoreConfig(
-        blockstores=[
-            PostgreSQLBlockStoreConfig(),
-            DisabledBlockStoreConfig(),
-            DisabledBlockStoreConfig(),
-        ],
-        partial_create_ok=False,
-    )
-    store = blockstore_factory(config, postgresql_pool=pg_pool)
-    assert isinstance(store, RAID5BlockStoreComponent)
-
-
-@pytest.mark.parametrize("node_count", [0, 1, 2])
-def test_blockstore_factory_raid5_insufficient_nodes(node_count: int) -> None:
-    config = RAID5BlockStoreConfig(
-        blockstores=[DisabledBlockStoreConfig() for _ in range(node_count)],
-        partial_create_ok=False,
-    )
-    with pytest.raises(ValueError, match="RAID5 block store needs at least 3 nodes"):
-        blockstore_factory(config)
-
-
-def test_blockstore_factory_raid5_too_much_nodes() -> None:
-    config = RAID5BlockStoreConfig(
-        blockstores=[DisabledBlockStoreConfig() for _ in range(257)],
-        partial_create_ok=False,
-    )
-    with pytest.raises(ValueError, match="RAID5 block store supports at most 256 nodes"):
         blockstore_factory(config)
 
 

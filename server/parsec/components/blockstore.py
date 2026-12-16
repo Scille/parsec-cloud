@@ -11,9 +11,6 @@ from parsec.config import (
     DisabledBlockStoreConfig,
     MockedBlockStoreConfig,
     PostgreSQLBlockStoreConfig,
-    RAID0BlockStoreConfig,
-    RAID1BlockStoreConfig,
-    RAID5BlockStoreConfig,
     S3BlockStoreConfig,
     SWIFTBlockStoreConfig,
 )
@@ -46,8 +43,6 @@ class BaseBlockStoreComponent:
     Key invariants for subclasses:
     - **Idempotent writes**: ``create`` must be idempotent, assuming repeated writes for the same
       ``(organization_id, block_id)`` carry identical client-side encrypted bytes.
-      On partial write failures (e.g., in RAID  backends), retries overwrite all target stores
-      since object storage lacks overwrite protection.
     - **Explicit error outcomes**: Never raise storage or network exceptions to callers.
       Map failures to ``BlockStoreReadBadOutcome`` or ``BlockStoreCreateBadOutcome`` enum values.
       Because ``BlockComponent`` verifies block existence in PostgreSQL beforehand,
@@ -80,12 +75,9 @@ def blockstore_factory(
 ) -> BaseBlockStoreComponent:
     """Instantiate a blockstore backend from configuration.
 
-    Builds single backends (PostgreSQL, S3, Swift, in-memory, or disabled)
-    and recursively composes RAID wrappers (``RAID0``, ``RAID1``, ``RAID5``)
-    from their nested sub-configurations.
+    Builds backends (PostgreSQL, S3, Swift, in-memory, or disabled) from `config`.
 
-    Raises ``ValueError`` if required dependencies or optional drivers are
-    unavailable, or if a RAID5 layout has fewer than 3 nodes.
+    Raises `ValueError` if required dependencies or optional drivers are unavailable.
     """
 
     if isinstance(config, DisabledBlockStoreConfig):
@@ -132,30 +124,5 @@ def blockstore_factory(
             )
         except ImportError as exc:
             raise ValueError("Swift block store is not available") from exc
-
-    elif isinstance(config, RAID1BlockStoreConfig):
-        from parsec.components.raid1_blockstore import RAID1BlockStoreComponent
-
-        blocks = [blockstore_factory(sub_conf, postgresql_pool) for sub_conf in config.blockstores]
-
-        return RAID1BlockStoreComponent(blocks, partial_create_ok=config.partial_create_ok)
-
-    elif isinstance(config, RAID0BlockStoreConfig):
-        from parsec.components.raid0_blockstore import RAID0BlockStoreComponent
-
-        blocks = [blockstore_factory(sub_conf, postgresql_pool) for sub_conf in config.blockstores]
-
-        return RAID0BlockStoreComponent(blocks)
-
-    elif isinstance(config, RAID5BlockStoreConfig):
-        from parsec.components.raid5_blockstore import RAID5BlockStoreComponent
-
-        if len(config.blockstores) < 3:
-            raise ValueError("RAID5 block store needs at least 3 nodes")
-
-        blocks = [blockstore_factory(sub_conf, postgresql_pool) for sub_conf in config.blockstores]
-
-        return RAID5BlockStoreComponent(blocks, partial_create_ok=config.partial_create_ok)
-
     else:
         raise ValueError(f"Unknown block store configuration `{config}`")
