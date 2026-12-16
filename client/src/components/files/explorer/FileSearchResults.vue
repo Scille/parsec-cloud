@@ -78,7 +78,7 @@
       />
     </ion-list>
     <div
-      v-show="!hasResults"
+      v-show="!hasResults && !active"
       class="results-empty"
     >
       <ms-image

@@ -30,13 +30,14 @@
             :title="searchItem.stats.name"
             @click="onClick"
           >
-            <!-- Those strings have been escaped by the search function -->
-            <!-- eslint-disable vue/no-v-html -->
-            <span
-              v-if="searchItem.highlightedName"
-              v-html="searchItem.highlightedName"
-            />
-            <!-- eslint-enable vue/no-v-html -->
+            <span v-if="searchItem.highlightedName">
+              <span
+                v-for="(segment, index) in searchItem.highlightedName"
+                :key="index"
+                :class="{ highlight: segment.match }"
+                v-text="segment.text"
+              />
+            </span>
             <span v-else>{{ searchItem.stats.name }}</span>
           </ion-text>
           <div class="path-content">
@@ -50,13 +51,14 @@
               class="label-path can-highlight"
               :title="searchItem.parent"
             >
-              <!-- Those strings have been escaped by the search function -->
-              <!-- eslint-disable vue/no-v-html -->
-              <span
-                v-if="searchItem.highlightedPath"
-                v-html="searchItem.highlightedPath"
-              />
-              <!-- eslint-enable vue/no-v-html -->
+              <span v-if="searchItem.highlightedPath">
+                <span
+                  v-for="(segment, index) in searchItem.highlightedPath"
+                  :key="index"
+                  :class="{ highlight: segment.match }"
+                  v-text="segment.text"
+                />
+              </span>
               <span v-else>{{ searchItem.parent }}</span>
             </ion-text>
           </div>
@@ -171,7 +173,7 @@ async function onClick(): Promise<void> {
 </script>
 
 <style lang="scss" scoped>
-:deep(.highlight) {
+.highlight {
   color: ms.color('text-brand-default');
   font-weight: bold;
 }

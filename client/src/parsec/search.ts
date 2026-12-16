@@ -3,7 +3,6 @@
 import { statFolderChildren } from '@/parsec/file';
 import { EntryName, EntryStat, FsPath, WorkspaceHandle } from '@/parsec/types';
 import { getWorkspaceName } from '@/parsec/workspace';
-import DOMPurify from 'dompurify';
 import * as FastFuzzy from 'fast-fuzzy';
 
 export interface SearchResult {
@@ -12,16 +11,19 @@ export interface SearchResult {
   stats: EntryStat;
   parent: FsPath;
   titleMatch: boolean;
-  highlightedName?: string;
-  highlightedPath?: string;
+  highlightedName?: Array<HighlightSegment>;
+  highlightedPath?: Array<HighlightSegment>;
 }
 
-function sanitize(name: EntryName | FsPath): string {
-  // Highlight is done using v-html, and the file names are user inputs.
-  return DOMPurify.sanitize(name, { ALLOWED_TAGS: ['span'], ALLOWED_ATTR: ['class'] });
+// Part of a name or path, `match` indicating if it should be highlighted.
+// Names are user inputs: segments are rendered as text (never as HTML) so that
+// they cannot inject anything in the page.
+export interface HighlightSegment {
+  text: string;
+  match: boolean;
 }
 
-interface MatchResult {
+export interface MatchResult {
   index: number;
   length: number;
 }
@@ -47,19 +49,27 @@ function match(pattern: string, value: FsPath | EntryName): Array<MatchResult> {
   return matches;
 }
 
-function highlight(value: FsPath | EntryName, matches: Array<MatchResult>): string {
-  let result = '';
+function highlight(value: FsPath | EntryName, matches: Array<MatchResult>): Array<HighlightSegment> {
+  const segments: Array<HighlightSegment> = [];
   let lastIndex = 0;
 
   for (const matchResult of matches) {
-    result += value.slice(lastIndex, matchResult.index);
-    const matchText = value.slice(matchResult.index, matchResult.index + matchResult.length);
-    result += `<span class="highlight">${matchText}</span>`;
+    if (matchResult.index > lastIndex) {
+      segments.push({ text: value.slice(lastIndex, matchResult.index), match: false });
+    }
+    segments.push({ text: value.slice(matchResult.index, matchResult.index + matchResult.length), match: true });
     lastIndex = matchResult.index + matchResult.length;
   }
-  result += value.slice(lastIndex);
-  return result;
+  if (lastIndex < value.length) {
+    segments.push({ text: value.slice(lastIndex), match: false });
+  }
+  return segments;
 }
+
+export const SearchInternals = {
+  match,
+  highlight,
+};
 
 export async function* fileSearch(
   workspaceHandle: WorkspaceHandle,
@@ -67,12 +77,11 @@ export async function* fileSearch(
   pattern: string,
   signal: AbortSignal,
 ): AsyncGenerator<SearchResult> {
-  const rootSanitized = sanitize(root);
-  const rootResult = match(pattern, rootSanitized);
-  const stack: Array<{ path: FsPath; highlightedParent?: string }> = [
+  const rootResult = match(pattern, root);
+  const stack: Array<{ path: FsPath; highlightedParent?: Array<HighlightSegment> }> = [
     {
       path: root,
-      highlightedParent: rootResult.length ? highlight(rootSanitized, rootResult) : undefined,
+      highlightedParent: rootResult.length ? highlight(root, rootResult) : undefined,
     },
   ];
 
@@ -88,8 +97,7 @@ export async function* fileSearch(
       continue;
     }
     for (const entry of statsResult.value) {
-      const sanitized = sanitize(entry.name);
-      const result = match(pattern, sanitized);
+      const result = match(pattern, entry.name);
 
       if (result.length) {
         yield {
@@ -98,7 +106,7 @@ export async function* fileSearch(
           stats: entry,
           parent: path,
           titleMatch: true,
-          highlightedName: highlight(sanitized, result),
+          highlightedName: highlight(entry.name, result),
           highlightedPath: highlightedParent,
         };
       } else if (highlightedParent) {
@@ -113,11 +121,10 @@ export async function* fileSearch(
         };
       }
       if (!entry.isFile()) {
-        const pathSanitized = sanitize(entry.path);
-        const pathResult = match(pattern, pathSanitized);
+        const pathResult = match(pattern, entry.path);
         stack.push({
           path: entry.path,
-          highlightedParent: pathResult.length ? highlight(pathSanitized, pathResult) : undefined,
+          highlightedParent: pathResult.length ? highlight(entry.path, pathResult) : undefined,
         });
       }
 
