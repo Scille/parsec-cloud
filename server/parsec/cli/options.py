@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import asyncio
 import sys
-from collections import defaultdict
-from collections.abc import Callable, Coroutine, Generator, Iterable
+from collections.abc import Callable, Coroutine, Generator
 from contextlib import contextmanager
 from functools import wraps
-from itertools import count
 from typing import (
     Any,
     Concatenate,
@@ -27,9 +25,6 @@ from parsec.config import (
     MockedDatabaseConfig,
     PostgreSQLBlockStoreConfig,
     PostgreSQLDatabaseConfig,
-    RAID0BlockStoreConfig,
-    RAID1BlockStoreConfig,
-    RAID5BlockStoreConfig,
     S3BlockStoreConfig,
     SWIFTBlockStoreConfig,
 )
@@ -455,66 +450,14 @@ def _parse_blockstore_param(value: str) -> BaseBlockStoreConfig:
             raise click.BadParameter(f"Invalid blockstore type `{parts[0]}`")
 
 
-def _parse_blockstore_params(raw_params: Iterable[str]) -> BaseBlockStoreConfig:
-    raid_configs = defaultdict(list)
-    for raw_param in raw_params:
-        raid_mode: str | None
-        raid_node: int | None
-        raw_param_parts = raw_param.split(":", 2)
-        if raw_param_parts[0].upper() in ("RAID0", "RAID1", "RAID5") and len(raw_param_parts) == 3:
-            raid_mode, raw_raid_node, node_param = raw_param_parts
-            try:
-                raid_node = int(raw_raid_node)
-            except ValueError:
-                raise click.BadParameter(f"Invalid node index `{raw_raid_node}` (must be integer)")
-        else:
-            raid_mode = raid_node = None
-            node_param = raw_param
-        raid_configs[raid_mode].append((raid_node, node_param))
-
-    if len(raid_configs) != 1:
-        config_types = [k or v[0][1] for k, v in raid_configs.items()]
-        raise click.BadParameter(
-            f"Multiple blockstore config with different types: {'/'.join(config_types)}"
-        )
-
-    raid_mode, raid_params = next(iter(raid_configs.items()))
-    if not raid_mode:
-        if len(raid_params) == 1:
-            return _parse_blockstore_param(raid_params[0][1])
-        else:
-            raise click.BadParameter("Multiple blockstore configs only available for RAID mode")
-
-    blockstores = []
-    for x in count(0):
-        if x == len(raid_params):
-            break
-
-        x_node_params = [node_param for raid_node, node_param in raid_params if raid_node == x]
-        if len(x_node_params) == 0:
-            raise click.BadParameter(f"Missing node index `{x}` in RAID config")
-        elif len(x_node_params) > 1:
-            raise click.BadParameter(f"Multiple configuration for node index `{x}` in RAID config")
-        blockstores.append(_parse_blockstore_param(x_node_params[0]))
-
-    if raid_mode.upper() == "RAID0":
-        return RAID0BlockStoreConfig(blockstores=blockstores)
-    elif raid_mode.upper() == "RAID1":
-        return RAID1BlockStoreConfig(blockstores=blockstores)
-    elif raid_mode.upper() == "RAID5":
-        return RAID5BlockStoreConfig(blockstores=blockstores)
-    else:
-        raise click.BadParameter(f"Invalid multi blockstore mode `{raid_mode}`")
-
-
 def blockstore_server_options[**P, T](fn: Callable[P, T]) -> Callable[P, T]:
     decorators = [
         click.option(
             "--blockstore",
             "-b",
             required=True,
-            multiple=True,
-            callback=lambda _ctx, _param, value: _parse_blockstore_params(value),
+            type=str,
+            callback=lambda _ctx, _param, value: _parse_blockstore_param(value),
             envvar="PARSEC_BLOCKSTORE",
             show_envvar=True,
             metavar="CONFIG",
@@ -530,13 +473,6 @@ Allowed values:
 Note endpoint_url/auth_url are considered as https by default (e.g.
 `s3:foo.com:[...]` -> https://foo.com).
 Escaping must be used to provide a custom scheme (e.g. `s3:http\\://foo.com:[...]`).
-
-On top of that, multiple blockstore configurations can be provided to form a
-RAID0/1/5 cluster.
-
-Each configuration must be provided with the form
-`<raid_type>:<node>:<config>` with `<raid_type>` RAID0/RAID1/RAID5, `<node>` a
-integer and `<config>` the MOCKED/POSTGRESQL/S3/SWIFT config.
 """,
         )
     ]

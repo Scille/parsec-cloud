@@ -10,7 +10,6 @@ Parsec is compatible with different object storage solutions, including:
 
 - `OpenStack Swift <https://docs.openstack.org/swift/latest/>`_
 - `Amazon S3 <https://aws.amazon.com/s3/>`_ or any S3-compatible storage such as `Outscale's OOS <https://docs.outscale.com/en/userguide/OUTSCALE-Object-Storage-OOS.html>`_ (most storage providers offer S3-compatible APIs)
-- A RAID configuration combining multiple storages
 
 The most common deployment approach is to use an S3-compatible storage.
 

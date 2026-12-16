@@ -151,7 +151,7 @@ class DevOption(click.Option):
                 ("server_addr", server_addr),
                 ("email_sender", "no-reply@parsec.com"),
                 ("email_host", "MOCKED"),
-                ("blockstore", ("MOCKED",)),
+                ("blockstore", "MOCKED"),
                 ("administration_token", "s3cr3t"),
                 ("fake_account_password_algorithm_seed", "F4k3"),
                 ("cors_allow_origins", ("*",)),
