@@ -11,39 +11,39 @@
       :items-after-collapse="itemsAfterCollapse"
     >
       <ion-breadcrumb
-        v-for="path in pathNodes"
-        :path="path"
+        v-for="(node, index) in nodes"
+        :path="node"
         class="breadcrumb-element"
-        :key="path.id"
+        :key="index"
         ref="breadcrumb"
       >
         <div
-          @click="$emit('change', path)"
+          @click="$emit('change', node)"
           class="breadcrumb-item-content"
         >
           <ion-icon
             class="main-icon"
-            v-if="path.icon"
-            :icon="path.icon"
+            v-if="node.icon"
+            :icon="node.icon"
           />
           <div
             class="breadcrumb-text"
-            v-if="path.display || path.title"
+            v-if="node.title"
           >
-            {{ path.display ? path.display : $msTranslate(path.title) }}
+            {{ $msTranslate(node.title) }}
           </div>
         </div>
       </ion-breadcrumb>
     </ion-breadcrumbs>
     <div
-      v-if="isSmallDisplay && props.pathNodes.length > 0"
+      v-if="isSmallDisplay && props.nodes.length > 0"
       class="breadcrumb-file-mobile"
-      :class="{ is_browsing: props.pathNodes.length > (fromHeaderPage ? 2 : 1) }"
-      @click="props.pathNodes.length > (fromHeaderPage ? 2 : 1) ? openPopover($event) : null"
+      :class="{ is_browsing: props.nodes.length > (fromHeaderPage ? 2 : 1) }"
+      @click="props.nodes.length > (fromHeaderPage ? 2 : 1) ? openPopover($event) : null"
     >
-      <ion-text class="breadcrumb-file-mobile__title">{{ currentFolderName }}</ion-text>
+      <ion-text class="breadcrumb-file-mobile__title">{{ $msTranslate(currentFolderName) }}</ion-text>
       <ion-icon
-        v-if="props.pathNodes.length > (fromHeaderPage ? 2 : 1)"
+        v-if="props.nodes.length > (fromHeaderPage ? 2 : 1)"
         class="breadcrumb-file-mobile__icon"
         :icon="chevronDown"
       />
@@ -52,8 +52,8 @@
       fill="clear"
       size="small"
       class="copy-path-button color-secondary"
-      v-if="pathNodes.length > 1"
-      :callback="onCopyPath"
+      v-if="nodes.length > 1 && props.onCopy"
+      :callback="onCopyClicked"
       :normal-state="{ text: '', icon: copy }"
       :success-state="{ text: '', icon: checkmark }"
       :failure-state="{ text: '', icon: closeCircle }"
@@ -62,37 +62,31 @@
 </template>
 
 <script lang="ts">
-export interface RouterPathNode {
-  id: number;
-  display?: string;
-  title?: Translatable;
+export interface BreadcrumbNode<T = unknown> {
+  title: Translatable;
   icon?: string;
   popoverIcon?: string;
-  route: Routes;
-  params?: object;
-  query?: Query;
+  data: T;
 }
 </script>
 
-<script setup lang="ts">
+<script setup lang="ts" generic="T">
 import HeaderBreadcrumbPopover from '@/components/header/HeaderBreadcrumbPopover.vue';
-import { WorkspaceName } from '@/parsec';
-import { Query, Routes } from '@/router';
 import { IonBreadcrumb, IonBreadcrumbs, IonIcon, IonText, popoverController } from '@ionic/vue';
 import { checkmark, chevronDown, closeCircle, copy } from 'ionicons/icons';
-import { Clipboard, MsFeedbackButton, Translatable, useWindowSize } from 'megashark-lib';
-import { computed, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { MsFeedbackButton, Translatable, useWindowSize } from 'megashark-lib';
+import { computed, ComputedRef, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 const props = withDefaults(
   defineProps<{
-    workspaceName: WorkspaceName;
-    pathNodes: RouterPathNode[];
+    rootName: Translatable;
+    nodes: Array<BreadcrumbNode<T>>;
     itemsBeforeCollapse?: number;
     itemsAfterCollapse?: number;
     maxShown?: number;
     fromHeaderPage?: boolean;
     availableWidth?: number;
-    showParentNode?: boolean;
+    onCopy?: (node: BreadcrumbNode<T>) => Promise<boolean>;
   }>(),
   {
     itemsBeforeCollapse: 2,
@@ -100,7 +94,7 @@ const props = withDefaults(
     maxShown: 3,
     fromHeaderPage: false,
     availableWidth: 0,
-    showParentNode: true,
+    onCopy: undefined,
   },
 );
 
@@ -113,14 +107,14 @@ const watchWindowWidthCancel = watch(windowWidth, () => {
 });
 
 const watchNodeSizeCancel = watch(
-  () => props.pathNodes.length,
+  () => props.nodes.length,
   () => {
     setBreadcrumbWidth();
   },
 );
 
 const emits = defineEmits<{
-  (e: 'change', node: RouterPathNode): void;
+  (e: 'change', node: BreadcrumbNode<T>): void;
 }>();
 
 onMounted(() => {
@@ -132,41 +126,41 @@ onUnmounted(() => {
   watchNodeSizeCancel();
 });
 
-const currentFolderName = computed(() => {
-  if (props.pathNodes.length === 0) {
+const currentFolderName: ComputedRef<Translatable> = computed(() => {
+  if (props.nodes.length === 0) {
     return '';
   }
 
-  if (props.pathNodes.length === 1) {
-    return props.workspaceName;
+  if (props.nodes.length === 1) {
+    return props.rootName;
   }
 
-  const lastNode = props.pathNodes[props.pathNodes.length - 1];
-  return lastNode.display || props.workspaceName;
+  const lastNode = props.nodes[props.nodes.length - 1];
+  return lastNode.title;
 });
 
-async function onCopyPath(): Promise<boolean | undefined> {
-  if (props.pathNodes.length <= 1) {
-    return;
+async function onCopyClicked(): Promise<boolean | undefined> {
+  const lastNode = props.nodes.at(-1);
+  if (!lastNode || !props.onCopy) {
+    return false;
   }
-  const path = `${props.workspaceName}:${props.pathNodes[props.pathNodes.length - 1].query?.documentPath}`;
-  return await Clipboard.writeText(path);
+  return await props.onCopy(lastNode);
 }
 
 function setBreadcrumbWidth(): void {
   if (props.availableWidth > 0 && breadcrumbRef.value) {
-    let visibleNodes = Math.min(props.pathNodes.length, props.maxShown);
+    let visibleNodes = Math.min(props.nodes.length, props.maxShown);
     let breadcrumbWidth = props.availableWidth - 1;
 
-    if (props.pathNodes.length > props.maxShown || (isSmallDisplay.value && props.pathNodes.length !== 1)) {
+    if (props.nodes.length > props.maxShown || (isSmallDisplay.value && props.nodes.length !== 1)) {
       // Deduce collapsed element or popover button width if present
       breadcrumbWidth -= props.fromHeaderPage && isLargeDisplay.value ? 4.125 : 5.375;
     }
 
     if (isLargeDisplay.value) {
-      if (props.pathNodes.length <= props.maxShown) {
+      if (props.nodes.length <= props.maxShown) {
         // Deduce separator(s) width if present, 1.25 rem / separator
-        breadcrumbWidth -= props.fromHeaderPage || props.pathNodes.length === 2 ? 1.25 : 2.5;
+        breadcrumbWidth -= props.fromHeaderPage || props.nodes.length === 2 ? 1.25 : 2.5;
       }
       if (props.fromHeaderPage) {
         // First element is static in headerpage, we deduce its 2.4rem width
@@ -180,11 +174,11 @@ function setBreadcrumbWidth(): void {
   }
 }
 
-function getCollapsedItems(): Array<RouterPathNode> {
+function getCollapsedItems(): Array<BreadcrumbNode<T>> {
   if (isLargeDisplay.value) {
-    return props.pathNodes.slice(props.itemsBeforeCollapse, props.itemsBeforeCollapse + props.pathNodes.length - props.maxShown);
+    return props.nodes.slice(props.itemsBeforeCollapse, props.itemsBeforeCollapse + props.nodes.length - props.maxShown);
   }
-  return props.pathNodes.slice(0, props.pathNodes.length - 1);
+  return props.nodes.slice(0, props.nodes.length - 1);
 }
 
 async function openPopover(event: Event): Promise<void> {

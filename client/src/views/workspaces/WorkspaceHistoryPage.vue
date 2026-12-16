@@ -70,8 +70,8 @@
               </div>
               <header-breadcrumbs
                 v-if="workspaceInfo && isLargeDisplay"
-                :workspace-name="workspaceInfo.name"
-                :path-nodes="headerPath"
+                :root-name="I18n.valueAsTranslatable(workspaceInfo.name)"
+                :nodes="breadcrumbNodes"
                 @change="onPathChange"
                 class="navigation-breadcrumb"
                 :items-before-collapse="1"
@@ -126,14 +126,14 @@
             v-if="isSmallDisplay"
           >
             <ms-image
-              v-show="pathLength > 1"
+              v-show="breadcrumbNodes.length > 1"
               :image="Folder"
               class="current-folder__icon"
             />
             <header-breadcrumbs
               v-if="workspaceInfo"
-              :workspace-name="workspaceInfo.name"
-              :path-nodes="headerPath"
+              :root-name="I18n.valueAsTranslatable(workspaceInfo.name)"
+              :nodes="breadcrumbNodes"
               @change="onPathChange"
               class="navigation-breadcrumb"
               :from-header-page="false"
@@ -194,7 +194,7 @@
 <script setup lang="ts">
 import { pxToRem } from '@/common/utils';
 import { HistoryFileListItem, WorkspaceHistoryEntryCollection, WorkspaceHistoryEntryModel } from '@/components/files';
-import HeaderBreadcrumbs, { RouterPathNode } from '@/components/header/HeaderBreadcrumbs.vue';
+import HeaderBreadcrumbs, { BreadcrumbNode } from '@/components/header/HeaderBreadcrumbs.vue';
 import { SortProperty } from '@/components/users';
 import { EntryName, FsPath, getWorkspaceInfo, Path, WorkspaceHistory, WorkspaceInfo, WorkspaceRole } from '@/parsec';
 import { currentRouteIs, getCurrentRouteQuery, getDocumentPath, getWorkspaceHandle, Routes, watchRoute } from '@/router';
@@ -213,8 +213,7 @@ const selectedDateTime = ref(DateTime.now().toJSDate());
 const backStack: FsPath[] = [];
 const forwardStack: FsPath[] = [];
 const currentPath: Ref<FsPath> = ref('/');
-const headerPath: Ref<RouterPathNode[]> = ref([]);
-const pathLength = ref(0);
+const breadcrumbNodes: Ref<BreadcrumbNode<string>[]> = ref([]);
 const breadcrumbsWidth = ref(0);
 const folderContainerRef = useTemplateRef<HTMLDivElement>('folderContainer');
 const headerButtonsRef = useTemplateRef<HTMLDivElement>('headerButtons');
@@ -248,7 +247,7 @@ const someSelected = computed(() => {
   return entries.value.selectedCount() > 0;
 });
 
-const topbarWidthWatchCancel = watch([windowWidth, pathLength], () => {
+const topbarWidthWatchCancel = watch([windowWidth, breadcrumbNodes], () => {
   if (folderContainerRef.value?.clientWidth && headerButtonsRef.value?.offsetWidth && topbarRightRef.value?.offsetWidth) {
     breadcrumbsWidth.value =
       pxToRem(folderContainerRef.value?.clientWidth - headerButtonsRef.value?.offsetWidth - topbarRightRef.value?.offsetWidth) - 2;
@@ -352,26 +351,20 @@ async function listCurrentPath(): Promise<void> {
     }
 
     let path = '/';
-    headerPath.value = [];
-    headerPath.value.push({
-      id: 0,
-      display: workspaceInfo.value.name,
-      route: Routes.History,
+    const nodes: BreadcrumbNode<string>[] = [];
+    nodes.push({
+      title: I18n.valueAsTranslatable(workspaceInfo.value.name),
       popoverIcon: home,
-      query: { documentPath: path },
+      data: path,
     });
-    let id = 1;
     for (const breadcrumb of breadcrumbs) {
       path = await Path.join(path, breadcrumb);
-      headerPath.value.push({
-        id: id,
-        display: breadcrumb === '/' ? '' : breadcrumb,
-        route: Routes.History,
-        query: { documentPath: path },
+      nodes.push({
+        title: I18n.valueAsTranslatable(breadcrumb === '/' ? '' : breadcrumb),
+        data: path,
       });
-      id += 1;
     }
-    pathLength.value = headerPath.value.length;
+    breadcrumbNodes.value = nodes;
   } finally {
     querying.value = false;
     if (history.isStarted()) {
@@ -404,13 +397,11 @@ async function back(): Promise<void> {
   await listCurrentPath();
 }
 
-async function onPathChange(node: RouterPathNode): Promise<void> {
+async function onPathChange(node: BreadcrumbNode<string>): Promise<void> {
   forwardStack.splice(0, forwardStack.length);
   selectEntry.value = '';
-  if (node.query && node.query.documentPath) {
-    currentPath.value = node.query.documentPath;
-    await listCurrentPath();
-  }
+  currentPath.value = node.data;
+  await listCurrentPath();
 }
 
 async function onEntryClicked(entry: WorkspaceHistoryEntryModel): Promise<void> {

@@ -1,6 +1,6 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
 
-import HeaderBreadcrumbs, { RouterPathNode } from '@/components/header/HeaderBreadcrumbs.vue';
+import HeaderBreadcrumbs, { BreadcrumbNode } from '@/components/header/HeaderBreadcrumbs.vue';
 import { Routes } from '@/router';
 import { getDefaultProvideConfig, resetRoutesCalled } from '@tests/component/support/mocks';
 import { mount } from '@vue/test-utils';
@@ -12,33 +12,36 @@ describe('Header breadcrumbs', () => {
   });
 
   it('Display current device', () => {
-    const NODES: RouterPathNode[] = [
+    const NODES: BreadcrumbNode[] = [
       {
-        id: 1,
-        display: 'First Node',
-        route: Routes.Workspaces,
-        params: { param1: 1 },
-        query: { openInvite: true },
+        title: 'First Node',
+        data: {
+          route: Routes.Workspaces,
+          params: { param1: 1 },
+          query: { openInvite: true },
+        },
       },
       {
-        id: 2,
-        display: 'Second Node',
-        route: Routes.Documents,
-        params: { param2: 2 },
-        query: { openInvite: true },
+        title: 'Second Node',
+        data: {
+          route: Routes.Documents,
+          params: { param2: 2 },
+          query: { openInvite: true },
+        },
       },
       {
-        id: 3,
-        display: 'Third Node',
-        route: Routes.Documents,
-        params: { param3: 3 },
-        query: { openInvite: true },
+        title: 'Third Node',
+        data: {
+          route: Routes.Documents,
+          params: { param3: 3 },
+          query: { openInvite: true },
+        },
       },
     ];
     const wrapper = mount(HeaderBreadcrumbs, {
       props: {
-        workspaceName: 'My Workspace',
-        pathNodes: NODES,
+        rootName: 'My Workspace',
+        nodes: NODES,
       },
       global: {
         provide: getDefaultProvideConfig(),
