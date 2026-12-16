@@ -1,5 +1,7 @@
 # Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
 
+# cspell: words textfmts pygments
+
 import base64
 import dataclasses as dt
 import hashlib
@@ -46,9 +48,10 @@ def with_mock_webhook(backend: Backend) -> MockWebhook:
     events = []
 
     async def handler(req: httpx.Request) -> httpx.Response:
+        body = await req.aread()
+        dump_http_request(req, body)
         raw_signature: str | None = req.headers.get("Webhook-Signature", None)
         signature = raw_signature.encode() if raw_signature else None
-        body = await req.aread()
         event = WebhookEvent(url=req.url, signature=signature, payload=json.loads(body))
         if signature:
             event.signature_is_valid, event.signature_timestamp = verify_signature(
@@ -61,6 +64,19 @@ def with_mock_webhook(backend: Backend) -> MockWebhook:
     backend.webhooks._http_client = httpx.AsyncClient(transport=mocked_transport)
 
     return MockWebhook(mocked_transport, events)
+
+
+def dump_http_request(req: httpx.Request, body: bytes):
+    """
+    Print the request in HTTP wire format.
+
+    Parseable by `pygments.lexers.textfmts.HttpLexer`, e.g. when using the `http` code block in pytest output
+    """
+    print(f"{req.method} {req.url.raw_path.decode()} HTTP/1.1")
+    for header, value in req.headers.items():
+        print(f"{header}: {value}")
+    print()
+    print(body.decode())
 
 
 type VerifySignatureRes = tuple[Literal[False], Literal[None]] | tuple[bool, DateTime]

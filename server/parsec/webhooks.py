@@ -424,7 +424,7 @@ def generate_signature_header(secret_key: bytes, now: DateTime, body: bytes) -> 
     timestamp: int = now.as_timestamp_micros()
     to_sign = f"{timestamp}".encode() + b"." + body
     signature = hmac.digest(secret_key, to_sign, hashlib.sha256)
-    return f"t={timestamp},HMAC-SHA256=" + base64.b64encode(signature).decode()
+    return f"t={timestamp},HMAC-SHA256={base64.b64encode(signature).decode()}"
 
 
 class MockedWebhooksComponent(WebhooksComponent):

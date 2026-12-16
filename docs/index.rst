@@ -52,6 +52,7 @@ You can also use the search function in the top left corner.
     hosting/sequester/index
     hosting/openbao/index
     hosting/custom-branding
+    hosting/webhook
     hosting/install-cli
 
 .. toctree::
