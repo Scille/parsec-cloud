@@ -17,6 +17,7 @@ import {
   ClientShareWorkspaceError,
   ClientStartWorkspaceError,
   ConnectionHandle,
+  EditicsPersistDocumentOutcome,
   EntryID,
   FsPath,
   HumanHandle,
@@ -35,6 +36,7 @@ import {
   WorkspaceDecryptEditicsError,
   WorkspaceDecryptPathAddrError,
   WorkspaceEditicsGenerateAuthTokenError,
+  WorkspaceEditicsPersistDocumentError,
   WorkspaceEditicsPreparedDocumentSession,
   WorkspaceEditicsPreparedDocumentSessionError,
   WorkspaceEncryptEditicsError,
@@ -522,6 +524,18 @@ export async function editicsGenerateAuthToken(
   documentId: EntryID,
 ): Promise<Result<string, WorkspaceEditicsGenerateAuthTokenError>> {
   return await libparsec.workspaceEditicsGenerateAuthToken(workspaceHandle, documentId);
+}
+
+export async function editicsPersistDocument(
+  workspaceHandle: WorkspaceHandle,
+  entryId: EntryID,
+  // The `persistTime` of the `parsecAssignPersist` editics server event (as a luxon DateTime).
+  persistTime: DateTime,
+  content: Uint8Array,
+): Promise<Result<EditicsPersistDocumentOutcome, WorkspaceEditicsPersistDocumentError>> {
+  // The bindings expect the datetime as a number of seconds (see e.g. `setCurrentTime`
+  // in `src/parsec/history.ts` for the same convention).
+  return await libparsec.workspaceEditicsPersistDocument(workspaceHandle, entryId, persistTime.toSeconds() as any as DateTime, content);
 }
 
 export async function editicsPrepareDocumentSession(

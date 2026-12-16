@@ -114,6 +114,25 @@ export function trackEditicsSessionRequests(page: MsPage): () => number {
   return (): number => count;
 }
 
+// Tracks the persist rounds assigned to this tab by the editics server: each
+// assignment makes the editics host page send an `oo-rpc-persist` message to its
+// parent (i.e. this very page), which answers by calling libparsec's
+// `workspaceEditicsPersistDocument`. The editics server assigns each round to a
+// single participant, so in a multi-tab session only the assignee's count grows.
+// Returns a getter on the count seen so far (the listener must be installed
+// before the document is opened, the page is never reloaded afterwards).
+export async function trackPersistRequests(page: MsPage): Promise<() => Promise<number>> {
+  await page.evaluate(() => {
+    (window as any).__editicsPersistCount = 0;
+    window.addEventListener('message', (event: MessageEvent) => {
+      if ((event.data as any)?.command === 'oo-rpc-persist') {
+        (window as any).__editicsPersistCount += 1;
+      }
+    });
+  });
+  return async (): Promise<number> => await page.evaluate(() => (window as any).__editicsPersistCount);
+}
+
 // Asserts the error UI shown by the file editor (see `FileEditor.vue`) when
 // the document cannot be opened, kept as-is, or the session was closed by the
 // editics server (e.g. in collaborative mode when the user lost access to the
@@ -222,4 +241,59 @@ export async function mockWrongEditicsInstance(context: BrowserContext): Promise
       });
     },
   );
+}
+
+// Answers every editics session request with the `422 UnsupportedApiVersion`
+// refusal the server sends when the client speaks a version of the editics
+// protocol it does not support (a major version bump, see
+// `_editics_auth_or_abort` in `server/parsec/asgi/editics.py`): the client is
+// expected to offer to reopen the document in offline mode instead of the
+// generic error screen.
+export async function mockIncompatibleEditicsApiVersion(context: BrowserContext): Promise<void> {
+  await context.route(
+    (url) => url.pathname.includes('/authenticated/') && url.pathname.includes('/editics/'),
+    async (route) => {
+      // Same body and headers as the `UnsupportedApiVersion` abort in
+      // `server/parsec/asgi/editics.py` (a major version ahead of the
+      // client's own `EDITICS_API_VERSION`)
+      await route.fulfill({
+        status: 422,
+        contentType: 'application/json',
+        headers: { 'Supported-Api-Versions': '2.0' },
+        body: JSON.stringify({ detail: { detail: 'Unsupported api version' } }),
+      });
+    },
+  );
+}
+
+// Simulates the editics server being temporarily unavailable: the first
+// `failCount` requests on the given editics session route (the same ones as
+// `trackEditicsSessionRequests`, selecting e.g. 'send' or 'initial_content')
+// are answered with a 503 Service Unavailable, as an overloaded or restarting
+// editics server (or the reverse proxy in front of it) would; the following
+// ones are let through to the actual editics server, as if it had recovered.
+// Returns a getter on the number of requests answered with a 503 so far.
+export async function mockEditicsUnavailable(
+  context: BrowserContext,
+  routeSuffix: '/send' | '/initial_content' | '/listen',
+  failCount: number,
+): Promise<() => number> {
+  let unavailable = 0;
+  await context.route(
+    (url) => url.pathname.includes('/authenticated/') && url.pathname.includes('/editics/') && url.pathname.endsWith(routeSuffix),
+    async (route) => {
+      if (unavailable < failCount) {
+        unavailable += 1;
+        await route.fulfill({
+          status: 503,
+          contentType: 'text/plain',
+          body: '',
+        });
+      } else {
+        // The editics server is available again: let the request through
+        await route.fallback();
+      }
+    },
+  );
+  return (): number => unavailable;
 }

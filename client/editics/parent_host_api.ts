@@ -15,7 +15,7 @@ import { DeviceID, VlobID } from '@/plugins/libparsec';
 //   Each request below has a matching `EditicsRpc*Reply` interface describing
 //   that payload, with its fields set on success and `error` otherwise.
 
-export type EditicsDocumentTypes = 'word' | 'cell' | 'slide' | 'pdf';
+export type EditicsDocumentTypes = 'word' | 'cell' | 'slide';
 export type EditicsOpenModes = 'view' | 'edit';
 
 export interface EditicsCollaborativeOptions {
@@ -57,12 +57,33 @@ export interface EditicsOpenOptions {
 // Replied to `oo-rpc-save` by the parent, and to `oo-rpc-request-save` by the
 // host (the two save RPCs are distinct: the former actually persists a
 // document in the workspace, the latter asks the host to run a full save).
-// `nothingToSave` is only ever set by `oo-rpc-request-save`, when there was
-// nothing modified to write back.
 export interface EditicsRpcSaveReply {
   success: boolean;
   error?: string;
-  nothingToSave?: boolean;
+}
+
+// Replied to `oo-rpc-persist` by the parent, after the document has been persisted into the
+// workspace file (and synchronized with the server).
+// On failure:
+// - `notReady` is set when the parent cannot run the persist right now but the session is
+//   otherwise fine (e.g. the local overwrite of the workspace file timed out, see the
+//   `EntryIsBusy` error of `workspaceEditicsPersistDocument`): the host reports a `notReady`
+//   outcome to the editics server, which re-assigns the persist round (possibly to another
+//   participant) on its next monitor cycle.
+// - `handled` is set when the parent takes over: the workspace file has been
+//   deleted or has become confined, so it asks the user what to do and orders
+//   the session closed through `oo-rpc-close-session` once done.
+// - Otherwise the persist failed for an unexpected reason (offline, internal
+//   error...): the host reports the error to the parent and closes the session
+//   itself.
+// No `parsecPersistOutcome` editics client event is sent in any case: the editics server only
+// expects `success`/`notReady` outcomes, any other failure means the assignee leaves the document
+// session (see the editics protocol).
+export interface EditicsRpcPersistReply {
+  success: boolean;
+  notReady?: boolean;
+  handled?: boolean;
+  details?: string;
 }
 
 export interface EditicsRpcImageReply {
@@ -79,6 +100,20 @@ export interface EditicsRpcDocumentContentReply {
 export interface EditicsRpcConvertToPdfReply {
   data?: Uint8Array;
   error?: string;
+}
+
+// Replied to `oo-rpc-export-document` by the host, with the document's
+// current state converted back to the file's original office format.
+export interface EditicsRpcExportDocumentReply {
+  data?: Uint8Array;
+  error?: string;
+}
+
+// Replied to `oo-rpc-close-session` by the host, once the editics server has
+// been notified of the leave (`close` client event, collaborative mode only):
+// the parent tears the host page down right after.
+export interface EditicsRpcCloseSessionReply {
+  closed: boolean;
 }
 
 export interface EditicsRpcParticipantNameReply {
@@ -103,6 +138,13 @@ export interface EditicsRpcTokenReply {
   error?: string;
 }
 
+// The kind of an error reported by the editics host frame through
+// `oo-event-error`: `incompatible-server-version` when the editics server
+// speaks a version of the editics protocol this client cannot communicate
+// with (a major version bump, only a client/server update can fix it,
+// see `EDITICS_API_VERSION`), `generic` for anything else.
+export type EditicsErrorKind = 'generic' | 'incompatible-server-version';
+
 export type EditicsHostToParentMessage =
   // The host IFrame is ready to receive messages from the parent
   | { command: 'oo-event-host-ready' }
@@ -110,10 +152,18 @@ export type EditicsHostToParentMessage =
   | { command: 'oo-event-app-ready' }
   // The OnlyOffice editor has finished to load the document
   | { command: 'oo-event-document-ready' }
-  | { command: 'oo-event-error'; details: string }
-  // The editor's dirty state changed, so the parent can keep its save
-  // indicator up to date.
-  | { command: 'oo-event-save-state'; state: 'unsaved' | 'saved' }
+  | { command: 'oo-event-error'; details: string; kind: EditicsErrorKind }
+  // The editor's save state changed, so the parent can keep its save
+  // indicator up to date. Both modes report the same lifecycle: 'unsaved'
+  // when the document has changes that are not saved yet, 'saving' while a
+  // save is in flight, 'saved' once everything is saved, 'error' when the
+  // last save failed (the next change reports 'unsaved' again).
+  // - Offline mode: the states come from the editor's own dirty state and
+  //   its manual saves.
+  // - Collaborative mode: the states are driven by the persist rounds
+  //   instead (the editor's own dirty state is not a valid indicator there,
+  //   as its changes are flushed to the session continuously).
+  | { command: 'oo-event-save-state'; state: 'unsaved' | 'saving' | 'saved' | 'error' }
   // The user clicked on a "From URL" import button of the editor: this is not
   // supported, the parent should inform the user.
   | { command: 'oo-event-import-from-url-unavailable' }
@@ -122,9 +172,14 @@ export type EditicsHostToParentMessage =
   // workspace.
   // Replied with `EditicsRpcSaveReply`.
   | { command: 'oo-rpc-save'; data: Uint8Array }
-  // The user wants to insert an image into the document: the parent should
-  // display a file picker, load the selected file and return its content.
-  // Replied with `EditicsRpcImageReply`.
+  // Collaborative mode only: the editics server assigned us a workspace persist
+  // (`parsecAssignPersist` server event), the host converted the document back to its original
+  // office format and asks the parent to persist it in the workspace (through the dedicated
+  // libparsec method, marking the manifest with the `FileContentOrigin::Editics` origin). Replied
+  // with `EditicsRpcPersistReply`.
+  | { command: 'oo-rpc-persist'; persistTime: number; data: Uint8Array }
+  // The user wants to insert an image into the document: the parent should display a file picker,
+  // load the selected file and return its content. Replied with `EditicsRpcImageReply`.
   | { command: 'oo-rpc-insert-image' }
   // Replied with `EditicsRpcParticipantNameReply`.
   | { command: 'oo-rpc-get-participant-name'; deviceId: DeviceID }
@@ -151,4 +206,15 @@ export type EditicsParentToHostMessage =
   // The parent asks the host to export the document's current state (saved
   // or not) to PDF.
   // Replied with `EditicsRpcConvertToPdfReply`.
-  | { command: 'oo-rpc-convert-to-pdf' };
+  | { command: 'oo-rpc-convert-to-pdf' }
+  // The parent asks for the document's current state, converted back to the
+  // file's original office format (e.g. to save it to a new workspace location
+  // after the original file has been deleted).
+  // Replied with `EditicsRpcExportDocumentReply`.
+  | { command: 'oo-rpc-export-document' }
+  // The parent decided the session must end (e.g. the workspace file has
+  // been deleted or has become confined): the host notifies the editics server
+  // of the leave (collaborative mode only) and replies, after what the parent
+  // navigates away and tears the host page down.
+  // Replied with `EditicsRpcCloseSessionReply`.
+  | { command: 'oo-rpc-close-session' };

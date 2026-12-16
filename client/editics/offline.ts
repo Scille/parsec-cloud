@@ -12,8 +12,17 @@
 // the Parsec workspace (see the `oo-rpc-save` message).
 
 import type OO from 'onlyoffice-editor';
-import { openEditor, postToParent, prepareDocumentContent, requestParentDocumentContent } from './common';
-import type { EditicsOpenOptions } from './parent_host_api';
+import type { EditicsModeController } from './common';
+import {
+  convertFromNativeFormat,
+  getApi,
+  isDocumentModified,
+  postToParent,
+  prepareDocumentContent,
+  requestParentDocumentContent,
+  rpcToParent,
+} from './common';
+import type { EditicsOpenOptions, EditicsRpcSaveReply } from './parent_host_api';
 
 // --- OfflineMockServer -----------------------------------------------------
 
@@ -87,7 +96,7 @@ class OfflineMockServer implements OO.MockServer {
           (bin: Uint8Array) => this.editor.loadBinary(bin),
           (err: Error) => {
             console.error('Error while loading the document', err);
-            postToParent({ command: 'oo-event-error', details: `Error while loading the document: ${err}` });
+            postToParent({ command: 'oo-event-error', details: `Error while loading the document: ${err}`, kind: 'generic' });
           },
         );
         this.documentContentLoading = undefined;
@@ -171,102 +180,150 @@ class OfflineMockServer implements OO.MockServer {
         }
         break;
 
-      case 'openDocument':
-        console.log('openDocument', msg);
-        // cspell: ignore imgurls
-        if (msg.message.c === 'imgurls') {
-          // e.g.:
-          // {
-          //   "type": "openDocument",
-          //   "message": {
-          //     "id": "778b08ca879aa0da2fed",
-          //     "c": "imgurls",
-          //     "userid": "a11cec00100000000000000000000000",
-          //     "saveindex": 18,
-          //     "data": [
-          //       "http://foo.com/bar/spam.png"
-          //     ]
-          //   }
-          // }
-
-          const urls = msg.message.data as string[];
-          if (urls.length !== 1) {
-            console.error('Expected a single URL in imgurls');
-          }
-          const url = urls[0];
-          const fileName = url.split('/').pop();
-          fetch(url).then(
-            async (success) => {
-              console.log('openDocument fetched ok', success);
-
-              if (!success.ok) {
-                this.editor.sendMessageToOO({
-                  type: 'documentOpen',
-                  status: 'ok', // Also "ok" when the original URL couldn't be fetched...
-                  data: {
-                    // @ts-expect-error
-                    error: 1,
-                    // TODO: how to pass the error message to the GUI ?
-                  },
-                } satisfies OO.OOServerEventDocumentOpen);
-                return;
-              }
-
-              const content = await success.blob();
-              this.editor.sendMessageToOO({
-                type: 'documentOpen',
-                status: 'ok', // Also "ok" when the original URL couldn't be fetched...
-                data: {
-                  // @ts-expect-error
-                  error: 0, // `0`: no error
-                  urls: [
-                    {
-                      url: URL.createObjectURL(content),
-                      path: `media/${fileName}`,
-                    },
-                  ],
-                },
-              } satisfies OO.OOServerEventDocumentOpen);
-            },
-
-            (error) => {
-              console.log('openDocument fetched error', error);
-              this.editor.sendMessageToOO({
-                type: 'documentOpen',
-                status: 'ok', // Also "ok" when the original URL couldn't be fetched...
-                data: {
-                  // @ts-expect-error
-                  error: 1,
-                  // TODO: how to pass the error message to the GUI ?
-                },
-              } satisfies OO.OOServerEventDocumentOpen);
-            },
-          );
-        }
-        break;
-
       default:
-        // Other message types (cursor, meta, authChangesAck, ...) are not
-        // relevant in single-user offline mode: ignore them.
+        // Other message types (cursor, meta, authChangesAck, openDocument,
+        // ...) are not relevant in single-user offline mode: ignore them.
         console.debug('ignored message', msg);
         break;
     }
   }
 }
 
-// --- open ---------------------------------------------------------------
+// --- OfflineMode -----------------------------------------------------------
 
-// `openDocument` is expected to be called only once since it loads OnlyOffice
-// scripts and set global variables (e.g. `window.APP`, `window.ooDocEditor`).
-export async function openDocument(options: EditicsOpenOptions): Promise<void> {
-  // Fetch the document's content from the parent and convert it to OnlyOffice's
-  // native format right away, so both run in parallel with the (slow)
-  // OnlyOffice scripts download and the editor's boot.
-  const documentContentLoading = (async () => {
-    const documentContent = await requestParentDocumentContent();
-    return prepareDocumentContent(options, documentContent);
-  })();
-  await openEditor(options, async (editor) => {
-    return new OfflineMockServer(editor, options.authorId, options.authorLabel, documentContentLoading);
-  });
+// The offline mode controller (see `EditicsModeController`): tracks the
+// editor's own dirty state to report the save state to the parent (the Parsec
+// topbar save indicator), and drives the manual saves (serialize the
+// document, ask the parent to write it back into the workspace, then
+// complete the editor's save handshake).
+export class OfflineMode implements EditicsModeController {
+  private options: EditicsOpenOptions;
+  // The last editor dirty state reported to the parent (see `notifySaveState`).
+  private lastModified = false;
+  // The polling fallback tracking the editor's dirty state (see `onDocumentReady`).
+  private saveIntervalId: ReturnType<typeof setInterval> | undefined;
+  // The manual save in flight (see `requestSave`): concurrent requests share it.
+  private pendingSave: Promise<EditicsRpcSaveReply> | undefined;
+  // Resolves `pendingSave` once the save settles (see `onEditorSaveBytes`).
+  private resolvePendingSave: ((reply: EditicsRpcSaveReply) => void) | undefined;
+
+  constructor(options: EditicsOpenOptions) {
+    this.options = options;
+  }
+
+  // The document's content is fetched from the parent and converted to
+  // OnlyOffice's native format right away, so both run in parallel with the
+  // (slow) OnlyOffice scripts download and the editor's boot.
+  createMockServer(editor: OO.DocEditor): Promise<OO.MockServer> {
+    const documentContentLoading = (async () => {
+      const documentContent = await requestParentDocumentContent();
+      return prepareDocumentContent(this.options, documentContent);
+    })();
+    return Promise.resolve(new OfflineMockServer(editor, this.options.authorId, this.options.authorLabel, documentContentLoading));
+  }
+
+  // Track the editor's own dirty state to report the save state to the
+  // parent. Only an editable document can become dirty: a viewer reports
+  // nothing (it has nothing to save anyway).
+  onDocumentReady(): void {
+    if (this.options.mode !== 'edit') {
+      return;
+    }
+    const api = getApi();
+    // Immediate updates where the editor fires the event. NB: not every
+    // build/path does (the cell editor in particular doesn't fire it when adding
+    // a worksheet), hence the polling fallback below.
+    if (api && typeof api.attachEvent === 'function') {
+      api.attachEvent('asc_onDocumentModifiedChanged', () => this.notifySaveState());
+    }
+    // Polling fallback: query the editor's own dirty state periodically.
+    // The topbar indicator is not latency-critical, 1s is plenty.
+    this.saveIntervalId = setInterval(() => this.notifySaveState(), 1000);
+  }
+
+  // The OnlyOffice editor called us with an export of the document (i.e. its
+  // native serialization, see `events.onSave` in `buildConfig`): convert it
+  // back to the file's original format and ask the parent window (the only
+  // side with access to libparsec) to persist it. Throws on error so the
+  // editor's save handshake knows the save failed.
+  async onEditorSaveBytes(binBytes: Uint8Array): Promise<void> {
+    postToParent({ command: 'oo-event-save-state', state: 'saving' });
+    let reply: EditicsRpcSaveReply;
+    try {
+      const documentContent = await convertFromNativeFormat(binBytes, this.options.documentName, this.options.documentExtension);
+      const result = await rpcToParent<EditicsRpcSaveReply>({ command: 'oo-rpc-save', data: documentContent });
+      reply =
+        result !== undefined && result.success === true ? { success: true } : { success: false, error: result?.error ?? 'save failed' };
+    } catch (e: unknown) {
+      reply = { success: false, error: String(e) };
+      this.settlePendingSave(reply);
+      postToParent({ command: 'oo-event-save-state', state: 'error' });
+      throw e;
+    }
+    this.settlePendingSave(reply);
+    postToParent({ command: 'oo-event-save-state', state: reply.success ? 'saved' : 'error' });
+    if (!reply.success) {
+      throw new Error(reply.error);
+    }
+  }
+
+  // Runs a full save: ask the editor to run its save flow (`asc_Save` ->
+  // serialize -> `onSave` -> parent write -> save handshake), with
+  // `onEditorSaveBytes` settling the returned promise. Concurrent requests
+  // share a single in-flight save.
+  requestSave(): Promise<EditicsRpcSaveReply> {
+    if (this.options.mode !== 'edit' || !isDocumentModified()) {
+      // Nothing editable/dirty: nothing to save.
+      return Promise.resolve({ success: true });
+    }
+    if (this.pendingSave !== undefined) {
+      // A save is already in flight: the concurrent callers all await the
+      // same save.
+      return this.pendingSave;
+    }
+    this.pendingSave = new Promise<EditicsRpcSaveReply>((resolve) => {
+      this.resolvePendingSave = resolve;
+    });
+    const pending = this.pendingSave;
+    // Clear the in-flight tracking once settled, so a later request starts
+    // a new save instead of sharing the completed one.
+    pending.finally(() => {
+      if (this.pendingSave === pending) {
+        this.pendingSave = undefined;
+      }
+    });
+    window.ooDocEditor?.save();
+    return pending;
+  }
+
+  close(): void {
+    if (this.saveIntervalId !== undefined) {
+      clearInterval(this.saveIntervalId);
+      this.saveIntervalId = undefined;
+    }
+  }
+
+  // Offline mode has no server to notify of the leave.
+  waitForClose(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  // Reports the editor's own dirty state to the parent (the Parsec topbar
+  // save indicator): nothing is emitted until the document actually needs
+  // attention, so a freshly opened document keeps its save indicator hidden.
+  private notifySaveState(): void {
+    const modified = isDocumentModified();
+    if (modified === this.lastModified) {
+      return;
+    }
+    this.lastModified = modified;
+    postToParent({ command: 'oo-event-save-state', state: modified ? 'unsaved' : 'saved' });
+  }
+
+  // Settles the ongoing manual save (if any, see `requestSave`).
+  private settlePendingSave(reply: EditicsRpcSaveReply): void {
+    const resolve = this.resolvePendingSave;
+    this.resolvePendingSave = undefined;
+    resolve?.(reply);
+  }
 }

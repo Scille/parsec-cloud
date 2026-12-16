@@ -342,6 +342,11 @@ async function loadFile(): Promise<boolean> {
     contentType: fileInfo.type,
     fileName: fileName,
     path: path,
+    entryId: stats.id,
+    // A file opened from the workspace history is never confined (confined
+    // files are a client-side synchronization concept, and the history is
+    // read-only anyway).
+    isConfined: !atTime && (stats as EntryStatFile).isConfined(),
     workspaceHandle: workspaceHandle,
     timestamp: atTime,
     size: stats.size,

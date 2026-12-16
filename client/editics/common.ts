@@ -6,6 +6,7 @@ import type {
   EditicsOpenOptions,
   EditicsRpcConvertToPdfReply,
   EditicsRpcDocumentContentReply,
+  EditicsRpcExportDocumentReply,
   EditicsRpcImageReply,
   EditicsRpcSaveReply,
 } from './parent_host_api';
@@ -46,36 +47,33 @@ export function postToParent(message: EditicsHostToParentMessage, transfer: Tran
 // `parent_host_api.ts`) and resolves with the payload it posts back on the
 // MessagePort transferred along with the message. The extra `transfer` list
 // can be used to hand over payload buffers instead of copying them (the port
-// is always transferred along with them).
-export function rpcToParent<T>(request: EditicsHostToParentMessage, transfer: Transferable[] = []): Promise<T> {
-  return new Promise((resolve) => {
+// is always transferred along with them). `timeoutMs` is a safety net for
+// the RPCs the host cannot wait on forever (e.g. the crypto requests, which
+// block the document opening or the editor event flow): the port is closed
+// and the promise rejected with `timeoutMessage` when the parent did not
+// answer in time.
+export function rpcToParent<T>(
+  request: EditicsHostToParentMessage,
+  options?: { transfer?: Transferable[]; timeoutMs?: number; timeoutMessage?: string },
+): Promise<T> {
+  return new Promise((resolve, reject) => {
     const channel = new MessageChannel();
+    const timeoutMs = options?.timeoutMs;
+    let timer: ReturnType<typeof setTimeout> | undefined = undefined;
+    if (timeoutMs !== undefined) {
+      timer = setTimeout((): void => {
+        channel.port1.close();
+        reject(new Error(options?.timeoutMessage ?? 'The parent did not reply in time'));
+      }, timeoutMs);
+    }
     channel.port1.onmessage = (ev: MessageEvent<T>): void => {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+      }
       channel.port1.close();
       resolve(ev.data);
     };
-    parentWindow.postMessage(request, PARENT_ORIGIN, [channel.port2, ...transfer]);
-  });
-}
-
-// Safety net for the RPCs the host cannot wait on forever (e.g. the crypto
-// requests, which block the document opening or the editor event flow):
-// rejects with `message` when the parent did not answer within `timeoutMs`.
-export function withRpcTimeout<T>(request: Promise<T>, timeoutMs: number, message: string): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const timer = setTimeout((): void => {
-      reject(new Error(message));
-    }, timeoutMs);
-    request.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (error) => {
-        clearTimeout(timer);
-        reject(error);
-      },
-    );
+    parentWindow.postMessage(request, PARENT_ORIGIN, [channel.port2, ...(options?.transfer ?? [])]);
   });
 }
 
@@ -330,16 +328,6 @@ function getMediaUrl(name: string): string {
   return url;
 }
 
-// The subset of the editor iframe's window we need to register media URLs
-// (see `registerMediaUrl`).
-interface EditorWindowWithUrlMaps {
-  AscCommon?: {
-    g_oDocumentUrls?: {
-      addImageUrl?: (name: string, url: string) => void;
-    };
-  };
-}
-
 // Registers a media blob URL in the editor's URL maps (`g_oDocumentUrls`):
 // the editor uses them to resolve media names into loadable URLs and, the
 // other way around, to map an image URL back to its media name when
@@ -348,9 +336,7 @@ interface EditorWindowWithUrlMaps {
 // This mirrors what the reference CryptPad integration does when serving
 // an image.
 function registerMediaUrl(key: string, url: string): void {
-  const editorFrame = document.querySelector('iframe[name="frameEditor"]') as HTMLIFrameElement | null;
-  const editorWindow = editorFrame?.contentWindow as EditorWindowWithUrlMaps | undefined;
-  editorWindow?.AscCommon?.g_oDocumentUrls?.addImageUrl?.(key, url);
+  getEditorWindow()?.AscCommon?.g_oDocumentUrls?.addImageUrl?.(key, url);
 }
 
 async function convertFromNativeFormat(data: Uint8Array, fileName: string, extension: string): Promise<Uint8Array> {
@@ -361,6 +347,17 @@ async function convertFromNativeFormat(data: Uint8Array, fileName: string, exten
   const module = await loadX2T();
   const safeName = `${sanitizeFileName(fileName)}.${NATIVE_EXTENSION}`;
   return runConversion(module, safeName, data, extension);
+}
+
+export { convertFromNativeFormat };
+
+// Serializes the whole document to OnlyOffice's native wire format, or
+// `undefined` if the editor cannot serialize it. Used by both the offline and
+// collaborative persist flows.
+export function serializeDocument(): Uint8Array | undefined {
+  const api = getApi();
+  const wire = api && typeof api.asc_nativeGetFile === 'function' ? api.asc_nativeGetFile() : undefined;
+  return wire !== undefined ? new TextEncoder().encode(wire) : undefined;
 }
 
 export async function prepareDocumentContent(options: EditicsOpenOptions, documentContent: Uint8Array): Promise<Uint8Array> {
@@ -386,138 +383,50 @@ declare global {
 window.ooDocEditor = null;
 window.ooDocumentReady = false;
 
-function getApi(): OO.OOApi | null {
+export function getApi(): OO.OOApi | null {
   return window.ooDocEditor ? window.ooDocEditor.getApi() : null;
 }
 
-// --- save protocol -------------------------------------------------------
+// --- mode controller ------------------------------------------------------
+//
+// Everything mode-specific in the host page (see `start.ts`): the offline
+// and collaborative modes each provide their own implementation (see
+// `OfflineMode` in `offline.ts` and `CollaborativeMode` in
+// `collaborative.ts`), and the shared editor bootstrapping (see
+// `openEditor`/`buildConfig`) drives them through this interface, so the
+// shared code never branches on the mode itself.
 
-// In-flight save tracking: used to signal the completion of a parent-requested
-// save (`oo-rpc-request-save`) once the last save triggered by it settles.
-let saveInflight = 0;
-// Where the completion of the ongoing parent-requested save is posted, i.e.
-// the port transferred with the `oo-rpc-request-save` message (see
-// `onSaveRequest`); it is closed once the save settles.
-let manualSavePort: MessagePort | undefined = undefined;
-let lastSaveError: string | null = null;
-
-// Signals the completion of the ongoing parent-requested save (if any) on
-// its port.
-function finishManualSave(success: boolean, error?: string, nothingToSave?: boolean): void {
-  const port = manualSavePort;
-  manualSavePort = undefined;
-  if (port) {
-    port.postMessage({ success, error, nothingToSave } satisfies EditicsRpcSaveReply);
-    port.close();
-  }
-}
-
-// Ask the parent window (only he has access to libparsec) to persist the document
-function requestParentSave(bytes: Uint8Array): Promise<EditicsRpcSaveReply> {
-  return rpcToParent({ command: 'oo-rpc-save', data: bytes });
-}
-
-// Actual save operation (the OnlyOffice editor called us with an export of the document)
-async function onSaveBytes(binDocumentContent: Uint8Array, options: EditicsOpenOptions): Promise<void> {
-  saveInflight += 1;
-  lastSaveError = null;
-  try {
-    const documentContent = await convertFromNativeFormat(binDocumentContent, options.documentName, options.documentExtension);
-    const result = await requestParentSave(documentContent);
-    if (!result || result.success !== true) {
-      lastSaveError = (result && result.error) || 'save failed';
-    }
-  } catch (e) {
-    lastSaveError = String(e);
-  } finally {
-    saveInflight -= 1;
-    if (manualSavePort !== undefined && saveInflight === 0) {
-      finishManualSave(!lastSaveError, lastSaveError ?? undefined);
-    }
-  }
-  if (lastSaveError) {
-    throw new Error(lastSaveError);
-  }
+export interface EditicsModeController {
+  // Creates the OO MockServer answering the editor's co-authoring protocol
+  // (and starts any mode-specific transport, e.g. the SSE stream of the
+  // collaborative session).
+  createMockServer(editor: OO.DocEditor): Promise<OO.MockServer>;
+  // Called from OnlyOffice's `onDocumentReady` event: the mode wires its
+  // save state tracking there (and runs any work held until the document
+  // is ready, e.g. a persist assignment, see
+  // `CollaborativeEditicsServer.handleAssignPersist`).
+  onDocumentReady(): void;
+  // Triggered by the parent's `oo-rpc-request-save`: run a full save.
+  // Multiple concurrent callers can safely await the returned promise
+  // (they share a single in-flight save).
+  requestSave(): Promise<EditicsRpcSaveReply>;
+  // Triggered by `oo-rpc-close-session` or `pagehide`: `close()` initiates
+  // the teardown synchronously (so `pagehide` cannot miss it),
+  // `waitForClose()` resolves once any server notification has been sent
+  // (for `oo-rpc-close-session`).
+  close(): void;
+  waitForClose(): Promise<void>;
+  // Offline mode only: the OnlyOffice `events.onSave` callback, with the
+  // whole document serialized to the native format. Omitted in
+  // collaborative mode (so `buildConfig` only wires `events.onSave` when
+  // defined).
+  onEditorSaveBytes?: (bytes: Uint8Array) => Promise<void>;
 }
 
 // The document currently opened by `openEditor` (there is at most one, see
-// `openEditor`): the save flow needs its conversion options.
+// `openEditor`): the flows needing its conversion options (e.g. the document
+// export, see `onExportDocumentRequest`) use it.
 let currentOptions: EditicsOpenOptions | undefined = undefined;
-
-// Collaborative mode only: tracks whether the session has changes that are
-// not persisted in the workspace file yet (the editor's own "modified" state
-// is not a valid indicator there, as its changes are flushed to the session
-// continuously). Registered by the collaborative host page through
-// `setCollaborativeSessionTracking`.
-export interface CollaborativeSession {
-  hasUnpersistedChanges: () => boolean;
-  markChangesPersisted: () => void;
-  close: () => void;
-}
-let collaborativeSession: CollaborativeSession | undefined = undefined;
-
-export function setCollaborativeSessionTracking(session: CollaborativeSession): void {
-  collaborativeSession = session;
-}
-export function getCollaborativeSession(): CollaborativeSession | undefined {
-  return collaborativeSession;
-}
-
-export function onSaveRequest(port: MessagePort): void {
-  const reply = (payload: EditicsRpcSaveReply): void => {
-    port.postMessage(payload);
-    port.close();
-  };
-  if (!window.ooDocEditor || !window.ooDocumentReady) {
-    // Nothing editable was ever opened (or it failed to).
-    reply({ success: true, nothingToSave: true });
-    return;
-  }
-  const api = getApi();
-  const modified = api && typeof api.isDocumentModified === 'function' ? api.isDocumentModified() : true;
-  if (currentOptions?.collaborative !== undefined) {
-    // Collaborative mode: the editor's own "modified" state only tells whether
-    // it has changes not flushed to the session yet, while the workspace file
-    // must be persisted whenever the session accumulated changes.
-    if (!modified && !collaborativeSession?.hasUnpersistedChanges()) {
-      reply({ success: true, nothingToSave: true });
-      return;
-    }
-    // The wrapper's `asc_Save` hook is not installed in this mode (see
-    // `buildConfig`), so the persistence is done here: serialize the document,
-    // convert it back to the workspace file's format and ask the parent to
-    // write it, then run the editor's save handshake (which flushes the
-    // editor's changes to the session and releases its locks). The completion
-    // (including the serialization failure below) is signaled on the port by
-    // the save flow, don't close it here.
-    const wire = api && typeof api.asc_nativeGetFile === 'function' ? api.asc_nativeGetFile() : undefined;
-    if (wire === undefined) {
-      reply({ success: false, error: 'could not serialize the document' });
-      return;
-    }
-    manualSavePort = port;
-    onSaveBytes(new TextEncoder().encode(wire), currentOptions)
-      .then(() => {
-        collaborativeSession?.markChangesPersisted();
-        // The save handshake: `asc_Save` -> `isSaveLock` -> `saveChanges` ->
-        // `unSaveLock` (the document content itself is already persisted).
-        window.ooDocEditor?.save();
-      })
-      .catch(() => {
-        // The failure is already reported to the parent through
-        // `finishManualSave`.
-      });
-  } else {
-    // Offline mode: goes through the wrapped `api.asc_Save`: serializeBinary
-    // -> onSave(bytes) -> parent write -> editor save handshake.
-    if (!modified) {
-      reply({ success: true, nothingToSave: true });
-      return;
-    }
-    manualSavePort = port;
-    window.ooDocEditor.save();
-  }
-}
 
 // --- image insertion -------------------------------------------------------
 //
@@ -571,21 +480,6 @@ function takePendingPdfExport(): PendingPdfExport | undefined {
   return pending;
 }
 
-// The subset of the editor iframe's window used by the PDF conversion.
-interface EditorWindow {
-  // To trigger a download-as
-  Asc?: {
-    asc_CDownloadOptions?: new (fileType: number) => unknown;
-    c_oAscFileType?: Record<string, number>;
-  };
-  // To access the fonts loaded by the editor
-  AscFonts?: {
-    g_font_files?: Array<{ Id: string; Status: number; stream_index: number }>;
-    g_fonts_streams?: Array<EditorFontStream | undefined>;
-    GetUint8ArrayFromPointer?: (pointer: number, size: number) => Uint8Array;
-  };
-}
-
 // A font file content, as stored by the editor in `AscFonts.g_fonts_streams`.
 type EditorFontStream =
   // Loaded but not used yet (`AscFonts.FontStream`)
@@ -594,7 +488,67 @@ type EditorFontStream =
   // `data` becomes a pointer in it.
   | { asc_marker: true; data: number; len: number };
 
-function getEditorWindow(): EditorWindow | null {
+// The subset of the editor iframe's window used by the host (see
+// `getEditorWindow`): the OnlyOffice typings do not expose the editor's
+// internals (and the web-apps UI running in the iframe is not typed at all),
+// hence the loose shapes below.
+export interface EditorWindow {
+  // To trigger a download-as (see the PDF conversion)
+  Asc?: {
+    asc_CDownloadOptions?: new (fileType: number) => unknown;
+    c_oAscFileType?: Record<string, number>;
+  };
+  // To access the fonts loaded by the editor (see the PDF conversion)
+  AscFonts?: {
+    g_font_files?: Array<{ Id: string; Status: number; stream_index: number }>;
+    g_fonts_streams?: Array<EditorFontStream | undefined>;
+    GetUint8ArrayFromPointer?: (pointer: number, size: number) => Uint8Array;
+  };
+  // To register the media blob URLs in the editor's URL maps (see
+  // `registerMediaUrl`)
+  AscCommon?: {
+    g_oDocumentUrls?: {
+      addImageUrl?: (name: string, url: string) => void;
+    };
+  };
+  // The web-apps UI running in the editor iframe: the theme (see `setTheme`),
+  // the views (see `disableImportFromUrl`) and the save button controls (see
+  // `editor_save_button.ts`).
+  Common?: {
+    UI?: { Themes?: { setTheme?: (theme: string) => void } };
+    Views?: object;
+    enumLock?: Record<string, string>;
+    Utils?: { lockControls?: (lock: string, isLocked: boolean, options: { array: EditorToolbarButton[] }) => void };
+  };
+  // The web-apps application instance, exposed as a window global (`DE`/`SSE`/`PE`
+  // depending on the document type, see the `nameSpace` of the web-apps
+  // `Application` constructor): gives access to the editor's save buttons
+  // (see `editor_save_button.ts`).
+  DE?: EditorWebAppsApplication;
+  SSE?: EditorWebAppsApplication;
+  PE?: EditorWebAppsApplication;
+}
+
+// An opaque web-apps toolbar button: it is handed back to
+// `Common.Utils.lockControls`, and its Backbone-style event registration is
+// used to hook the click (both see `editor_save_button.ts`).
+export interface EditorToolbarButton {
+  on?: (event: 'click', callback: (...args: unknown[]) => void) => void;
+}
+
+// The web-apps application's controller/view accessors used to reach the
+// editor's save buttons (see `editor_save_button.ts`).
+export interface EditorWebAppsApplication {
+  getController?: (name: string) =>
+    | {
+        getView?: (name?: string) => { btnSave?: EditorToolbarButton } | undefined;
+      }
+    | undefined;
+}
+
+// The OnlyOffice editor runs in a dedicated iframe (see `buildConfig`): this
+// is the window of that iframe, or `null` when it is not booted yet.
+export function getEditorWindow(): EditorWindow | null {
   return (document.querySelector<HTMLIFrameElement>('iframe[name="frameEditor"]')?.contentWindow as EditorWindow | null) ?? null;
 }
 
@@ -759,34 +713,48 @@ export async function onConvertToPdfRequest(port: MessagePort): Promise<void> {
   }
 }
 
-// --- editor dirty state (for the Parsec topbar save indicator) -----------
+// --- document export ------------------------------------------------------
+//
+// The parent asks for the document's current state converted back to the
+// file's original office format (e.g. to save it to a new workspace location
+// after the original file has been deleted, or to save it locally before
+// closing the session of a file that has become confined). Unlike the save
+// flows, this does not run the editor's save handshake: the exported bytes
+// are simply handed back to the parent.
 
-let lastModified = false;
-
-function notifySaveState(): void {
-  const api = getApi();
-  const modified = api && typeof api.isDocumentModified === 'function' ? !!api.isDocumentModified() : false;
-  if (modified === lastModified) {
+export async function onExportDocumentRequest(port: MessagePort): Promise<void> {
+  // Always reply, so the parent's request never hangs.
+  const reply = (payload: EditicsRpcExportDocumentReply): void => {
+    port.postMessage(payload);
+    port.close();
+  };
+  const options = currentOptions;
+  if (!window.ooDocEditor || !window.ooDocumentReady || !options) {
+    reply({ error: 'document not ready' });
     return;
   }
-  lastModified = modified;
-  postToParent({ command: 'oo-event-save-state', state: modified ? 'unsaved' : 'saved' });
+  try {
+    const wire = serializeDocument();
+    if (wire === undefined) {
+      throw new Error('could not serialize the document');
+    }
+    const data = await convertFromNativeFormat(wire, options.documentName, options.documentExtension);
+    reply({ data });
+  } catch (e: unknown) {
+    console.error('Document export failed', e);
+    reply({ error: String(e) });
+  }
 }
 
-function trackSaveState(): void {
+// --- editor dirty state ---------------------------------------------------
+
+// Whether the editor has changes not flushed to the co-authoring session
+// yet: the save state reporting combines this with the mode's own tracking
+// (in collaborative mode the changes are only counted once flushed to the
+// session, see `CollaborativeEditicsServer`).
+export function isDocumentModified(): boolean {
   const api = getApi();
-  if (!api) {
-    return;
-  }
-  // Immediate updates where the editor fires the event. NB: not every
-  // build/path does (the cell editor in particular doesn't fire it when adding
-  // a worksheet), hence the polling fallback below.
-  if (typeof api.attachEvent === 'function') {
-    api.attachEvent('asc_onDocumentModifiedChanged', notifySaveState);
-  }
-  // Polling fallback: query the editor's own dirty state periodically.
-  // The topbar indicator is not latency-critical, 1s is plenty.
-  setInterval(notifySaveState, 1000);
+  return api && typeof api.isDocumentModified === 'function' ? !!api.isDocumentModified() : false;
 }
 
 // --- editor start --------------------------------------------------------
@@ -800,9 +768,7 @@ function getUiTheme(theme: EditicsOpenOptions['theme']): string {
 
 // Applies a new theme, e.g. received from the parent through `oo-event-set-theme`
 export function setTheme(theme: EditicsOpenOptions['theme']): void {
-  const editorFrame = document.querySelector('iframe[name="frameEditor"]') as HTMLIFrameElement | null;
-  const editorWindow = editorFrame?.contentWindow as any | undefined;
-  editorWindow?.Common?.UI?.Themes?.setTheme?.(getUiTheme(theme));
+  getEditorWindow()?.Common?.UI?.Themes?.setTheme?.(getUiTheme(theme));
 }
 
 //
@@ -815,8 +781,7 @@ interface UrlDialogStub {
 }
 
 function disableImportFromUrl(): void {
-  const editorWindow = getEditorWindow() as { Common?: { Views?: object } } | null;
-  const views = editorWindow?.Common?.Views;
+  const views = getEditorWindow()?.Common?.Views;
   if (!views) {
     console.warn('Cannot access the editor views, import from URL is not disabled');
     return;
@@ -839,7 +804,7 @@ function disableImportFromUrl(): void {
   });
 }
 
-function buildConfig(options: EditicsOpenOptions): OO.DocEditorConfig {
+function buildConfig(options: EditicsOpenOptions, mode: EditicsModeController): OO.DocEditorConfig {
   const offline = options.collaborative === undefined;
   return {
     offline,
@@ -890,23 +855,23 @@ function buildConfig(options: EditicsOpenOptions): OO.DocEditorConfig {
       },
       onDocumentReady: function () {
         window.ooDocumentReady = true;
-        trackSaveState();
+        mode.onDocumentReady();
         postToParent({ command: 'oo-event-document-ready' });
       },
-      // The wrapper serializes the whole document and calls this hook on
-      // every `asc_Save` (i.e. every tick of the collaborative autosave loop
-      // while the user is typing!): only the offline mode uses it, where
-      // `asc_Save` is only ever called for a manual save (the loop is
-      // disabled, see `autosave` above). The collaborative mode persists
-      // through `onSaveRequest` instead (see the comment there).
-      ...(offline && {
+      // The wrapper serializes the whole document and calls this hook on every `asc_Save` (i.e.
+      // every tick of the collaborative autosave loop while the user is typing!): only the offline
+      // mode uses it, where `asc_Save` is only ever called for a manual save (the loop is disabled,
+      // see `autosave` above). The collaborative mode saves through `requestSave` instead (see
+      // `EditicsModeController`).
+      ...(mode.onEditorSaveBytes !== undefined && {
         onSave: async function (bytes: Uint8Array) {
-          await onSaveBytes(bytes, options);
+          await mode.onEditorSaveBytes?.(bytes);
         },
       }),
       onError: function (event: { data?: unknown }) {
         postToParent({
           command: 'oo-event-error',
+          kind: 'generic',
           details: event && event.data !== undefined ? JSON.stringify(event.data) : String(event),
         });
       },
@@ -943,29 +908,33 @@ export function requestParentDocumentContent(): Promise<Uint8Array> {
 
 // Loads a converted document (i.e. its .bin, along with the media files
 // extracted during x2t conversion) into the editor: the media are injected
-// into the x2t virtual filesystem and the in-memory media map first
-// (overwriting any leftover of a conversion that was discarded, e.g. by the
-// collaborative mode when the session already had a content), then the .bin
-// is handed to the editor.
+// into the x2t virtual filesystem and the in-memory media map first, then
+// the .bin is handed to the editor.
 //
 // Notes:
 // - This helper is only used in collaborative mode.
-// - The callers load a document at most once and always strictly after their awaited conversion.
+// - The media injection starts fresh: a conversion discarded after a lost
+//   upload race may have left its media behind (see `uploadSessionContent` in
+//   `collaborative.ts`), which must not leak into the document being loaded.
+// - The x2t module is not loaded at all when the document has no media and
+//   x2t was never needed so far (e.g. joining a session whose content was
+//   uploaded by another participant): downloading and initializing the WASM
+//   module would otherwise delay the document loading for nothing.
 export async function loadDocument(editor: OO.DocEditor, bin: Uint8Array, medias: Array<[string, Uint8Array]>): Promise<void> {
-  const module = await loadX2T();
-  for (const [name, content] of medias) {
-    module.FS.writeFile(`${MEDIA_DIR}/${name}`, content.slice());
-    mediaFiles.set(name, content.slice());
+  if (medias.length > 0 || x2tModulePromise !== undefined) {
+    const module = await loadX2T();
+    resetMediaFiles(module);
+    for (const [name, content] of medias) {
+      module.FS.writeFile(`${MEDIA_DIR}/${name}`, content.slice());
+      mediaFiles.set(name, content.slice());
+    }
   }
   editor.loadBinary(bin);
 }
 
 // `openEditor` is expected to be called only once since it loads OnlyOffice
 // scripts and set global variables (e.g. `window.APP`, `window.ooDocEditor`).
-export async function openEditor(
-  options: EditicsOpenOptions,
-  makeServer: (editor: OO.DocEditor) => Promise<OO.MockServer> | OO.MockServer,
-): Promise<void> {
+export async function openEditor(options: EditicsOpenOptions, mode: EditicsModeController): Promise<void> {
   currentOptions = options;
 
   await loadScript(ONLYOFFICE_API_URL);
@@ -979,9 +948,9 @@ export async function openEditor(
   // disabled.
   localStorage.removeItem('ui-theme-id');
 
-  const config = buildConfig(options);
+  const config = buildConfig(options, mode);
   const editor = new window.DocsAPI.DocEditor('placeholder');
-  const server = await makeServer(editor);
+  const server = await mode.createMockServer(editor);
   window.APP = {
     // PDF print is not available, end the editor's action without doing anything
     printPdf: (_dataContainer, cb) => {

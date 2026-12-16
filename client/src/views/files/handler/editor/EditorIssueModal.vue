@@ -76,12 +76,6 @@ const modalConfig = computed<ModalConfig>(() => {
   let cancelButton: { label: Translatable; disabled: boolean } | undefined;
 
   switch (props.status) {
-    case EditorIssueStatus.EditionNotAvailable:
-      title = EditorErrorTitle.EditionNotAvailable;
-      message = EditorErrorMessage.EditableOnlyOnSystem;
-      theme = MsReportTheme.Info;
-      confirmButtonLabel = EditorButtonAction.BackToFiles;
-      break;
     case EditorIssueStatus.LoadingTimeout:
       title = EditorErrorTitle.TooLongToOpen;
       message = isWeb() ? EditorErrorMessage.TooLongToOpenOnWeb : EditorErrorMessage.TooLongToOpenOnDesktop;
@@ -94,12 +88,6 @@ const modalConfig = computed<ModalConfig>(() => {
         };
       }
       break;
-    case EditorIssueStatus.NetworkOffline:
-      title = EditorErrorTitle.NetworkOffline;
-      message = EditorErrorMessage.NetworkOffline;
-      theme = MsReportTheme.Warning;
-      confirmButtonLabel = EditorButtonAction.Close;
-      break;
     case EditorIssueStatus.CollaborativeUnavailable:
       title = EditorErrorTitle.CollaborativeUnavailable;
       message = EditorErrorMessage.CollaborativeUnavailable;
@@ -110,9 +98,52 @@ const modalConfig = computed<ModalConfig>(() => {
         disabled: false,
       };
       break;
+    case EditorIssueStatus.IncompatibleServerVersion:
+      // The editics server speaks a version of the editics protocol this
+      // client cannot communicate with: the user chooses between reopening
+      // the document in offline mode and going back (the caller handles the
+      // reopen on confirmation).
+      title = EditorErrorTitle.IncompatibleServerVersion;
+      message = EditorErrorMessage.IncompatibleServerVersion;
+      theme = MsReportTheme.Error;
+      confirmButtonLabel = EditorButtonAction.OpenOfflineMode;
+      cancelButton = {
+        label: EditorButtonAction.BackToFiles,
+        disabled: false,
+      };
+      break;
     case EditorIssueStatus.ImportFromUrlUnavailable:
       title = EditorErrorTitle.ImportFromUrlUnavailable;
       message = EditorErrorMessage.ImportFromUrlUnavailable;
+      theme = MsReportTheme.Info;
+      confirmButtonLabel = EditorButtonAction.Close;
+      break;
+    case EditorIssueStatus.WorkspaceFileDeleted:
+      // The workspace file has been deleted (or is no longer a file): the user
+      // chooses between saving the document to a new location or closing the
+      // editor without saving (the caller handles both cases).
+      title = EditorErrorTitle.WorkspaceFileDeleted;
+      message = EditorErrorMessage.WorkspaceFileDeleted;
+      theme = MsReportTheme.Warning;
+      confirmButtonLabel = EditorButtonAction.SaveToNewLocation;
+      cancelButton = {
+        label: EditorButtonAction.CloseWithoutSaving,
+        disabled: false,
+      };
+      break;
+    case EditorIssueStatus.WorkspaceFileConfined:
+      // The workspace file has become confined: the document is saved locally
+      // (best effort, the file is not synchronized anymore) and the editor
+      // closed (the caller handles the save on confirmation).
+      title = EditorErrorTitle.WorkspaceFileConfined;
+      message = EditorErrorMessage.WorkspaceFileConfined;
+      theme = MsReportTheme.Warning;
+      confirmButtonLabel = EditorButtonAction.SaveAndClose;
+      break;
+    case EditorIssueStatus.WorkspaceFileUnavailable:
+      // Viewer variant (there is nothing to save): the editor is simply closed.
+      title = EditorErrorTitle.WorkspaceFileDeleted;
+      message = EditorErrorMessage.WorkspaceFileUnavailable;
       theme = MsReportTheme.Info;
       confirmButtonLabel = EditorButtonAction.Close;
       break;

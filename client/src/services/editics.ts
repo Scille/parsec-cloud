@@ -3,32 +3,43 @@
 import { FileContentType } from '@/common/fileTypes';
 import ImageSelectionModal from '@/components/files/explorer/ImageSelectionModal.vue';
 import {
+  closeFile,
   DeviceID,
   editicsDecryptBatch,
   editicsEncryptBatch,
   editicsGenerateAuthToken,
+  editicsPersistDocument,
+  EditicsPersistDocumentOutcome,
   EntryID,
   getUserInfoFromDeviceID,
   isElectron,
+  openFileById,
+  WorkspaceEditicsPersistDocumentErrorTag,
   WorkspaceHandle,
+  writeFile,
 } from '@/parsec';
-import { getWorkspaceHandle } from '@/router';
 import { Env } from '@/services/environment';
+import { SaveState } from '@/views/files/handler/types';
 import type {
   EditicsDocumentTypes,
+  EditicsErrorKind,
   EditicsHostToParentMessage,
   EditicsOpenOptions,
   EditicsParentToHostMessage,
+  EditicsRpcCloseSessionReply,
   EditicsRpcConvertToPdfReply,
   EditicsRpcDecryptBatchReply,
   EditicsRpcDocumentContentReply,
   EditicsRpcEncryptBatchReply,
+  EditicsRpcExportDocumentReply,
   EditicsRpcImageReply,
   EditicsRpcParticipantNameReply,
+  EditicsRpcPersistReply,
   EditicsRpcSaveReply,
   EditicsRpcTokenReply,
 } from '@editics_parent_host_api';
 import { modalController } from '@ionic/vue';
+import { DateTime } from 'luxon';
 import { MsModalResult } from 'megashark-lib';
 
 // Determines the origin from which the editics host page (i.e. the IFrame
@@ -43,6 +54,11 @@ import { MsModalResult } from 'megashark-lib';
 //   serving web pages). This is fine given those pages have no
 //   Content-Security-Policy, and the testbed server hosting the collaborative
 //   session accepts requests from any origin.
+//   The testing mode (e.g. the e2e tests, see `window.isTesting`) is served by
+//   the very same Vite dev server, hence it also uses the dev origin: only
+//   `window.isDev()` cannot be relied upon there, given it is overwritten by
+//   the web native API mock once the page is initialized (see `pageIsInitialized`
+//   in `main.ts`).
 // - Web release mode: the editics server hosts the editics pages (both in
 //   collaborative and offline mode). This is required given those pages are
 //   served with a Content-Security-Policy only allowing network access to
@@ -109,8 +125,6 @@ export enum EditicsErrorCodes {
   FrameNotLoaded = 'frame-not-loaded',
   FrameLoadFailed = 'frame-load-failed',
   EventError = 'event-error',
-  SaveFailed = 'save-failed',
-  SaveTimeout = 'save-timeout',
   ConversionFailed = 'conversion-failed',
   ConversionTimeout = 'conversion-timeout',
 }
@@ -118,22 +132,15 @@ export enum EditicsErrorCodes {
 export class EditicsError extends Error {
   public code: EditicsErrorCodes;
   public details?: string;
+  public kind: EditicsErrorKind;
 
-  constructor(code: EditicsErrorCodes, details?: string) {
+  constructor(code: EditicsErrorCodes, details?: string, kind: EditicsErrorKind = 'generic') {
     super(`OnlyOffice error: ${code}`);
     this.code = code;
     this.details = details;
+    this.kind = kind;
     Object.setPrototypeOf(this, new.target.prototype);
   }
-}
-
-// Progress of the document's save, surfaced by the editor component (mapped
-// onto the save indicator in the file handler topbar).
-export enum EditicsSaveState {
-  Unsaved = 'unsaved',
-  Saving = 'saving',
-  Saved = 'saved',
-  Error = 'error',
 }
 
 interface EditicsEventHandlers {
@@ -144,22 +151,24 @@ interface EditicsEventHandlers {
   // displayed from now on): used to hide the app's loading overlay at the
   // right time, without waiting for the document to be fully loaded.
   onAppReady?: () => void;
-  // Persists document content converted by the offline host back to the
-  // workspace file's original format. Throwing/rejecting fails the save.
-  onSave: (data: Uint8Array) => Promise<void>;
-  // Optional notifications of the editor's save progress (see
-  // EditicsSaveState), for e.g. the topbar save indicator.
-  onSaveStateChange?: (state: EditicsSaveState) => void;
+  // Optional notifications of the editor's save progress (see `SaveState`),
+  // for e.g. the topbar save indicator.
+  onSaveStateChange?: (state: SaveState) => void;
   // The user tried to import something from a URL in the editor, which is not
   // supported: the user should be informed.
   onImportFromUrlUnavailable?: () => void;
+  // Optional notification that the workspace file backing the collaborative
+  // session has become invalid — it has been deleted (or is no longer a file),
+  // or it has become confined (i.e. excluded from the synchronization): the
+  // handler asks the user what to do and orders the session closed through
+  // `closeSession` once done.
+  onWorkspaceFileInvalid?: (reason: 'deleted' | 'confined') => void;
 }
 
 export interface EditicsHostSession {
   controller: AbortController;
   // Asks the editor to save now and resolves once the document has been
-  // persisted (or `false` if it could not be). `nothingToSave` resolves `true`
-  // too: there was simply nothing modified to write back.
+  // persisted (or `false` if it could not be).
   save: () => Promise<boolean>;
   // Applies a new theme to the editor while it is open.
   setTheme: (theme: EditicsOpenOptions['theme']) => void;
@@ -167,6 +176,15 @@ export interface EditicsHostSession {
   // PDF and resolves with the PDF file content. Rejects with an `EditicsError`
   // (`ConversionFailed` or `ConversionTimeout`) if it could not be done.
   convertToPdf: () => Promise<Uint8Array>;
+  // Asks the editor to export the document's current state (saved or not),
+  // converted back to the file's original office format, and resolves with
+  // the file content. Rejects with an `EditicsError` (`ConversionFailed` or
+  // `ConversionTimeout`) if it could not be done.
+  exportDocument: () => Promise<Uint8Array>;
+  // Ends the collaborative session (the host notifies the editics server of
+  // the leave) and resolves once the host page can be torn down, i.e. the
+  // caller is expected to navigate away from the editor right after.
+  closeSession: () => Promise<void>;
 }
 
 // Time we give the host page to signal it is ready after its iframe is loaded.
@@ -176,7 +194,13 @@ const HOST_READY_TIMEOUT_MS = (window as any).TESTING === true ? 1000 : 5000;
 // Time we give the host page to complete a save round-trip: it serializes the
 // document, converts it back to its original office format with x2t, and asks
 // us to write it to the workspace before running the editor's save handshake.
-const SAVE_TIMEOUT_MS = 30000;
+// In collaborative mode the round is orchestrated by the editics server: it
+// assigns the persist to a participant and re-elects another one only after
+// its attempt timeout (60s, see `editics_persist_attempt_timeout` in
+// `server/parsec/config.py`), so the timeout must leave the assigned round
+// time to complete (a big document over a slow connection can take a while,
+// and reporting a failure while the round later succeeds would be wrong).
+const SAVE_TIMEOUT_MS = 90_000;
 
 // Time we give the host page to export the document to PDF.
 const PDF_CONVERSION_TIMEOUT_MS = 20000;
@@ -225,7 +249,6 @@ export function getEditicsDocumentType(contentType: FileContentType): EditicsDoc
       return 'cell';
     case FileContentType.Presentation:
       return 'slide';
-    // Note Editics also have `pdf`, but we don't use it for now
     default:
       return undefined;
   }
@@ -238,31 +261,42 @@ export function isEditicsEnabledForDocumentType(contentType: FileContentType): b
   return getEditicsDocumentType(contentType) !== undefined;
 }
 
+// The workspace file backing the document session, as captured when the
+// document was opened. The async RPC handlers below must use it instead of
+// re-resolving the current workspace from the route (the user may navigate
+// to another workspace mid-RPC), and address the file by entry ID (it may
+// have been renamed or moved since it was opened).
+export interface EditicsWorkspaceFile {
+  workspaceHandle: WorkspaceHandle;
+  entryId: EntryID;
+}
+
+// Overwrites the workspace file identified by its entry ID with `data`. This
+// is a plain write, unlike the editics persist (no dedicated origin, no
+// synchronization round).
+export async function overwriteWorkspaceFileById(workspaceHandle: WorkspaceHandle, entryId: EntryID, data: Uint8Array): Promise<void> {
+  const fdResult = await openFileById(workspaceHandle, entryId, { write: true, truncate: true });
+  if (!fdResult.ok) {
+    throw new Error(`failed to open the file for writing: ${JSON.stringify(fdResult.error)}`);
+  }
+  try {
+    const writeResult = await writeFile(workspaceHandle, fdResult.value, 0, data);
+    if (!writeResult.ok) {
+      throw new Error(`failed to write the file: ${JSON.stringify(writeResult.error)}`);
+    }
+  } finally {
+    await closeFile(workspaceHandle, fdResult.value);
+  }
+}
+
 export async function openDocument(
   options: EditicsOpenOptions,
   getDocumentContent: () => Promise<Uint8Array | undefined>,
   handlers: EditicsEventHandlers,
   frame: HTMLIFrameElement,
+  workspaceFile: EditicsWorkspaceFile,
 ): Promise<EditicsHostSession | undefined> {
   const controller = new AbortController();
-
-  // Save requests are asynchronous: the host converts the data, we perform
-  // the workspace write, then reply on the port it provided (see the
-  // `oo-rpc-save` message).
-  let saving = false;
-
-  const finishSave = (port: MessagePort | undefined, success: boolean, error?: string): void => {
-    if (port) {
-      port.postMessage({ success, error } satisfies EditicsRpcSaveReply);
-      port.close();
-    }
-    if (saving) {
-      saving = false;
-      handlers.onSaveStateChange?.(success ? EditicsSaveState.Saved : EditicsSaveState.Error);
-    }
-  };
-
-  let session: EditicsHostSession | undefined = undefined;
 
   // Note: the editics server to use must have been determined beforehand by
   // the caller (see `getEditicsIframeOrigin`), given in web release mode the
@@ -311,11 +345,7 @@ export async function openDocument(
               // The host page signals it is ready to open a document: send
               // `oo-event-open` every time it does (a reloaded host page restarts
               // from scratch and will fetch the document's content again, see
-              // `oo-rpc-get-document-content`). Also reset the save bookkeeping:
-              // the reloaded host page starts with a clean save state (the reload
-              // only ever happens before any change exists, so there is no
-              // pending save to preserve).
-              saving = false;
+              // `oo-rpc-get-document-content`).
               frame.contentWindow?.postMessage({ command: 'oo-event-open', options } satisfies EditicsParentToHostMessage, hostOrigin);
               resolve();
               break;
@@ -334,17 +364,23 @@ export async function openDocument(
             }
 
             case 'oo-event-error': {
-              handlers.onError(new EditicsError(EditicsErrorCodes.EventError, event.data.details));
+              handlers.onError(new EditicsError(EditicsErrorCodes.EventError, event.data.details, event.data.kind));
               break;
             }
 
             case 'oo-event-save-state': {
-              // The editor's dirty state changed ('unsaved' when the document has
-              // modifications, 'saved' when it is clean again).
-              if (!saving) {
-                const state = event.data.state === 'unsaved' ? EditicsSaveState.Unsaved : EditicsSaveState.Saved;
-                handlers.onSaveStateChange?.(state);
-              }
+              // The save state changed (see `oo-event-save-state` in the host
+              // protocol): both modes report the same lifecycle there, the
+              // parent does not need to know which one it is talking to.
+              const state =
+                event.data.state === 'unsaved'
+                  ? SaveState.Unsaved
+                  : event.data.state === 'saving'
+                    ? SaveState.Saving
+                    : event.data.state === 'error'
+                      ? SaveState.Error
+                      : SaveState.Saved;
+              handlers.onSaveStateChange?.(state);
               break;
             }
 
@@ -357,22 +393,31 @@ export async function openDocument(
               // The host converted the editor's native serialization back to the
               // file's original office format and asks us to persist it. We answer
               // on the transferred port once the workspace write completes; only
-              // this side has libparsec access.
+              // this side has libparsec access. The file is overwritten by entry
+              // ID: it may have been renamed or moved since the document was
+              // opened. The save indicator is driven by the host's
+              // `oo-event-save-state` events instead (it emits 'saving' before
+              // asking us, then 'saved'/'error' once we answered).
               const port = expectRpcPort(event);
-              if (!handlers.onSave) {
-                port.postMessage({ success: false, error: 'no save handler' } satisfies EditicsRpcSaveReply);
-                port.close();
-                return;
-              }
-              saving = true;
-              handlers.onSaveStateChange?.(EditicsSaveState.Saving);
-              handlers
-                .onSave(event.data.data)
-                .then(() => finishSave(port, true))
+              overwriteWorkspaceFileById(workspaceFile.workspaceHandle, workspaceFile.entryId, event.data.data)
+                .then(() => {
+                  port.postMessage({ success: true } satisfies EditicsRpcSaveReply);
+                  port.close();
+                })
                 .catch((e: unknown) => {
                   onlyOfficeLog('error', `Failed to save the document: ${String(e)}`);
-                  finishSave(port, false, String(e));
+                  port.postMessage({ success: false, error: String(e) } satisfies EditicsRpcSaveReply);
+                  port.close();
                 });
+              break;
+            }
+
+            case 'oo-rpc-persist': {
+              // Collaborative mode: the editics server assigned the host a persist (see the
+              // `parsecAssignPersist` server event): persist the document through the dedicated
+              // libparsec method, which also synchronizes the change with the server right away.
+              const port = expectRpcPort(event);
+              handlePersistRequest(port, event.data.persistTime, event.data.data, options, handlers, workspaceFile);
               break;
             }
 
@@ -396,7 +441,7 @@ export async function openDocument(
             case 'oo-rpc-insert-image': {
               // The editor's user wants to insert an image: present a workspace
               // file picker and send its content back to the host.
-              handleInsertImage(expectRpcPort(event));
+              handleInsertImage(expectRpcPort(event), workspaceFile.workspaceHandle);
               break;
             }
 
@@ -406,17 +451,30 @@ export async function openDocument(
             }
 
             case 'oo-rpc-encrypt-batch': {
-              handleEncryptBatchRequest(expectRpcPort(event), event.data.flatCleartexts, event.data.offsets, options);
+              handleEncryptBatchRequest(
+                expectRpcPort(event),
+                event.data.flatCleartexts,
+                event.data.offsets,
+                options,
+                workspaceFile.workspaceHandle,
+              );
               break;
             }
 
             case 'oo-rpc-generate-auth-token': {
-              handleGenerateAuthTokenRequest(expectRpcPort(event), options);
+              handleGenerateAuthTokenRequest(expectRpcPort(event), options, workspaceFile.workspaceHandle);
               break;
             }
 
             case 'oo-rpc-decrypt-batch': {
-              handleDecryptBatchRequest(expectRpcPort(event), event.data.keyIndex, event.data.flatCiphertexts, event.data.offsets, options);
+              handleDecryptBatchRequest(
+                expectRpcPort(event),
+                event.data.keyIndex,
+                event.data.flatCiphertexts,
+                event.data.offsets,
+                options,
+                workspaceFile.workspaceHandle,
+              );
               break;
             }
           }
@@ -440,7 +498,40 @@ export async function openDocument(
     return undefined;
   }
 
-  session = {
+  // Asks the host for an export of the document's current state: the export
+  // is a conversion of the document back to its original office format or to
+  // PDF, just like the save flow, hence the generous timeouts.
+  const exportFromHost = (
+    command: 'oo-rpc-convert-to-pdf' | 'oo-rpc-export-document',
+    timeoutMs: number,
+    label: string,
+  ): Promise<Uint8Array> => {
+    if (!frame.contentWindow) {
+      return Promise.reject(new EditicsError(EditicsErrorCodes.FrameNotLoaded));
+    }
+    return rpcToHost<EditicsRpcConvertToPdfReply | EditicsRpcExportDocumentReply>(
+      frame.contentWindow,
+      { command },
+      hostOrigin,
+      timeoutMs,
+    ).then(
+      (reply): Uint8Array => {
+        // `data` comes from the frame's realm, `instanceof Uint8Array` would be false
+        if (reply.data !== undefined && ArrayBuffer.isView(reply.data)) {
+          return reply.data;
+        }
+        const details = reply.error ?? 'no data';
+        onlyOfficeLog('error', `${label} failed: ${details}`);
+        throw new EditicsError(EditicsErrorCodes.ConversionFailed, details);
+      },
+      (): Uint8Array => {
+        onlyOfficeLog('error', `${label} request timed out`);
+        throw new EditicsError(EditicsErrorCodes.ConversionTimeout);
+      },
+    );
+  };
+
+  return {
     controller,
     save: (): Promise<boolean> => {
       if (!frame.contentWindow) {
@@ -453,7 +544,7 @@ export async function openDocument(
         (reply): boolean => reply.success === true,
         (): boolean => {
           onlyOfficeLog('error', 'Save request timed out');
-          handlers.onSaveStateChange?.(EditicsSaveState.Error);
+          handlers.onSaveStateChange?.(SaveState.Error);
           return false;
         },
       );
@@ -461,71 +552,159 @@ export async function openDocument(
     setTheme: (theme: EditicsOpenOptions['theme']): void => {
       frame.contentWindow?.postMessage({ command: 'oo-event-set-theme', theme } satisfies EditicsParentToHostMessage, hostOrigin);
     },
-    convertToPdf: (): Promise<Uint8Array> => {
+    convertToPdf: (): Promise<Uint8Array> => exportFromHost('oo-rpc-convert-to-pdf', PDF_CONVERSION_TIMEOUT_MS, 'PDF conversion'),
+    exportDocument: (): Promise<Uint8Array> => exportFromHost('oo-rpc-export-document', SAVE_TIMEOUT_MS, 'Document export'),
+    closeSession: (): Promise<void> => {
       if (!frame.contentWindow) {
-        return Promise.reject(new EditicsError(EditicsErrorCodes.FrameNotLoaded));
+        return Promise.resolve();
       }
-      return rpcToHost<EditicsRpcConvertToPdfReply>(
+      // The host notifies the editics server of the leave (sending the `close`
+      // client event) before replying: it must have been sent by the time the
+      // host page is torn down with the navigation away from the editor.
+      return rpcToHost<EditicsRpcCloseSessionReply>(
         frame.contentWindow,
-        { command: 'oo-rpc-convert-to-pdf' },
+        { command: 'oo-rpc-close-session' },
         hostOrigin,
-        PDF_CONVERSION_TIMEOUT_MS,
+        HOST_READY_TIMEOUT_MS,
       ).then(
-        (reply): Uint8Array => {
-          // `data` comes from the frame's realm, `instanceof Uint8Array` would be false
-          if (reply.data !== undefined && ArrayBuffer.isView(reply.data)) {
-            return reply.data;
-          }
-          const details = reply.error ?? 'no data';
-          onlyOfficeLog('error', `PDF conversion failed: ${details}`);
-          throw new EditicsError(EditicsErrorCodes.ConversionFailed, details);
-        },
-        (): Uint8Array => {
-          onlyOfficeLog('error', 'PDF conversion request timed out');
-          throw new EditicsError(EditicsErrorCodes.ConversionTimeout);
+        (): void => undefined,
+        (): void => {
+          // The host page is going to be torn down anyway (and the SSE stream
+          // teardown also notifies the server of the leave): just carry on.
+          onlyOfficeLog('warn', 'The host page did not confirm the session close, carrying on');
         },
       );
     },
   };
-
-  return session;
 }
 
-async function handleInsertImage(port: MessagePort): Promise<void> {
+// Persists an assigned editics document into the workspace file (see the `oo-rpc-persist` message):
+// the `persistTime` comes from the editics server's assignment and ends up in the
+// `FileContentOrigin::Editics` of the persisted manifest version (so that concurrent persists of
+// the same session get automatically resolved by keeping the latest, see libparsec's merge).
+//
+// No `parsecPersistOutcome` editics client event is ever sent from here on failure (the editics
+// server only expects `success`/`notReady` outcomes, any other failure means the assignee leaves
+// the document session, see the editics protocol): the host either lets the parent take over (it
+// asks the user what to do, then orders the session closed through `closeSession`), or reports the
+// error and closes the session itself.
+async function handlePersistRequest(
+  port: MessagePort,
+  persistTimeMs: number,
+  data: Uint8Array,
+  options: EditicsOpenOptions,
+  handlers: EditicsEventHandlers,
+  workspaceFile: EditicsWorkspaceFile,
+): Promise<void> {
+  const postReply = (reply: EditicsRpcPersistReply): void => {
+    port.postMessage(reply);
+    port.close();
+  };
+
+  try {
+    const collaborative = options.collaborative;
+    if (!collaborative) {
+      postReply({ success: false, details: 'no collaborative session' });
+      return;
+    }
+
+    const result = await editicsPersistDocument(
+      workspaceFile.workspaceHandle,
+      collaborative.documentId as EntryID,
+      DateTime.fromMillis(persistTimeMs),
+      data,
+    );
+    if (result.ok) {
+      switch (result.value) {
+        case EditicsPersistDocumentOutcome.Done: {
+          postReply({ success: true });
+          return;
+        }
+        case EditicsPersistDocumentOutcome.Confined: {
+          // The workspace file has become confined (prevent sync pattern): the
+          // persist has been done in local only, the other participants would
+          // never see the persisted state. The parent takes over: it asks the
+          // user what to do and orders the session closed once done.
+          onlyOfficeLog('warn', 'The editics document has been persisted in a confined workspace file');
+          handlers.onWorkspaceFileInvalid?.('confined');
+          postReply({ success: false, handled: true, details: 'the workspace file is confined' });
+          return;
+        }
+        case EditicsPersistDocumentOutcome.Unreachable: {
+          // The workspace file has been removed in the meantime (or replaced by
+          // a folder): the persist could not write it back. The parent takes
+          // over: it asks the user what to do and orders the session closed
+          // once done.
+          onlyOfficeLog('warn', 'The editics document could not be persisted: the workspace file is unreachable');
+          handlers.onWorkspaceFileInvalid?.('deleted');
+          postReply({ success: false, handled: true, details: 'the workspace file is unreachable' });
+          return;
+        }
+      }
+    }
+    if (result.error.tag === WorkspaceEditicsPersistDocumentErrorTag.EntryIsBusy) {
+      // The local overwrite of the workspace file timed out (the file's update
+      // lock is held, e.g. the file is currently opened in write mode in the
+      // mountpoint): we cannot persist right now, but the session is otherwise
+      // fine. Tell the host so it reports a `notReady` outcome to the editics
+      // server, which will re-assign the persist round (possibly to another
+      // participant) on its next monitor cycle.
+      onlyOfficeLog('warn', 'The editics document persist timed out on the local file overwrite');
+      postReply({ success: false, notReady: true, details: 'local file overwrite timed out' });
+      return;
+    }
+    // Unexpected persist failure (offline, internal error...): the host
+    // reports the error and closes the session itself.
+    onlyOfficeLog('error', `Failed to persist the editics document: ${result.error.tag}`);
+    postReply({ success: false, details: result.error.tag });
+  } catch (e: unknown) {
+    // The reply must be posted whatever happens, otherwise the host would
+    // wait for it until its request times out.
+    onlyOfficeLog('error', `Unexpected error while persisting the editics document: ${String(e)}`);
+    postReply({ success: false, details: String(e) });
+  }
+}
+
+async function handleInsertImage(port: MessagePort, workspaceHandle: WorkspaceHandle): Promise<void> {
   const postReply = (reply: EditicsRpcImageReply): void => {
     port.postMessage(reply);
     port.close();
   };
 
-  const workspaceHandle = getWorkspaceHandle();
-  if (!workspaceHandle) {
-    postReply({
-      error: 'cannot get the workspace handle',
-    });
-    return;
-  }
+  try {
+    const image = await selectImage({ workspaceHandle });
+    if (image === null) {
+      postReply({
+        error: 'cancelled',
+      });
+      return;
+    }
 
-  const image = await selectImage({ workspaceHandle });
-  if (image === null) {
     postReply({
-      error: 'cancelled',
+      fileName: image.name,
+      data: image.content,
     });
-    return;
+  } catch (e: unknown) {
+    // The reply must be posted whatever happens, otherwise the host would
+    // wait for it until its request times out.
+    onlyOfficeLog('error', `Unexpected error while inserting an image: ${String(e)}`);
+    postReply({ error: String(e) });
   }
-
-  postReply({
-    fileName: image.name,
-    data: image.content,
-  });
 }
 
 async function handleGetParticipantNameRequest(port: MessagePort, deviceId: DeviceID): Promise<void> {
   let participantName: string | undefined = undefined;
-  const result = await getUserInfoFromDeviceID(deviceId);
-  if (result.ok) {
-    participantName = result.value.humanHandle.label;
-  } else {
-    onlyOfficeLog('warn', `Failed to resolve the participant name of the device ${deviceId}`);
+  try {
+    const result = await getUserInfoFromDeviceID(deviceId);
+    if (result.ok) {
+      participantName = result.value.humanHandle.label;
+    } else {
+      onlyOfficeLog('warn', `Failed to resolve the participant name of the device ${deviceId}`);
+    }
+  } catch (e: unknown) {
+    // The reply must be posted whatever happens, otherwise the host would
+    // wait for it until its request times out.
+    onlyOfficeLog('error', `Unexpected error while resolving the participant name: ${String(e)}`);
   }
   const reply = { participantName } satisfies EditicsRpcParticipantNameReply;
   port.postMessage(reply);
@@ -550,33 +729,36 @@ async function handleEncryptBatchRequest(
   flatCleartexts: Uint8Array,
   offsets: number[],
   options: EditicsOpenOptions,
+  workspaceHandle: WorkspaceHandle,
 ): Promise<void> {
   const postReply = (payload: EditicsRpcEncryptBatchReply, transfer: Transferable[] = []): void => {
     port.postMessage(payload, transfer);
     port.close();
   };
 
-  const collaborative = options.collaborative;
-  if (!collaborative) {
-    postReply({ error: 'no collaborative session' });
-    return;
-  }
-  const workspaceHandle = getWorkspaceHandle();
-  if (!workspaceHandle) {
-    postReply({ error: 'cannot get the workspace handle' });
-    return;
-  }
+  try {
+    const collaborative = options.collaborative;
+    if (!collaborative) {
+      postReply({ error: 'no collaborative session' });
+      return;
+    }
 
-  const result = await editicsEncryptBatch(workspaceHandle, collaborative.documentId, flatCleartexts, offsets);
-  if (!result.ok) {
-    onlyOfficeLog('warn', `Failed to encrypt the editics payloads: ${JSON.stringify(result.error)}`);
-    postReply({ error: `failed to encrypt the payloads (${result.error.tag})` });
-    return;
+    const result = await editicsEncryptBatch(workspaceHandle, collaborative.documentId, flatCleartexts, offsets);
+    if (!result.ok) {
+      onlyOfficeLog('warn', `Failed to encrypt the editics payloads: ${JSON.stringify(result.error)}`);
+      postReply({ error: `failed to encrypt the payloads (${result.error.tag})` });
+      return;
+    }
+    const [keyIndex, flatCiphertexts, ciphertextOffsets] = result.value;
+    // The host page carries the key index as a plain number (the wire schema
+    // uses JSON, which cannot serialize bigints).
+    postReply({ keyIndex: Number(keyIndex), flatCiphertexts, offsets: ciphertextOffsets }, transferBuffer(flatCiphertexts));
+  } catch (e: unknown) {
+    // The reply must be posted whatever happens, otherwise the host would
+    // wait for it until its request times out.
+    onlyOfficeLog('error', `Unexpected error while encrypting the editics payloads: ${String(e)}`);
+    postReply({ error: String(e) });
   }
-  const [keyIndex, flatCiphertexts, ciphertextOffsets] = result.value;
-  // The host page carries the key index as a plain number (the wire schema
-  // uses JSON, which cannot serialize bigints).
-  postReply({ keyIndex: Number(keyIndex), flatCiphertexts, offsets: ciphertextOffsets }, transferBuffer(flatCiphertexts));
 }
 
 async function handleDecryptBatchRequest(
@@ -585,63 +767,72 @@ async function handleDecryptBatchRequest(
   flatCiphertexts: Uint8Array,
   offsets: number[],
   options: EditicsOpenOptions,
+  workspaceHandle: WorkspaceHandle,
 ): Promise<void> {
   const postReply = (payload: EditicsRpcDecryptBatchReply, transfer: Transferable[] = []): void => {
     port.postMessage(payload, transfer);
     port.close();
   };
 
-  const collaborative = options.collaborative;
-  if (!collaborative) {
-    postReply({ error: 'no collaborative session' });
-    return;
-  }
-  const workspaceHandle = getWorkspaceHandle();
-  if (!workspaceHandle) {
-    postReply({ error: 'cannot get the workspace handle' });
-    return;
-  }
+  try {
+    const collaborative = options.collaborative;
+    if (!collaborative) {
+      postReply({ error: 'no collaborative session' });
+      return;
+    }
 
-  const result = await editicsDecryptBatch(
-    workspaceHandle,
-    collaborative.documentId as EntryID,
-    BigInt(keyIndex),
-    flatCiphertexts,
-    offsets,
-  );
-  if (!result.ok) {
-    onlyOfficeLog('warn', `Failed to decrypt the editics payloads: ${JSON.stringify(result.error)}`);
-    postReply({ error: `failed to decrypt the payloads (${result.error.tag})` });
-    return;
+    const result = await editicsDecryptBatch(
+      workspaceHandle,
+      collaborative.documentId as EntryID,
+      BigInt(keyIndex),
+      flatCiphertexts,
+      offsets,
+    );
+    if (!result.ok) {
+      onlyOfficeLog('warn', `Failed to decrypt the editics payloads: ${JSON.stringify(result.error)}`);
+      postReply({ error: `failed to decrypt the payloads (${result.error.tag})` });
+      return;
+    }
+    const [flatCleartexts, cleartextOffsets] = result.value;
+    postReply({ flatCleartexts: flatCleartexts, offsets: cleartextOffsets }, transferBuffer(flatCleartexts));
+  } catch (e: unknown) {
+    // The reply must be posted whatever happens, otherwise the host would
+    // wait for it until its request times out.
+    onlyOfficeLog('error', `Unexpected error while decrypting the editics payloads: ${String(e)}`);
+    postReply({ error: String(e) });
   }
-  const [flatCleartexts, cleartextOffsets] = result.value;
-  postReply({ flatCleartexts: flatCleartexts, offsets: cleartextOffsets }, transferBuffer(flatCleartexts));
 }
 
-async function handleGenerateAuthTokenRequest(port: MessagePort, options: EditicsOpenOptions): Promise<void> {
+async function handleGenerateAuthTokenRequest(
+  port: MessagePort,
+  options: EditicsOpenOptions,
+  workspaceHandle: WorkspaceHandle,
+): Promise<void> {
   const postReply = (payload: EditicsRpcTokenReply): void => {
     port.postMessage(payload);
     port.close();
   };
 
-  const collaborative = options.collaborative;
-  if (!collaborative) {
-    postReply({ error: 'no collaborative session' });
-    return;
-  }
-  const workspaceHandle = getWorkspaceHandle();
-  if (!workspaceHandle) {
-    postReply({ error: 'cannot get the workspace handle' });
-    return;
-  }
+  try {
+    const collaborative = options.collaborative;
+    if (!collaborative) {
+      postReply({ error: 'no collaborative session' });
+      return;
+    }
 
-  const result = await editicsGenerateAuthToken(workspaceHandle, collaborative.documentId);
-  if (!result.ok) {
-    onlyOfficeLog('warn', `Failed to generate the editics token: ${JSON.stringify(result.error)}`);
-    postReply({ error: `failed to generate the token (${result.error.tag})` });
-    return;
+    const result = await editicsGenerateAuthToken(workspaceHandle, collaborative.documentId);
+    if (!result.ok) {
+      onlyOfficeLog('warn', `Failed to generate the editics token: ${JSON.stringify(result.error)}`);
+      postReply({ error: `failed to generate the token (${result.error.tag})` });
+      return;
+    }
+    postReply({ token: result.value });
+  } catch (e: unknown) {
+    // The reply must be posted whatever happens, otherwise the host would
+    // wait for it until its request times out.
+    onlyOfficeLog('error', `Unexpected error while generating the editics token: ${String(e)}`);
+    postReply({ error: String(e) });
   }
-  postReply({ token: result.value });
 }
 
 // Opens the workspace image picker (see `ImageSelectionModal`) and resolves

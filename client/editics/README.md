@@ -13,6 +13,14 @@ Editics works in two modes:
 
 The feature is gated by the `PARSEC_APP_ENABLE_EDITICS` environ variable.
 
+## Collaborative vs offline modes
+
+While collaborative is the default mode, offline is used:
+
+- As a fallback when the client is offline.
+- When the file to open cannot be edited by anyone (i.e. file history or archived workspace)
+- When the file is confined (as the file modifications must stay local to the client)
+
 ## Frame nesting
 
 The whole system is a stack of three nested windows:
