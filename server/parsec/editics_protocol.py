@@ -32,11 +32,18 @@ from parsec.types import Base64BytesField
 # Editics protocol API is independent from the RPC API, and hence has its own
 # versioning.
 #
-# Also note the schemas ignore unknown fields (like in the RPC API) as this simplifies
-# introducing changes in a backward-compatible way.
-# There an exception for the fields that are in practice relayed verbatim from/to
-# the OnlyOffice protocol (as updating OnlyOffice may change them, and silently
-# drop unknown field would load to subtle corruptions...).
+# Note this schema has as similar backward compatibility policy than RPC API:
+# - Server reject unknown event type
+# - Client ignore unknown event type
+# - Server and client reject event containing an invalid field
+# - Server and client ignore unknown field. There is an for the fields that are
+#   in practice relayed verbatim from/to the OnlyOffice protocol (as updating
+#   OnlyOffice may change them, and silently drop unknown field would load to
+#   subtle corruptions...).
+#
+# The goal here is to keep compatibility as long as a change add a new logic
+# instead of modifying an existing one, however deeper changes (e.g. format change
+# in the OnlyOffice protocol being relayed verbatim) still requires breaking compat.
 #
 # Changelog:
 # - v1.0 (Parsec 3.12+): initial version
