@@ -1,7 +1,5 @@
 .. Parsec Cloud (https://parsec.cloud) Copyright (c) BUSL-1.1 2016-present Scille SAS
 
-.. cspell:words pg_isready
-
 .. _doc_hosting_migration_311_to_312:
 
 =====================
@@ -38,3 +36,33 @@ Document editing is now fully integrated within Parsec in the ``editics`` servic
 
     If you want to set up multiple server for Editics domains, see
     :ref:`Editics Horizontal scaling <doc_hosting_deployment_editics_horizontal_scaling>`
+
+Webhook
+-------
+
+Webhook events were revamped this version:
+
+- The option to configure webhook has been renamed:
+
+  ============ ========================================= ======================
+  Mode         Old                                       New
+  ============ ========================================= ======================
+  Env variable ``PARSEC_ORGANIZATION_BOOTSTRAP_WEBHOOK`` ``PARSEC_WEBHOOK_URL``
+  Option       ``--organization-bootstrap-webhook``      ``--webhook-url``
+  ============ ========================================= ======================
+
+- If you used webhook, you are now required to provide the configuration ``PARSEC_WEBHOOK_HMAC_KEY`` alongside it:
+
+  .. code-block:: bash
+
+     export PARSEC_WEBHOOK_HMAC_KEY=$(openssl rand 32 | base64)
+
+  .. important::
+
+     As the name suggest, it's a secret, make sure to store it securely.
+
+  .. note::
+
+     The server uses that key to :ref:`authenticate the events <doc_hosting_webhook_auth_events>` (excluding sequester webhook events).
+
+- The events now provide the ``type`` field to help distinguish between webhook events (more events where added during this release, refer to the changelog or OpenAPI documentation).

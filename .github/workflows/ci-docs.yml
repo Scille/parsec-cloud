@@ -35,6 +35,8 @@ jobs:
             .github
             HISTORY.rst
             docs
+            server/parsec
+            server/tests
         timeout-minutes: 2
 
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
