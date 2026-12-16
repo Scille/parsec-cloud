@@ -13,7 +13,6 @@ import {
   promoteSecondUserToContributor,
   typeInDocument,
   waitForDocumentLoaded,
-  waitUntilSaved,
 } from '@tests/e2e/helpers';
 
 msTest.describe(() => {
@@ -129,15 +128,23 @@ msTest.describe(() => {
     await checkEntryContextMenu(documents, 'file-full', 'Edit', { canEdit: true });
     await waitForDocumentLoaded(documents);
 
-    // Make some edits and wait for the document to be saved into the workspace file
+    // Make some edits: the changes are flushed to the collaborative session
+    // (hence visible to the other participants), but not persisted into the
+    // workspace file yet (the persist is orchestrated by the editics server,
+    // and typically happens when the user asks for it or leaves the editor).
     await typeInDocument(documents, 'New first line!');
     await expectParagraphTexts(documents, ['New first line!Title\r\n']);
-    await waitUntilSaved(documents);
-
-    // Leave the editor
     const topbar = documents.locator('.file-handler-topbar');
+    await expect(topbar.locator('.save-info-unsaved')).toBeVisible();
+
+    // Leave the editor: the leaving flow asks the editics server to persist
+    // the document (the server assigns the persist round, the assigned client
+    // persists the document into the workspace file), and only completes once
+    // done. The round is slow (OnlyOffice serialization, x2t conversion, workspace
+    // write and outbound sync), so the navigation can legitimately take a while:
+    // use a generous timeout here, unlike the default 5s one.
     await topbar.locator('.back-button').click();
-    await expect(documents).toBeDocumentPage();
+    await expect(documents).toBeDocumentPage({ timeout: 30_000 });
 
     // Reopen the document in the editor with Alice: the changes must have been
     // persisted into the workspace file

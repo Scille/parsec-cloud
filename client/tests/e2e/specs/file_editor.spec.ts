@@ -13,7 +13,6 @@ import {
   mockEditicsRequest,
   msTest,
   saveDocument,
-  waitUntilSaved,
 } from '@tests/e2e/helpers';
 
 msTest.describe(() => {
@@ -196,7 +195,12 @@ msTest.describe(() => {
     await expect(topbar.locator('.save-info-text')).toBeVisible();
     await expect(topbar.locator('.save-info-text')).toHaveText('Unsaved changes');
     await saveDocument(frame);
-    await waitUntilSaved(documents);
+    // The OnlyOffice save button asks the editics server for a persist round
+    // (see `hookEditorSaveButton` in `editics/common.ts`): the document gets
+    // persisted into the workspace file and the save state settles back to
+    // saved once the round completes.
+    await expect(topbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
+    await expect(topbar.locator('.save-info-text')).toHaveText('Saved');
   });
 
   msTest('Go back with unsaved status', async ({ documents }, testInfo: TestInfo) => {
@@ -219,7 +223,11 @@ msTest.describe(() => {
     await expect(topbar.locator('.save-info-text')).toBeVisible();
     await expect(topbar.locator('.save-info-text')).toHaveText('Unsaved changes');
     await topbar.locator('.back-button').click();
-    await expect(documents).toBeDocumentPage();
+    // Leaving with unsaved changes asks the editics server to persist the
+    // document (the server assigns the persist round, the assigned client
+    // persists the document into the workspace file), and only completes
+    // once done: the navigation can legitimately take a few seconds.
+    await expect(documents).toBeDocumentPage({ timeout: 30_000 });
   });
 
   msTest('Convert document to PDF', async ({ documents }, testInfo: TestInfo) => {

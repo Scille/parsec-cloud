@@ -269,9 +269,9 @@ export const expect = baseExpect.extend({
     };
   },
 
-  async toBeDocumentPage(page: Page): Promise<AssertReturnType> {
+  async toBeDocumentPage(page: Page, options?: { timeout?: number }): Promise<AssertReturnType> {
     try {
-      await expect(page).toHaveURL(/\/\d+\/documents\?documentPath=\/.*&workspaceHandle=\d+$/);
+      await baseExpect(page).toHaveURL(/\/\d+\/documents\?documentPath=\/.*&workspaceHandle=\d+$/, options);
     } catch (error: any) {
       return {
         message: () => `Page is not documents page (url is '${error.matcherResult.actual}')`,
