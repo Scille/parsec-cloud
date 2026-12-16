@@ -19,12 +19,8 @@ import sys
 from contextlib import contextmanager
 from time import sleep
 
-import anyio
-
-# Required because the top-level module of anyio does not correctly load the submodule to_thread
-# see https://github.com/microsoft/pyright/issues/10912
-import anyio.to_thread
 import click
+from anyio import to_thread
 from click.testing import CliRunner, Result
 
 from parsec.cli import cli
@@ -170,6 +166,6 @@ async def cli_invoke_in_thread(
     runner = runner or CliRunner()
     # We must run the command from another thread given it will create it own asyncio loop
     # Pass DEBUG environment variable for better output on crash
-    return await anyio.to_thread.run_sync(
+    return await to_thread.run_sync(
         lambda: runner.invoke(command, cmd, input=input, env={"DEBUG": "1", **(env or {})})
     )

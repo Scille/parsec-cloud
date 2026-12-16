@@ -8,11 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import NewType, cast
 
-import anyio
-
-# Required because the top-level module of anyio does not correctly load the submodule to_thread
-# see https://github.com/microsoft/pyright/issues/10912
-import anyio.to_thread
+from anyio import to_thread
 
 from parsec._parsec import BlockID, OrganizationID, SequesterServiceID, VlobID
 from parsec.components.blockstore import BaseBlockStoreComponent
@@ -211,7 +207,7 @@ async def _init_output_db(
         finally:
             con.close()
 
-    await anyio.to_thread.run_sync(_sqlite_init_db)
+    await to_thread.run_sync(_sqlite_init_db)
 
     # 2) Export the certificates
     # Note in all those exports we keep the `_id` primary key from the input database,
@@ -242,7 +238,7 @@ ON CONFLICT DO NOTHING
         finally:
             output_con.close()
 
-    await anyio.to_thread.run_sync(_sqlite_save_user_certifs)
+    await to_thread.run_sync(_sqlite_save_user_certifs)
 
     # Device certificates
     rows = await input_conn.fetch(
@@ -266,7 +262,7 @@ SELECT _id FROM organization WHERE organization_id = $1
         finally:
             output_con.close()
 
-    await anyio.to_thread.run_sync(_sqlite_save_device_certifs)
+    await to_thread.run_sync(_sqlite_save_device_certifs)
 
     # Realm role certificates
     rows = await input_conn.fetch(
@@ -296,7 +292,7 @@ AND organization = (SELECT _id FROM organization WHERE organization_id = $1)
         finally:
             output_con.close()
 
-    await anyio.to_thread.run_sync(_sqlite_save_realm_role_certifs)
+    await to_thread.run_sync(_sqlite_save_realm_role_certifs)
 
 
 class RealmExporter:
@@ -357,7 +353,7 @@ class RealmExporter:
                 con.close()
             return row[0] or 0
 
-        last_exported_index = await anyio.to_thread.run_sync(_retrieve_vlobs_export_status)
+        last_exported_index = await to_thread.run_sync(_retrieve_vlobs_export_status)
 
         async with self.input_pool.acquire() as conn:
             rows = await conn.fetch(
@@ -459,7 +455,7 @@ ON CONFLICT DO NOTHING
                 finally:
                     con.close()
 
-            await anyio.to_thread.run_sync(_save_in_output_db)
+            await to_thread.run_sync(_save_in_output_db)
 
         return max(r["_id"] for r in rows)
 
@@ -474,7 +470,7 @@ ON CONFLICT DO NOTHING
                 con.close()
             return row[0] or 0
 
-        last_exported_index = await anyio.to_thread.run_sync(_retrieve_vlobs_export_status)
+        last_exported_index = await to_thread.run_sync(_retrieve_vlobs_export_status)
 
         async with self.input_pool.acquire() as conn:
             rows = await conn.fetch(
@@ -565,6 +561,6 @@ ON CONFLICT DO NOTHING
                 finally:
                     con.close()
 
-            await anyio.to_thread.run_sync(_save_in_output_db)
+            await to_thread.run_sync(_save_in_output_db)
 
         return max(r["_id"] for r in rows)
