@@ -319,9 +319,14 @@ function getEditicsMode(): EditicsMode {
 }
 
 export function ensureHttpsProtocol(server: string): string {
-  if (!server.startsWith('http://') && !server.startsWith('https://') && !server.startsWith('parsec3://')) {
-    window.nativeAPI.log('warn', `URL ${server} doesn't start with http/https/parsec3, forcing https.`);
+  const scheme = server.match(/^([a-z][a-z0-9+.-]*):\/\//i)?.[1].toLowerCase();
+
+  if (scheme === undefined) {
+    window.nativeAPI.log('warn', `URL ${server} doesn't start with a scheme, forcing https.`);
     return `https://${server}`;
+  }
+  if (!['http', 'https', 'parsec3'].includes(scheme)) {
+    window.nativeAPI.log('warn', `URL ${server} has an unexpected scheme, expected http/https/parsec3.`);
   }
   return server;
 }
