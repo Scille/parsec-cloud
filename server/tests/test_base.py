@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import httpx
+from httpx import ASGITransport, AsyncClient
 
 from parsec._parsec import (
     DateTime,
@@ -11,9 +12,10 @@ from parsec._parsec import (
     RealmNameCertificate,
     VlobID,
 )
+from parsec.asgi import app_factory
 from parsec.events import EVENT_VLOB_MAX_BLOB_SIZE, EventVlob
 
-from .common import MinimalorgRpcClients
+from .common import Backend, MinimalorgRpcClients
 
 
 async def test_main_page(client: httpx.AsyncClient) -> None:
@@ -42,6 +44,50 @@ async def test_static_404(client: httpx.AsyncClient) -> None:
     response = await client.get("http://parsec.invalid/static/unknown")
     assert response.status_code == 404
     assert response.json() == {"detail": "Not Found"}
+
+
+async def test_cors(backend: Backend) -> None:
+    app = app_factory(backend, cors_allow_origins=["https://parsec.invalid"])
+    async with AsyncClient(transport=ASGITransport(app=app)) as client:
+        # CORS headers are set by a middleware, so any route can be used
+        rep = await client.get(
+            "http://parsec.invalid/", headers={"Origin": "https://parsec.invalid"}
+        )
+        assert rep.status_code == 200
+        assert rep.headers["Access-Control-Allow-Origin"] == "https://parsec.invalid"
+        assert (
+            rep.headers["Access-Control-Expose-Headers"]
+            == "X-App-Server, Api-Version, Supported-Api-Versions"
+        )
+
+        rep = await client.options(
+            "http://parsec.invalid/",
+            headers={
+                "Origin": "https://parsec.invalid",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "api-version",
+            },
+        )
+        assert rep.status_code == 200
+        assert rep.headers["Access-Control-Allow-Methods"] == "OPTIONS, GET, POST, PATCH"
+        assert rep.headers["Access-Control-Max-Age"] == "600"
+        assert rep.headers["Access-Control-Allow-Origin"] == "https://parsec.invalid"
+        assert (
+            rep.headers["Access-Control-Allow-Headers"]
+            == "Accept, Accept-Language, Api-Version, Authorization, Content-Language, Content-Type, Last-Event-ID, User-Agent"
+        )
+
+        # Also test request from a not allowed origin
+
+        rep = await client.get("http://parsec.invalid/", headers={"Origin": "https://evil.invalid"})
+        assert rep.status_code == 200
+        assert "Access-Control-Allow-Origin" not in rep.headers
+
+        rep = await client.options(
+            "http://parsec.invalid/", headers={"Origin": "https://evil.invalid"}
+        )
+        assert rep.status_code == 405
+        assert "Access-Control-Allow-Origin" not in rep.headers
 
 
 # Currently only format version v0 is supported in production, however

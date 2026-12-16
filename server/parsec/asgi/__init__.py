@@ -231,11 +231,15 @@ def app_factory(
         CORSMiddleware,
         allow_origins=cors_allow_origins,
         allow_methods=["OPTIONS", "GET", "POST", "PATCH"],
-        # last-event-id is used for SEE synchronization when an interruption occurs.
-        allow_headers=["api-version", "authorization", "user-agent", "last-event-id"],
+        # `Last-Event-ID` is used for SEE synchronization when an interruption occurs.
+        # The `Api-Version` is send in all RPC and editics APIs requests.
+        allow_headers=["Api-Version", "Authorization", "User-Agent", "Last-Event-ID"],
         # Needed to be able to retrieve and show server version in the web app
-        # The X-App-Server header is used starting with v3.12 (in v3.10 and v3.11 we used the Server header, see #13558)
-        expose_headers=["X-App-Server"],
+        # The `X-App-Server` header is used starting with v3.12 (in v3.10 and v3.11 we used the Server header, see #13558)
+        # The `Api-Version` is send in all RPC and editics APIs responses.
+        # The `Supported-Api-Versions` is send in all RPC and editics APIs responses
+        # when the request contains an incompatible `Api-Version` header.
+        expose_headers=["X-App-Server", "Api-Version", "Supported-Api-Versions"],
     )
     logger.debug(f"Allowed origins: {cors_allow_origins}")
     app.state.backend = backend
