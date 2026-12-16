@@ -173,6 +173,7 @@ async def test_compatible_api_version(alice_editics: EditicsSessionClient) -> No
         assert (
             sse_event_source.response.headers["Content-Type"] == "text/event-stream; charset=utf-8"
         )
+        assert sse_event_source.response.headers["Api-Version"] == str(EDITICS_API_VERSION)
 
 
 async def _assert_requests(
