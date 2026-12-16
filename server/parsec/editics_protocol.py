@@ -29,20 +29,14 @@ from pydantic import (
 from parsec._parsec import ApiVersion, DeviceID
 from parsec.types import Base64BytesField
 
-
-class StrictBaseModel(BaseModel):
-    """
-    Reject payload containing unknown fields. This is important since the client
-    events are build by translating (i.e. often straight copy) OnlyOffice protocol
-    events, which may lead to extra fields being added (in which case we want to
-    be made aware to properly handle them instead of silently discarding them...).
-    """
-
-    model_config = {"extra": "forbid"}
-
-
 # Editics protocol API is independent from the RPC API, and hence has its own
 # versioning.
+#
+# Also note the schemas ignore unknown fields (like in the RPC API) as this simplifies
+# introducing changes in a backward-compatible way.
+# There an exception for the fields that are in practice relayed verbatim from/to
+# the OnlyOffice protocol (as updating OnlyOffice may change them, and silently
+# drop unknown field would load to subtle corruptions...).
 #
 # Changelog:
 # - v1.0 (Parsec 3.12+): initial version
@@ -98,7 +92,12 @@ Key identifying a region lock in the lock table, see `EditicsBlock`.
 
 
 class EditicsExcelRangeOrObjectID(TypedDict):
-    """Locked cell range, 0-based and inclusive on both ends."""
+    """
+    Locked cell range, 0-based and inclusive on both ends.
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
+    """
 
     __pydantic_config__ = {"extra": "forbid"}  # pyright: ignore[reportGeneralTypeIssues]  # noqa: RUF012
 
@@ -113,6 +112,9 @@ class EditicsExcelBlock(TypedDict):
 
     The server only interprets `sheetId`/`type`/`subType`/`rangeOrObjectId` to
     recalculate the locked ranges on structural changes.
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
     """
 
     __pydantic_config__ = {"extra": "forbid"}  # pyright: ignore[reportGeneralTypeIssues]  # noqa: RUF012
@@ -126,7 +128,12 @@ class EditicsExcelBlock(TypedDict):
 
 
 class EditicsPresentationBlock(TypedDict):
-    """Presentation editor's block descriptor (keyed by its `guid`)."""
+    """
+    Presentation editor's block descriptor (keyed by its `guid`).
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
+    """
 
     __pydantic_config__ = {"extra": "forbid"}  # pyright: ignore[reportGeneralTypeIssues]  # noqa: RUF012
 
@@ -146,8 +153,12 @@ Its shape depends on the editor type:
 - presentation editor: `EditicsPresentationBlock`.
 
 For the dict shapes, the lock table key is the block's `guid` (see
-`EditicsRegionLockID`). The server stores and re-broadcasts the strictly
-validated descriptor; fields outside this protocol shape are rejected.
+`EditicsRegionLockID`). The server stores and re-broadcasts the descriptor
+verbatim to the other participants' OnlyOffice editors (it only interprets
+some of the excel block fields to recalculate the locked ranges), hence the
+dict shapes strictly reject the unknown fields: a field added by a newer
+OnlyOffice editor version is loudly rejected instead of being silently
+stripped (which would corrupt the descriptor received by the other editors).
 """
 
 
@@ -159,7 +170,7 @@ Format: `(<Workspace key index>, <base64(ciphertext)>)`
 """
 
 
-class EditicsParticipantEntry(StrictBaseModel):
+class EditicsParticipantEntry(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     indexUser: EditicsParticipantIndex
@@ -170,9 +181,18 @@ class EditicsParticipantEntry(StrictBaseModel):
 # --- Spreadsheet structural changes -----------------------------------------
 
 
-class EditicsExcelRecalcIndexElement(StrictBaseModel):
+class EditicsExcelRecalcIndexElement(BaseModel):
+    """
+    One OnlyOffice spreadsheet recalc record (`CRecalcIndexElement` wire shape),
+    as carried by the `indexCols`/`indexRows` keys of the OnlyOffice
+    `excelAdditionalInfo` blob.
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
+    """
+
     # TODO: `serialize_by_alias=True` no longer needed once upgraded to Pydantic v3
-    model_config = {"serialize_by_alias": True}
+    model_config = {"extra": "forbid", "serialize_by_alias": True}
 
     # 1=insert, 2=remove
     recalc_type: Literal[1, 2] = Field(alias="_recalcType")
@@ -187,9 +207,18 @@ class EditicsExcelRecalcIndexElement(StrictBaseModel):
     is_save_index: bool = Field(alias="m_bIsSaveIndex")
 
 
-class EditicsExcelSheetRecalcIndex(StrictBaseModel):
+class EditicsExcelSheetRecalcIndex(BaseModel):
+    """
+    The recalc records of a single spreadsheet sheet, as carried by the
+    `indexCols`/`indexRows` keys of the OnlyOffice `excelAdditionalInfo` blob
+    (keyed by the sheet id, see `EditicsExcelRecalcIndex`).
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
+    """
+
     # TODO: `serialize_by_alias=True` no longer needed once upgraded to Pydantic v3
-    model_config = {"serialize_by_alias": True}
+    model_config = {"extra": "forbid", "serialize_by_alias": True}
 
     elements: list[EditicsExcelRecalcIndexElement] = Field(alias="_arrElements")
 
@@ -201,7 +230,7 @@ type EditicsExcelRecalcIndex = dict[str, EditicsExcelSheetRecalcIndex]
 # --- Client -> server events -------------------------------------------------
 
 
-class EditicsClientEventAuthReconnect(StrictBaseModel):
+class EditicsClientEventAuthReconnect(BaseModel):
     participantSessionId: EditicsParticipantSessionID
     # Last save (i.e. document modification or undo) timestamp the client knows
     # about. The server rejects reconnection if this is not up to date.
@@ -209,7 +238,7 @@ class EditicsClientEventAuthReconnect(StrictBaseModel):
     lastOtherSaveTime: EditicsTimestampMs | None
 
 
-class EditicsClientEventAuth(StrictBaseModel):
+class EditicsClientEventAuth(BaseModel):
     type: Literal["auth"] = "auth"
     # The client already has a participant ID and want to restore its session, or
     # `null` for a fresh join.
@@ -222,30 +251,30 @@ class EditicsClientEventAuth(StrictBaseModel):
     mode: Literal["view", "edit"]
 
 
-class EditicsClientEventAuthChangesAck(StrictBaseModel):
+class EditicsClientEventAuthChangesAck(BaseModel):
     type: Literal["authChangesAck"] = "authChangesAck"
 
 
-class EditicsClientEventGetMessages(StrictBaseModel):
+class EditicsClientEventGetMessages(BaseModel):
     type: Literal["getMessages"] = "getMessages"
 
 
-class EditicsClientEventMessage(StrictBaseModel):
+class EditicsClientEventMessage(BaseModel):
     type: Literal["message"] = "message"
     encryptedMessage: EditicsEncryptedContent
 
 
-class EditicsClientEventCursor(StrictBaseModel):
+class EditicsClientEventCursor(BaseModel):
     type: Literal["cursor"] = "cursor"
     encryptedCursor: EditicsEncryptedContent
 
 
-class EditicsClientEventGetLock(StrictBaseModel):
+class EditicsClientEventGetLock(BaseModel):
     type: Literal["getLock"] = "getLock"
     block: list[EditicsBlock]
 
 
-class EditicsClientEventIsSaveLock(StrictBaseModel):
+class EditicsClientEventIsSaveLock(BaseModel):
     type: Literal["isSaveLock"] = "isSaveLock"
     # Notes:
     # - `syncChangesIndex == 0` means the client has just joined
@@ -258,7 +287,7 @@ class EditicsClientEventIsSaveLock(StrictBaseModel):
     syncChangesIndex: int
 
 
-class EditicsClientEventSaveChanges(StrictBaseModel):
+class EditicsClientEventSaveChanges(BaseModel):
     type: Literal["saveChanges"] = "saveChanges"
     encryptedChanges: list[EditicsEncryptedContent]
     startSaveChanges: bool
@@ -288,11 +317,11 @@ class EditicsClientEventSaveChanges(StrictBaseModel):
     releaseLocks: bool
 
 
-class EditicsClientEventUnSaveLock(StrictBaseModel):
+class EditicsClientEventUnSaveLock(BaseModel):
     type: Literal["unSaveLock"] = "unSaveLock"
 
 
-class EditicsClientEventUnLockDocument(StrictBaseModel):
+class EditicsClientEventUnLockDocument(BaseModel):
     type: Literal["unLockDocument"] = "unLockDocument"
     isSave: bool
     unlock: bool
@@ -300,11 +329,11 @@ class EditicsClientEventUnLockDocument(StrictBaseModel):
     releaseLocks: bool
 
 
-class EditicsClientEventClose(StrictBaseModel):
+class EditicsClientEventClose(BaseModel):
     type: Literal["close"] = "close"
 
 
-class EditicsClientEventParsecRequestPersist(StrictBaseModel):
+class EditicsClientEventParsecRequestPersist(BaseModel):
     """
     The end-user explicitly ask for the session's document state to be persisted
     into the workspace file.
@@ -316,7 +345,7 @@ class EditicsClientEventParsecRequestPersist(StrictBaseModel):
     type: Literal["parsecRequestPersist"] = "parsecRequestPersist"
 
 
-class EditicsClientEventParsecPersistOutcome(StrictBaseModel):
+class EditicsClientEventParsecPersistOutcome(BaseModel):
     """
     The assignee reports how it handled a `parsecAssignPersist`:
     - On success, the server broadcasts a `parsecPersisted` to all participants.
@@ -368,7 +397,7 @@ EditicsClientEventAdapter = TypeAdapter(EditicsClientEvent)
 # --- Server -> client events -------------------------------------------------
 
 
-class LockRecord(StrictBaseModel):
+class LockRecord(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     time: EditicsTimestampMs
@@ -377,14 +406,14 @@ class LockRecord(StrictBaseModel):
     block: EditicsBlock
 
 
-class MessageRecord(StrictBaseModel):
+class MessageRecord(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
     time: EditicsTimestampMs  # Server timestamp
     author: EditicsParticipantIdentity
     encryptedMessage: EditicsEncryptedContent
 
 
-class EditicsServerEventAuth(StrictBaseModel):
+class EditicsServerEventAuth(BaseModel):
     type: Literal["auth"] = "auth"
     participants: list[EditicsParticipantEntry]
     participantSessionId: EditicsParticipantSessionID
@@ -408,7 +437,7 @@ class EditicsServerEventAuth(StrictBaseModel):
     lastPersistedTime: EditicsTimestampMs
 
 
-class EditicsServerEventConnectState(StrictBaseModel):
+class EditicsServerEventConnectState(BaseModel):
     type: Literal["connectState"] = "connectState"
     # Monotonic ms timestamp of this participant-set update.
     participantsTimestamp: EditicsTimestampMs
@@ -421,12 +450,12 @@ class EditicsServerEventConnectState(StrictBaseModel):
     waitAuth: bool
 
 
-class EditicsServerEventAuthChanges(StrictBaseModel):
+class EditicsServerEventAuthChanges(BaseModel):
     type: Literal["authChanges"] = "authChanges"
     changes: list[AuthChangeRecord]
 
 
-class AuthChangeRecord(StrictBaseModel):
+class AuthChangeRecord(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     # 1-based and monotonic.
@@ -437,17 +466,17 @@ class AuthChangeRecord(StrictBaseModel):
     encryptedChange: EditicsEncryptedContent
 
 
-class EditicsServerEventWaitAuth(StrictBaseModel):
+class EditicsServerEventWaitAuth(BaseModel):
     type: Literal["waitAuth"] = "waitAuth"
     authLockedBy: EditicsParticipantEntry
 
 
-class EditicsServerEventMessage(StrictBaseModel):
+class EditicsServerEventMessage(BaseModel):
     type: Literal["message"] = "message"
     messages: list[MessageRecord]
 
 
-class EditicsServerEventCursor(StrictBaseModel):
+class EditicsServerEventCursor(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
 
     type: Literal["cursor"] = "cursor"
@@ -459,12 +488,12 @@ class EditicsServerEventCursor(StrictBaseModel):
     encryptedCursor: EditicsEncryptedContent
 
 
-class EditicsServerEventGetLock(StrictBaseModel):
+class EditicsServerEventGetLock(BaseModel):
     type: Literal["getLock"] = "getLock"
     locks: dict[str, LockRecord]
 
 
-class ReleaseLockRecord(StrictBaseModel):
+class ReleaseLockRecord(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
     block: EditicsBlock  # schema-validated descriptor relayed to participants
     holder: EditicsParticipantIdentity
@@ -474,12 +503,12 @@ class ReleaseLockRecord(StrictBaseModel):
     changes: None
 
 
-class EditicsServerEventReleaseLock(StrictBaseModel):
+class EditicsServerEventReleaseLock(BaseModel):
     type: Literal["releaseLock"] = "releaseLock"
     locks: list[ReleaseLockRecord]
 
 
-class EditicsServerEventSaveLock(StrictBaseModel):
+class EditicsServerEventSaveLock(BaseModel):
     type: Literal["saveLock"] = "saveLock"
     # This field is named `saveLock` in OnlyOffice protocol, but this is confusing:
     # - `false` means the save lock is granted (i.e. we may now send our `saveChanges`)
@@ -487,13 +516,13 @@ class EditicsServerEventSaveLock(StrictBaseModel):
     lockedBySomebodyElse: bool
 
 
-class SaveChangeRecord(StrictBaseModel):
+class SaveChangeRecord(BaseModel):
     model_config = {"arbitrary_types_allowed": True}
     time: EditicsTimestampMs
     encryptedChange: EditicsEncryptedContent
 
 
-class EditicsServerEventSaveChanges(StrictBaseModel):
+class EditicsServerEventSaveChanges(BaseModel):
     type: Literal["saveChanges"] = "saveChanges"
     author: EditicsParticipantIdentity
     # One record per change fragment across all chunks of this save.
@@ -535,7 +564,7 @@ class EditicsServerEventSaveChanges(StrictBaseModel):
     encryptedCursorAdditionalInfo: EditicsEncryptedContent | None
 
 
-class EditicsServerEventSavePartChanges(StrictBaseModel):
+class EditicsServerEventSavePartChanges(BaseModel):
     type: Literal["savePartChanges"] = "savePartChanges"
     changesIndex: int  # -1 except first non-truncating chunk
     syncChangesIndex: int  # always-advancing total
@@ -555,7 +584,7 @@ class EditicsServerEventSavePartChanges(StrictBaseModel):
     time: EditicsTimestampMs
 
 
-class EditicsServerEventUnSaveLock(StrictBaseModel):
+class EditicsServerEventUnSaveLock(BaseModel):
     type: Literal["unSaveLock"] = "unSaveLock"
     # Save point established by the completed save, or None when there is
     # none (i.e. the save was canceled - `unLockDocument{isSave:true}` - or
@@ -573,7 +602,7 @@ class EditicsServerEventUnSaveLock(StrictBaseModel):
     syncChangesIndex: Annotated[NonNegativeInt, Strict()] | None
 
 
-class EditicsServerEventDisconnectReason(StrictBaseModel):
+class EditicsServerEventDisconnectReason(BaseModel):
     """
     The server kicks the participant out and closes its connection.
     """
@@ -599,7 +628,7 @@ class EditicsServerEventDisconnectReason(StrictBaseModel):
         )
 
 
-class EditicsServerEventDrop(StrictBaseModel):
+class EditicsServerEventDrop(BaseModel):
     """
     Inform the client its editing session has been terminated by an external action
     (typically the user's realm role has been revoked).
@@ -614,7 +643,7 @@ class EditicsServerEventDrop(StrictBaseModel):
     description: str
 
 
-class EditicsServerEventWarning(StrictBaseModel):
+class EditicsServerEventWarning(BaseModel):
     """
     Send a warning message to the client to be displayed to the end user.
     """
@@ -625,14 +654,14 @@ class EditicsServerEventWarning(StrictBaseModel):
     message: str
 
 
-class EditicsServerEventError(StrictBaseModel):
+class EditicsServerEventError(BaseModel):
     type: Literal["error"] = "error"
     # e.g. code=4010, description="Restore error. Document modified."
     code: int
     description: str
 
 
-class EditicsServerEventParsecInitialContentUploaded(StrictBaseModel):
+class EditicsServerEventParsecInitialContentUploaded(BaseModel):
     """
     The session's original content just became available: participants
     that opened the document from their own local x2t conversion must
@@ -657,7 +686,7 @@ type EditicsServerEventParsecAssignPersistReason = Literal[
 ]
 
 
-class EditicsServerEventParsecAssignPersist(StrictBaseModel):
+class EditicsServerEventParsecAssignPersist(BaseModel):
     """
     The server assigns this participant the responsibility of persisting
     the session's document state into the workspace file.
@@ -689,7 +718,7 @@ class EditicsServerEventParsecAssignPersist(StrictBaseModel):
     reason: EditicsServerEventParsecAssignPersistReason
 
 
-class EditicsServerEventParsecPersisted(StrictBaseModel):
+class EditicsServerEventParsecPersisted(BaseModel):
     """
     Broadcast to all the connected participants (the assignee included): the
     session's document state has been persisted into the workspace file.
