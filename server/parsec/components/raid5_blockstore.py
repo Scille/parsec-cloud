@@ -81,7 +81,7 @@ def rebuild_block_from_chunks(chunks: list[bytes | None], checksum: bytes | None
 class RAID5BlockStoreComponent(BaseBlockStoreComponent):
     """Stripe blocks across N-1 data nodes with a single XOR parity node (N >= 3).
 
-    Blocks are padded and split evenly across all child block stores *except*
+    Blocks are padded and split evenly across all nodes *except*
     the last one which is dedicated XOR parity:
 
     - ``blockstores[:-1]``: nodes used to store block data
@@ -102,9 +102,9 @@ class RAID5BlockStoreComponent(BaseBlockStoreComponent):
         partial_create_ok: bool = False,
     ) -> None:
         if len(blockstores) < 3:
-            raise ValueError("RAID5 block store needs at least 3 child block stores")
+            raise ValueError("RAID5 block store needs at least 3 nodes")
         if len(blockstores) > 256:
-            raise ValueError("RAID5 block store supports at most 256 child block stores")
+            raise ValueError("RAID5 block store supports at most 256 nodes")
 
         # NOTE: this is RAID4 behavior, not true RAID5
         # This implementation places every parity chunk on the last node (blockstores[-1]),
