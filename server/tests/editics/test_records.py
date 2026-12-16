@@ -694,12 +694,13 @@ async def test_untranslatable_events(
         assert result["kind"] == "translation"
         assert result["error"].startswith("Malformed OnlyOffice `saveChanges.changes` payload")
 
-        # Server -> client: an unknown editics event cannot be translated either.
+        # Server -> client: for backward compatibility reason, an unknown editics
+        # event gets a dedicated error status instead of translation error
         result = await editics_js_runtime.async_eval(
             f"{instance}.cookServerEvent({{type: 'definitely-not-an-editics-event'}})"
         )
         assert result["ok"] is False
-        assert result["kind"] == "translation"
+        assert result["kind"] == "unknown-event"
         assert result["error"].startswith("Unknown Editics protocol event")
 
         # Server -> client: the errors from the libparsec operations bubble up

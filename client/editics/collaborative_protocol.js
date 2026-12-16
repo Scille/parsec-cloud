@@ -167,6 +167,18 @@ function bytesFromEncryptedContent(encrypted, what) {
  */
 
 /**
+ * Result of a server event translation (see `cookServerEvent`).
+ *
+ * Same as `EditicsResult`, except for the `unknown-event` kind: the editics
+ * server can be more recent than this client and broadcast an event type the
+ * client knows nothing about.
+ * For backward compatibility reason, we don't consider this a hard error, instead
+ * the integrator is expected to log it an carry on.
+ * @template T
+ * @typedef {{ok: true, value: T} | {ok: false, error: string, kind: 'libparsec'|'translation'|'unknown-event'}} EditicsServerResult<T>
+ */
+
+/**
  * @template T
  * @typedef {{ok: true, value: T} | {ok: false, error: string, kind: 'libparsec'}} EditicsLibparsecResult<T>
  */
@@ -672,7 +684,7 @@ class EditicsTranslator {
    * returned OnlyOffice event should then be ingested by the OnlyOffice client.
    *
    * @param {EditicsServerEvent} editics
-   * @returns {Promise<EditicsResult<OOServerEvent>>}
+   * @returns {Promise<EditicsServerResult<OOServerEvent>>}
    */
   async cookServerEvent(editics) {
     return this._cookServerEvent(editics);
@@ -680,7 +692,7 @@ class EditicsTranslator {
 
   /**
    * @param {EditicsServerEvent} editics
-   * @returns {Promise<EditicsResult<OOServerEvent>>}
+   * @returns {Promise<EditicsServerResult<OOServerEvent>>}
    */
   async _cookServerEvent(editics) {
     switch (editics.type) {
@@ -791,9 +803,11 @@ class EditicsTranslator {
       }
 
       default: {
+        // Not an error: the server may be more recent than this client and
+        // broadcast an event it does not know about.
         return {
           ok: false,
-          kind: 'translation',
+          kind: 'unknown-event',
           error: `Unknown Editics protocol event ${JSON.stringify(editics)}`,
         };
       }
