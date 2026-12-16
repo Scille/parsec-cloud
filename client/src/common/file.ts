@@ -116,8 +116,7 @@ export async function findAvailableFileName({
   path: FsPath;
   maxIterations?: number;
 }): Promise<EntryName | undefined> {
-  const name = Path.filenameWithoutExtension(fileName);
-  const ext = Path.getFileExtension(fileName);
+  const { nameWithoutExtension: name, extension: ext } = Path.splitName(fileName);
   let numberedFileName = name;
 
   let iteration = 1;

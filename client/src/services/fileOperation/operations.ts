@@ -243,11 +243,11 @@ export async function moveWithCounter(workspace: WorkspaceHandle, source: FsPath
     let newName = baseName;
 
     if (counter > 1) {
-      const split = Path.splitName(baseName);
-      if (split.extension.length) {
-        newName = `${split.nameWithoutExtension} (${counter}).${split.extension}`;
+      const { nameWithoutExtension, extension } = Path.splitName(baseName);
+      if (extension.length) {
+        newName = `${nameWithoutExtension} (${counter}).${extension}`;
       } else {
-        newName = `${split.nameWithoutExtension} (${counter})`;
+        newName = `${nameWithoutExtension} (${counter})`;
       }
     }
     const newDestination = Path.quickJoin(parentDir, newName);
