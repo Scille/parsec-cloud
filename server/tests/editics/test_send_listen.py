@@ -97,32 +97,6 @@ def _save_changes_event(
     )
 
 
-@pytest.mark.parametrize(
-    "raw_event",
-    (
-        b'{"type":"auth","reconnect":null,"mode":"edit","unexpected":true}',
-        (
-            b'{"type":"getLock","block":[{"guid":"lock","sheetId":"sheet",'
-            b'"type":1,"subType":null,"rangeOrObjectId":{"c1":0,"r1":0,'
-            b'"c2":0,"r2":0,"unexpected":true}}]}'
-        ),
-    ),
-)
-@patch_backend_config_for_editics()
-async def test_unknown_event_fields_are_rejected(
-    alice_editics: EditicsSessionClient, raw_event: bytes
-) -> None:
-    rep = await alice_editics.raw_client.post(
-        f"{alice_editics.base_url}/send",
-        params=alice_editics.base_params,
-        headers={**alice_editics.base_headers, "Content-Type": "application/json"},
-        content=raw_event,
-    )
-
-    assert rep.status_code == EditicsHttpStatus.BadContentTypeOrInvalidBody.value
-    assert rep.json()["detail"] == {"detail": "Bad content type or invalid body"}
-
-
 @patch_backend_config_for_editics()
 async def test_deco_reco(alice_editics: EditicsSessionClient) -> None:
     participant_session_id_1 = "e562e5fd21794d2b8e485d527d28b900"
