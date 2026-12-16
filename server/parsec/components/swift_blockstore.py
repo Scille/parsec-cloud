@@ -48,6 +48,16 @@ def build_swift_slug(organization_id: OrganizationID, id: BlockID) -> str:
 
 
 class SwiftBlockStoreComponent(BaseBlockStoreComponent):
+    """Store encrypted blocks in an OpenStack Swift container.
+
+    Objects are keyed as ``<organization_id>/<block_id.hyphenated>``.
+
+    Synchronous ``swiftclient`` calls are executed in worker threads via
+    ``anyio.to_thread.run_sync``.
+
+    Any ``ClientException`` is caught and returned as ``STORE_UNAVAILABLE``.
+    """
+
     def __init__(
         self, auth_url: str, tenant: str, container: str, user: str, password: str
     ) -> None:

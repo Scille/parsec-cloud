@@ -32,6 +32,16 @@ def build_s3_slug(organization_id: OrganizationID, block_id: BlockID) -> str:
 
 
 class S3BlockStoreComponent(BaseBlockStoreComponent):
+    """Store encrypted blocks in an AWS S3 (or S3-compatible) bucket.
+
+    Objects are keyed as ``<organization_id>/<block_id.hyphenated>``.
+    Because ``boto3`` is synchronous, all network I/O is offloaded to worker
+    threads via ``anyio.to_thread.run_sync``.
+
+    Any ``BotoCoreError`` or ``ClientError`` (including missing keys) is caught and mapped to
+    ``STORE_UNAVAILABLE`` so callers never have to handle SDK exceptions.
+    """
+
     def __init__(
         self,
         s3_region: str,
