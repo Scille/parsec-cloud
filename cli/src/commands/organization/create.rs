@@ -22,25 +22,15 @@ enum CreateOrganizationRep {
     Err(CreationOrganizationErr),
 }
 
+#[serde_with::serde_as]
 #[derive(serde::Deserialize)]
 struct CreationOrganizationOk {
-    #[serde(deserialize_with = "bootstrap_url_deserialize")]
+    #[serde_as(deserialize_as = "serde_with::DisplayFromStr")]
     bootstrap_url: ParsecOrganizationBootstrapAddr,
     // Note we ignore the field `bootstrap_url_as_http_redirection` here.
     // This is for backward compatibility (it has been added in Parsec 3.8.0)
     // since we can instead just compute the HTTP redirection URL ourself from
     // the `bootstrap_url` field.
-}
-
-fn bootstrap_url_deserialize<'de, D>(
-    deserializer: D,
-) -> Result<ParsecOrganizationBootstrapAddr, D::Error>
-where
-    D: serde::Deserializer<'de>,
-{
-    use std::str::FromStr;
-    let s: &str = serde::Deserialize::deserialize(deserializer)?;
-    ParsecOrganizationBootstrapAddr::from_str(s).map_err(serde::de::Error::custom)
 }
 
 #[derive(serde::Deserialize)]
