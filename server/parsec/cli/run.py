@@ -14,7 +14,6 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, TypeAdapter, Validat
 from parsec._parsec import (
     ActiveUsersLimit,
     AdvisoryDeviceFileProtection,
-    EmailAddress,
     ParsecAddr,
     SecretKey,
     X509TrustAnchor,
@@ -22,6 +21,7 @@ from parsec._parsec import (
 from parsec._version import __version__ as server_version
 from parsec.asgi import app_factory, serve_parsec_asgi_app
 from parsec.backend import backend_factory
+from parsec.cli.email import email_server_options
 from parsec.cli.options import (
     PORT,
     _split_with_escaping,
@@ -46,11 +46,9 @@ from parsec.config import (
     CryptpadConfig,
     EmailConfig,
     LogLevel,
-    MockedEmailConfig,
     OpenBaoAuthConfig,
     OpenBaoConfig,
     ScwsConfig,
-    SmtpEmailConfig,
     WebhookConfig,
 )
 from parsec.logging import get_logger
@@ -60,7 +58,6 @@ from parsec.types import TosLocale, TosUrl
 logger = get_logger()
 
 DEFAULT_PORT = 6777
-DEFAULT_EMAIL_SENDER = EmailAddress("no-reply@parsec.com")
 
 
 def _parse_organization_initial_tos_url(raw_param: str | None) -> dict[TosLocale, TosUrl] | None:
@@ -497,67 +494,7 @@ for any given email address).
     help="Load templates from the specified directory instead of using the default one",
     envvar="PARSEC_TEMPLATE_DIR",
 )
-@click.option(
-    "--email-host",
-    envvar="PARSEC_EMAIL_HOST",
-    show_envvar=True,
-    required=True,
-    help="The host to use for sending email, set to `MOCKED` to output emails to temporary file",
-)
-@click.option(
-    "--email-port",
-    envvar="PARSEC_EMAIL_PORT",
-    show_envvar=True,
-    type=PORT,
-    default=25,
-    show_default=True,
-    help="Port to use for the SMTP server defined in EMAIL_HOST",
-)
-@click.option(
-    "--email-host-user",
-    envvar="PARSEC_EMAIL_HOST_USER",
-    help="Username to use for the SMTP server defined in EMAIL_HOST",
-)
-@click.option(
-    "--email-host-password",
-    envvar="PARSEC_EMAIL_HOST_PASSWORD",
-    show_envvar=True,
-    help=(
-        "Password to use for the SMTP server defined in EMAIL_HOST."
-        " This setting is used in conjunction with EMAIL_HOST_USER when authenticating to the SMTP server."
-    ),
-)
-@click.option(
-    "--email-use-ssl",
-    envvar="PARSEC_EMAIL_USE_SSL",
-    show_envvar=True,
-    is_flag=True,
-    help=(
-        "Whether to use a TLS (secure) connection when talking to the SMTP server."
-        " This is used for explicit TLS connections, generally on port 587."
-    ),
-)
-@click.option(
-    "--email-use-tls",
-    envvar="PARSEC_EMAIL_USE_TLS",
-    show_envvar=True,
-    is_flag=True,
-    help=(
-        "Whether to use an implicit TLS (secure) connection when talking to the SMTP server."
-        " In most email documentation this type of TLS connection is referred to as SSL."
-        " It is generally used on port 465."
-        " Note that --email-use-tls/--email-use-ssl are mutually exclusive,"
-        " so only set one of those settings to True."
-    ),
-)
-@click.option(
-    "--email-sender",
-    envvar="PARSEC_EMAIL_SENDER",
-    show_envvar=True,
-    type=EmailAddress,
-    metavar="EMAIL",
-    help="Sender address used in sent emails",
-)
+@email_server_options
 @click.option(
     "--proxy-trusted-addresses",
     envvar="PARSEC_PROXY_TRUSTED_ADDRESSES",
@@ -680,13 +617,7 @@ async def run_cmd(
     server_addr: ParsecAddr,
     editics_server_addrs: set[ParsecAddr],
     template_dir: Path | None,
-    email_host: str,
-    email_port: int,
-    email_host_user: str | None,
-    email_host_password: str | None,
-    email_use_ssl: bool,
-    email_use_tls: bool,
-    email_sender: EmailAddress | None,
+    email_config: EmailConfig,
     proxy_trusted_addresses: str | None,
     ssl_keyfile: Path | None,
     ssl_certfile: Path | None,
@@ -713,24 +644,6 @@ async def run_cmd(
         if not skip_database_migrations_check:
             await _check_database_migrations_applied(db)
 
-        email_config: EmailConfig
-        if email_host == "MOCKED":
-            if email_sender:
-                email_config = MockedEmailConfig(sender=email_sender)
-            else:
-                email_config = MockedEmailConfig(sender=DEFAULT_EMAIL_SENDER)
-        else:
-            if not email_sender:
-                raise ValueError("--email-sender is required when --email-host is provided")
-            email_config = SmtpEmailConfig(
-                host=email_host,
-                port=email_port,
-                host_user=email_host_user,
-                host_password=email_host_password,
-                use_ssl=email_use_ssl,
-                use_tls=email_use_tls,
-                sender=email_sender,
-            )
         logger.debug("Email config", config=email_config)
 
         jinja_env = get_environment(template_dir)
