@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, cast
 
 import pytest
 
@@ -13,6 +13,7 @@ from parsec.components.editics import (
     _recalculate_locks,
 )
 from parsec.editics_protocol import (
+    EditicsExcelBlock,
     EditicsExcelRangeOrObjectID,
     EditicsExcelRecalcIndex,
     EditicsExcelRecalcIndexElement,
@@ -85,7 +86,9 @@ def _session_with_lock(lock: LockRecord, key: str = "lock") -> EditicsDocumentSe
 def _coords(session: EditicsDocumentSession, key: str = "lock") -> EditicsExcelRangeOrObjectID:
     block = session.region_locks[key].block
     assert isinstance(block, dict) and "rangeOrObjectId" in block
-    return block["rangeOrObjectId"]
+    coords = block["rangeOrObjectId"]
+    assert isinstance(coords, dict)
+    return cast(EditicsExcelRangeOrObjectID, coords)
 
 
 # --- Insertion ---------------------------------------------------------------
@@ -284,6 +287,26 @@ def test_non_range_blocks_are_not_recalculated() -> None:
     )
 
     assert session.region_locks["block"].block == "some-block-id"
+
+
+def test_excel_object_locks_are_not_recalculated() -> None:
+    # The spreadsheet editor also takes locks on non-cell objects (e.g.
+    # `headerFooterEdit`, `tabColor` or an image id): unlike range locks, their
+    # `rangeOrObjectId` has no coordinates to shift.
+    block: EditicsExcelBlock = {
+        "guid": "header-footer-lock",
+        "sheetId": SHEET_ID,
+        "type": 2,  # `c_oAscLockTypeElem.Object`
+        "subType": None,
+        "rangeOrObjectId": "headerFooterEdit",
+    }
+    session = _session_with_lock(LockRecord(time=1, holder=ALICE, block=block))
+
+    _recalculate_locks(
+        session, BOB, index_cols=_recalc_index(recalc_type=1, position=0), index_rows=None
+    )
+
+    assert session.region_locks["lock"].block == block
 
 
 def test_no_recalc_info_is_a_noop() -> None:
