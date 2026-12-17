@@ -660,7 +660,6 @@ impl_transparent_data_format_conversion!(
 pub struct RealmKeyRotationCertificate {
     pub author: DeviceID,
     pub timestamp: DateTime,
-
     pub realm_id: VlobID,
     pub key_index: IndexInt,
     pub encryption_algorithm: SecretKeyAlgorithm,
