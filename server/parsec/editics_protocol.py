@@ -13,7 +13,7 @@ See [RFC 1030](../../docs/rfcs/1030-collaborative-editics.md).
 
 from __future__ import annotations
 
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict
 from uuid import UUID
 
 from pydantic import (
@@ -120,6 +120,15 @@ class EditicsExcelBlock(TypedDict):
     The server only interprets `sheetId`/`type`/`subType`/`rangeOrObjectId` to
     recalculate the locked ranges on structural changes.
 
+    `rangeOrObjectId` has no single type in the OnlyOffice protocol: it carries
+    a cell range for range locks (`type` 1), but an object/sheet identifier for
+    the other lock kinds (e.g. an image/comment id, a lock name such as
+    `headerFooterEdit`, or the sheet id). OnlyOffice also uses `-1` and JSON
+    `null` as sentinels (e.g. for named ranges and workbook-wide changes), and
+    omits the field entirely when it has no identifier to provide (e.g. when
+    adding a new named range). Similarly `sheetId` is usually a sheet id string,
+    but can be `-1` for named ranges and `null` for workbook-wide locks.
+
     This schema relays verbatim data from/to the OnlyOffice protocol, and hence
     doesn't allow unknown field.
     """
@@ -127,16 +136,16 @@ class EditicsExcelBlock(TypedDict):
     __pydantic_config__ = {"extra": "forbid"}  # pyright: ignore[reportGeneralTypeIssues]  # noqa: RUF012
 
     guid: EditicsRegionLockID
-    sheetId: str
+    sheetId: str | int | None
     # 1=range lock, other values are the structural change markers themselves.
     type: int
     subType: int | None
-    rangeOrObjectId: EditicsExcelRangeOrObjectID
+    rangeOrObjectId: NotRequired[EditicsExcelRangeOrObjectID | str | int | None]
 
 
-class EditicsPresentationBlock(TypedDict):
+class EditicsPresentationObjectBlock(TypedDict):
     """
-    Presentation editor's block descriptor (keyed by its `guid`).
+    Presentation lock on an object (keyed by its `guid`).
 
     This schema relays verbatim data from/to the OnlyOffice protocol, and hence
     doesn't allow unknown field.
@@ -150,14 +159,112 @@ class EditicsPresentationBlock(TypedDict):
     objId: str
 
 
-type EditicsBlock = EditicsRegionLockID | EditicsExcelBlock | EditicsPresentationBlock
+class EditicsPresentationValBlock(TypedDict):
+    """Presentation lock on a slide or a presentation-wide property.
+
+    OnlyOffice identifies those blocks by a single `val` field (instead of the
+    `slideId`/`objId` pair used for object locks).
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
+    """
+
+    __pydantic_config__ = {"extra": "forbid"}  # pyright: ignore[reportGeneralTypeIssues]  # noqa: RUF012
+
+    guid: EditicsRegionLockID
+    type: int
+    val: str
+
+
+class EditicsPresentationValObjectBlock(TypedDict):
+    """Presentation lock on the document properties.
+
+    OnlyOffice sends both `val` and `objId` for those blocks.
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
+    """
+
+    __pydantic_config__ = {"extra": "forbid"}  # pyright: ignore[reportGeneralTypeIssues]  # noqa: RUF012
+
+    guid: EditicsRegionLockID
+    type: int
+    val: str
+    objId: str
+
+
+type EditicsPresentationBlock = (
+    EditicsPresentationObjectBlock | EditicsPresentationValBlock | EditicsPresentationValObjectBlock
+)
+"""
+Presentation editor's block descriptor (keyed by its `guid`).
+
+Depending on what is locked, OnlyOffice uses one of three shapes: an object
+identified by `slideId` + `objId`, a slide or presentation-wide property
+identified by `val`, or the document properties carrying both `val` and
+`objId`.
+
+This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+doesn't allow unknown field.
+"""
+
+
+class EditicsPdfObjectBlock(TypedDict):
+    """
+    PDF editor's lock on an object (keyed by its `guid`).
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
+    """
+
+    __pydantic_config__ = {"extra": "forbid"}  # pyright: ignore[reportGeneralTypeIssues]  # noqa: RUF012
+
+    guid: EditicsRegionLockID
+    type: int
+    pageId: str
+    objId: str
+
+
+class EditicsPdfPageOrDocumentBlock(TypedDict):
+    """PDF editor's lock on a page (`type` 2) or the whole document (`type` 3).
+
+    Both shapes carry only the locked object's id.
+
+    This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+    doesn't allow unknown field.
+    """
+
+    __pydantic_config__ = {"extra": "forbid"}  # pyright: ignore[reportGeneralTypeIssues]  # noqa: RUF012
+
+    guid: EditicsRegionLockID
+    type: int
+    objId: str
+
+
+type EditicsPdfBlock = EditicsPdfObjectBlock | EditicsPdfPageOrDocumentBlock
+"""
+PDF editor's block descriptor (keyed by its `guid`).
+
+OnlyOffice uses `pageId` + `objId` for locks on an object (annotations, form
+fields, drawings), and only `objId` for locks on a page or the whole document
+(e.g. page merge).
+
+This schema relays verbatim data from/to the OnlyOffice protocol, and hence
+doesn't allow unknown field.
+"""
+
+
+type EditicsBlock = (
+    EditicsRegionLockID | EditicsExcelBlock | EditicsPresentationBlock | EditicsPdfBlock
+)
 """
 Descriptor of the region to lock, as sent by the client.
 
 Its shape depends on the editor type:
 - document editor: the block id itself, i.e. the lock table key,
 - spreadsheet editor: `EditicsExcelBlock`,
-- presentation editor: `EditicsPresentationBlock`.
+- presentation editor: `EditicsPresentationBlock`,
+- PDF editor: `EditicsPdfBlock`.
 
 For the dict shapes, the lock table key is the block's `guid` (see
 `EditicsRegionLockID`). The server stores and re-broadcasts the descriptor

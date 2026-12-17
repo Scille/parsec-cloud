@@ -1245,18 +1245,44 @@ export const EDITICS_API_VERSION = '1.0';
  *
  * @typedef {Object} EditicsExcelBlock
  * @property {EditicsRegionLockID} guid
- * @property {string} sheetId
+ * @property {string|number|null} sheetId
  * @property {number} type
  * @property {number|null} subType
- * @property {EditicsExcelRangeOrObjectID} rangeOrObjectId
+ * @property {EditicsExcelRangeOrObjectID|string|number|null} [rangeOrObjectId]
  *
- * @typedef {Object} EditicsPresentationBlock
+ * @typedef {Object} EditicsPresentationObjectBlock
  * @property {EditicsRegionLockID} guid
  * @property {number} type
  * @property {string} slideId
  * @property {string} objId
  *
- * @typedef {EditicsRegionLockID|EditicsExcelBlock|EditicsPresentationBlock} EditicsBlock
+ * @typedef {Object} EditicsPresentationValBlock
+ * @property {EditicsRegionLockID} guid
+ * @property {number} type
+ * @property {string} val
+ *
+ * @typedef {Object} EditicsPresentationValObjectBlock
+ * @property {EditicsRegionLockID} guid
+ * @property {number} type
+ * @property {string} val
+ * @property {string} objId
+ *
+ * @typedef {EditicsPresentationObjectBlock|EditicsPresentationValBlock|EditicsPresentationValObjectBlock} EditicsPresentationBlock
+ *
+ * @typedef {Object} EditicsPdfObjectBlock
+ * @property {EditicsRegionLockID} guid
+ * @property {number} type
+ * @property {string} pageId
+ * @property {string} objId
+ *
+ * @typedef {Object} EditicsPdfPageOrDocumentBlock
+ * @property {EditicsRegionLockID} guid
+ * @property {number} type
+ * @property {string} objId
+ *
+ * @typedef {EditicsPdfObjectBlock|EditicsPdfPageOrDocumentBlock} EditicsPdfBlock
+ *
+ * @typedef {EditicsRegionLockID|EditicsExcelBlock|EditicsPresentationBlock|EditicsPdfBlock} EditicsBlock
  *
  * @typedef {string} EditicsBase64Ciphertext
  *

@@ -421,24 +421,62 @@ def _lock_table_snapshot(session: EditicsDocumentSession) -> dict[EditicsRegionL
     def _copy_block(block: EditicsBlock) -> EditicsBlock:
         if isinstance(block, str):
             return block
-        if "rangeOrObjectId" in block:  # EditicsExcelBlock
+        if "sheetId" in block:  # EditicsExcelBlock
+            if "rangeOrObjectId" not in block:
+                return {
+                    "guid": block["guid"],
+                    "sheetId": block["sheetId"],
+                    "type": block["type"],
+                    "subType": block["subType"],
+                }
+            range_or_object_id = block["rangeOrObjectId"]
             return {
                 "guid": block["guid"],
                 "sheetId": block["sheetId"],
                 "type": block["type"],
                 "subType": block["subType"],
-                "rangeOrObjectId": {
-                    "c1": (rr := block["rangeOrObjectId"])["c1"],
-                    "r1": rr["r1"],
-                    "c2": rr["c2"],
-                    "r2": rr["r2"],
-                },
+                "rangeOrObjectId": (
+                    {
+                        "c1": range_or_object_id["c1"],
+                        "r1": range_or_object_id["r1"],
+                        "c2": range_or_object_id["c2"],
+                        "r2": range_or_object_id["r2"],
+                    }
+                    if isinstance(range_or_object_id, dict)
+                    else range_or_object_id
+                ),
             }
-        else:  # EditicsPresentationBlock
+        elif "val" in block:  # EditicsPresentationValBlock / EditicsPresentationValObjectBlock
+            if "objId" in block:
+                return {
+                    "guid": block["guid"],
+                    "type": block["type"],
+                    "val": block["val"],
+                    "objId": block["objId"],
+                }
+            return {
+                "guid": block["guid"],
+                "type": block["type"],
+                "val": block["val"],
+            }
+        elif "slideId" in block:  # EditicsPresentationObjectBlock
             return {
                 "guid": block["guid"],
                 "type": block["type"],
                 "slideId": block["slideId"],
+                "objId": block["objId"],
+            }
+        elif "pageId" in block:  # EditicsPdfObjectBlock
+            return {
+                "guid": block["guid"],
+                "type": block["type"],
+                "pageId": block["pageId"],
+                "objId": block["objId"],
+            }
+        else:  # EditicsPdfPageOrDocumentBlock
+            return {
+                "guid": block["guid"],
+                "type": block["type"],
                 "objId": block["objId"],
             }
 
@@ -504,13 +542,17 @@ def _recalculate_locks(
                     or lock.holder == saver_identity
                 ):
                     continue
+                # Non-range locks (e.g. an image or header/footer lock) have no
+                # coordinates to shift, even though they are also Excel blocks.
+                range_or_object_id = block["rangeOrObjectId"]
+                if not isinstance(range_or_object_id, dict):
+                    continue
                 # Mutating the block in place is safe: `_lock_table_snapshot`
                 # deep-clones the lock table when embedding it in a `getLock`
                 # event, so queued events never share the live blocks.
                 # Note the shift is applied record by record (in list order):
                 # each record describes a single geometry change, applied on
                 # top of the previous ones.
-                range_or_object_id = block["rangeOrObjectId"]
                 for change in real_changes:
                     if change.recalc_type == 1:  # Insert (`RecalcIndexAdd`)
                         for axis in axes:

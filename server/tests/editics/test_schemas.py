@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import re
 from types import FunctionType
-from typing import get_args
+from typing import Any, get_args
 
 import pytest
 from pydantic import TypeAdapter, ValidationError
@@ -30,6 +30,8 @@ from parsec.editics_protocol import (
     EditicsExcelRangeOrObjectID,
     EditicsExcelRecalcIndexElement,
     EditicsExcelSheetRecalcIndex,
+    EditicsPdfObjectBlock,
+    EditicsPdfPageOrDocumentBlock,
     EditicsPresentationBlock,
     EditicsServerEvent,
     EditicsServerEventAdapter,
@@ -101,19 +103,57 @@ def test_every_protocol_event_has_a_schema_test() -> None:
 # the structure re-broadcast to the other participants' OnlyOffice editors
 # (unlike the regular protocol events, which ignore them).
 # cspell: disable
-VERBATIM_OO_PROTOCOL_STRUCTURES: tuple[tuple[type, str], ...] = (
+VERBATIM_OO_PROTOCOL_STRUCTURES = (
     (
         EditicsExcelRangeOrObjectID,
         '{"c1":0,"r1":1,"c2":3,"r2":5}',
     ),
     (
         EditicsExcelBlock,
-        '{"guid":"excel-lock-1","sheetId":"6","type":1,"subType":null,'
+        '{"guid":"excel-range-lock","sheetId":"6","type":1,"subType":null,'
         '"rangeOrObjectId":{"c1":0,"r1":1,"c2":3,"r2":5}}',
     ),
     (
+        EditicsExcelBlock,
+        '{"guid":"excel-object-lock","sheetId":"6","type":2,"subType":null,'
+        '"rangeOrObjectId":"headerFooterEdit"}',
+    ),
+    (
+        EditicsExcelBlock,
+        '{"guid":"excel-named-range-lock","sheetId":-1,"type":1,"subType":6,"rangeOrObjectId":-1}',
+    ),
+    (
+        EditicsExcelBlock,
+        '{"guid":"excel-workbook-lock","sheetId":null,"type":3,"subType":null,'
+        '"rangeOrObjectId":null}',
+    ),
+    (
+        EditicsExcelBlock,
+        '{"guid":"excel-new-named-range-lock","sheetId":-1,"type":2,"subType":null}',
+    ),
+    (
         EditicsPresentationBlock,
-        '{"guid":"ppt-lock-1","type":1,"slideId":"slide1","objId":"1_3"}',
+        '{"guid":"ppt-object-lock","type":1,"slideId":"slide1","objId":"1_3"}',
+    ),
+    (
+        EditicsPresentationBlock,
+        '{"guid":"ppt-slide-lock","type":2,"val":"slide1"}',
+    ),
+    (
+        EditicsPresentationBlock,
+        '{"guid":"ppt-properties-lock","type":1,"val":"core","objId":"core"}',
+    ),
+    (
+        EditicsPdfObjectBlock,
+        '{"guid":"pdf-object-lock","type":1,"pageId":"280","objId":"1_1"}',
+    ),
+    (
+        EditicsPdfPageOrDocumentBlock,
+        '{"guid":"pdf-page-lock","type":2,"objId":"282"}',
+    ),
+    (
+        EditicsPdfPageOrDocumentBlock,
+        '{"guid":"pdf-document-lock","type":3,"objId":"pdf-document-lock"}',
     ),
     (
         EditicsExcelRecalcIndexElement,
@@ -130,9 +170,11 @@ VERBATIM_OO_PROTOCOL_STRUCTURES: tuple[tuple[type, str], ...] = (
 @pytest.mark.parametrize(
     ("cls", "raw"),
     VERBATIM_OO_PROTOCOL_STRUCTURES,
-    ids=[cls.__name__ for cls, _ in VERBATIM_OO_PROTOCOL_STRUCTURES],
+    ids=[
+        f"{cls.__name__}-{index}" for index, (cls, _) in enumerate(VERBATIM_OO_PROTOCOL_STRUCTURES)
+    ],
 )
-def test_type_from_verbatim_oo_protocol_reject_unknown_field(cls: type, raw: str) -> None:
+def test_type_from_verbatim_oo_protocol_reject_unknown_field(cls: Any, raw: str) -> None:
     adapter = TypeAdapter(cls)
     # Sanity check: the reference payload is valid
     adapter.validate_json(raw)
