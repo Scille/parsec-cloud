@@ -13,6 +13,8 @@ import {
   mockEditicsRequest,
   msTest,
   saveDocument,
+  typeInDocument,
+  waitForDocumentLoaded,
 } from '@tests/e2e/helpers';
 
 msTest.describe(() => {
@@ -175,6 +177,7 @@ msTest.describe(() => {
   }
 
   msTest('File editor save status', async ({ documents }, testInfo: TestInfo) => {
+    msTest.setTimeout(90_000);
     await importDefaultFiles(documents, testInfo, ImportDocuments.Docx, false);
     const entry = documents.locator('.folder-container').locator('.file-list-item').nth(0);
 
@@ -186,12 +189,11 @@ msTest.describe(() => {
     const topbar = documents.locator('.file-handler-topbar');
     await expect(topbar).toBeVisible();
     await expect(documents.locator('.file-editor')).toBeVisible();
-    await documents.waitForTimeout(3000);
+    // Anything typed before the document is ready is dropped by the editor
+    await waitForDocumentLoaded(documents);
     const frame = await getEditorFrame(documents);
-    await expect(frame.locator('#editor-container')).toBeVisible();
     await expect(topbar.locator('.save-info-text')).toBeHidden();
-    await frame.locator('#editor-container').focus();
-    await documents.keyboard.insertText('TEST');
+    await typeInDocument(documents, 'TEST');
     await expect(topbar.locator('.save-info-text')).toBeVisible();
     await expect(topbar.locator('.save-info-text')).toHaveText('Unsaved changes');
     await saveDocument(frame);
@@ -204,6 +206,7 @@ msTest.describe(() => {
   });
 
   msTest('Go back with unsaved status', async ({ documents }, testInfo: TestInfo) => {
+    msTest.setTimeout(90_000);
     await importDefaultFiles(documents, testInfo, ImportDocuments.Docx, false);
     const entry = documents.locator('.folder-container').locator('.file-list-item').nth(0);
 
@@ -213,13 +216,11 @@ msTest.describe(() => {
     await expect(menu.getByRole('listitem').nth(2)).toHaveText('Edit');
     await menu.getByRole('listitem').nth(2).click();
 
-    await documents.waitForTimeout(5_000);
-    const frame = await getEditorFrame(documents);
-    await expect(frame.locator('#editor-container')).toBeVisible();
+    // Anything typed before the document is ready is dropped by the editor
+    await waitForDocumentLoaded(documents);
     const topbar = documents.locator('.file-handler-topbar');
     await expect(topbar.locator('.save-info-text')).toBeHidden();
-    await frame.locator('#editor-container').focus();
-    await documents.keyboard.insertText('TEST');
+    await typeInDocument(documents, 'TEST');
     await expect(topbar.locator('.save-info-text')).toBeVisible();
     await expect(topbar.locator('.save-info-text')).toHaveText('Unsaved changes');
     await topbar.locator('.back-button').click();

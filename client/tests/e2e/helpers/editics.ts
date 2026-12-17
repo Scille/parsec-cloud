@@ -73,11 +73,28 @@ export async function expectParagraphTexts(page: MsPage, expected: (string | nul
   }).toPass({ timeout });
 }
 
+// Waits until the editor accepts user inputs: OnlyOffice holds a "global lock"
+// while it synchronizes with the session (notably around the first changes
+// received from another participant), and silently drops whatever is typed in
+// the meantime.
+async function waitForEditorUnlocked(page: MsPage): Promise<void> {
+  const hostFrame = await getHostFrame(page);
+  await hostFrame.waitForFunction(
+    () => {
+      const editorWindow = document.querySelector('iframe')?.contentWindow as any;
+      return !editorWindow?.AscCommon?.CollaborativeEditing?.Get_GlobalLock?.();
+    },
+    undefined,
+    { polling: 50, timeout: 10_000 },
+  );
+}
+
 // Types some text into the currently opened document (at the current cursor
 // position, like a user typing in the editor).
 export async function typeInDocument(page: MsPage, text: string): Promise<void> {
   const editorFrame = await getEditorFrame(page);
   await editorFrame.locator('#editor-container').focus();
+  await waitForEditorUnlocked(page);
   await page.keyboard.insertText(text);
 }
 
@@ -85,6 +102,7 @@ export async function typeInDocument(page: MsPage, text: string): Promise<void> 
 export async function pressInDocument(page: MsPage, key: string): Promise<void> {
   const editorFrame = await getEditorFrame(page);
   await editorFrame.locator('#editor-container').focus();
+  await waitForEditorUnlocked(page);
   await page.keyboard.press(key);
 }
 

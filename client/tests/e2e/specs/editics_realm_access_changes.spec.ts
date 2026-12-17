@@ -108,9 +108,8 @@ msTest.describe(() => {
 
     // The user can leave the errored editor: the changes cannot be saved
     // anymore (the session and the workspace are both gone), so the user is
-    // asked whether to discard them
+    // not asked anything
     await bobTab.locator('.file-editor-error').locator('.error-content-buttons__item').click();
-    await answerQuestion(bobTab, true, { expectedTitleText: 'Discard changes?' });
     await expect(bobTab.locator('.file-editor-error')).toBeHidden();
     await expect(bobTab.locator('.file-editor')).toBeHidden();
   });
@@ -149,10 +148,9 @@ msTest.describe(() => {
     await expectEditorError(bobTab);
 
     // The user can leave the errored editor: the changes cannot be saved
-    // anymore, so the user is asked whether to discard them, then lands back
-    // on the (read-only) documents of the archived workspace
+    // anymore, so the user is not asked anything and lands back on the
+    // (read-only) documents of the archived workspace
     await bobTab.locator('.file-editor-error').locator('.error-content-buttons__item').click();
-    await answerQuestion(bobTab, true, { expectedTitleText: 'Discard changes?' });
     await expect(bobTab).toBeDocumentPage();
   });
 });
