@@ -192,7 +192,13 @@ def _typedef_lines(name: str, obj: Any) -> list[str]:
     if _is_typed_dict(obj):
         lines = [f" * @typedef {{Object}} {name}"]
         for field_name, raw_annotation in obj.__annotations__.items():
-            lines.append(f" * @property {{{_js_type(raw_annotation)}}} {field_name}")
+            # Optional field in typed dict is declared as `foo: NotRequired[int]`
+            is_optional = (
+                field_name not in obj.__required_keys__
+                or typing.get_origin(raw_annotation) is typing.NotRequired
+            )
+            wire_name = f"[{field_name}]" if is_optional else field_name
+            lines.append(f" * @property {{{_js_type(raw_annotation)}}} {wire_name}")
         return lines
 
     # Union of events, i.e. `X = Annotated[A | B | ..., Field(discriminator="type")]`
@@ -222,6 +228,10 @@ def _js_type(annotation: Any) -> str:
     if origin is typing.Annotated:
         # `Annotated[T, AfterValidator(...)]`: only the underlying type is rendered
         (annotation, *_validator) = typing.get_args(annotation)
+        return _js_type(annotation)
+    if origin in (typing.NotRequired, typing.Required):
+        # Optional/required key markers: only the underlying type is rendered
+        (annotation,) = typing.get_args(annotation)
         return _js_type(annotation)
     if origin is typing.Literal:
         values = typing.get_args(annotation)
