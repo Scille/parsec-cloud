@@ -175,8 +175,7 @@ class PGOrganizationComponent(BaseOrganizationComponent):
     @transaction
     async def stats(
         self,
-        conn: AsyncpgConnection,
-        now: DateTime,
+        connection: AsyncpgConnection,
         organization_id: OrganizationID,
         author: DeviceID,
         at: DateTime | None = None,
@@ -230,9 +229,9 @@ class PGOrganizationComponent(BaseOrganizationComponent):
     @override
     @no_transaction
     async def get_tos(
-        self, conn: AsyncpgConnection, now: DateTime, id: OrganizationID
+        self, conn: AsyncpgConnection, id: OrganizationID
     ) -> TermsOfService | OrganizationGetTosBadOutcome | None:
-        return await organization_get_tos(conn, now, id)
+        return await organization_get_tos(conn, id)
 
     @override
     @no_transaction

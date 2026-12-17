@@ -195,6 +195,7 @@ class TermsOfService:
 class Organization:
     organization_id: OrganizationID
     bootstrap_token: AccessToken | None
+    is_expired: bool
     expired_on: DateTime | None
     created_on: DateTime
     realm_minimum_archiving_period_before_deletion: int
@@ -214,6 +215,3 @@ class Organization:
     @property
     def is_sequestered(self) -> bool:
         return self.sequester_authority_certificate is not None
-
-    def is_expired(self, now: DateTime) -> bool:
-        return self.expired_on is not None and self.expired_on <= now
