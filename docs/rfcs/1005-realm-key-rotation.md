@@ -17,7 +17,7 @@ However this has some downsides:
 - Re-encrypting all vlobs takes some time (though not that much in practice given it's only
   metadata, the empirical rule being 1000 times less metadata than actual data in Parsec).
 - This concept must be exposed to the user so that he can decide when to do the re-encryption
-  maintenance procedure. This is a concept complex to explain so not great for UX :/
+  maintenance procedure. This is a complex concept to explain so not great for UX :/
 - A realm encryption revision index is kept server-side and send to the client to ensure
   it is not using the wrong key to decrypt
 - A re-encryption API is needed (the `realm_(start|stop)_reencryption_maintenance` &
@@ -628,7 +628,7 @@ client must make sure the `key_index` field strictly follow the value of the
 previous key rotation certificate for this realm. (i.e. we reject the
 certificate if there is a gap in key indexes)
 
-`SecretKeyAlgorithm` has one possible values: `XSALSA20-POLY1305`.
+`SecretKeyAlgorithm` has one possible values: `BLAKE2_XSALSA20_POLY1305`.
 `HashAlgorithm` has one possible value: `SHA256`.
 
 > **Note:**
