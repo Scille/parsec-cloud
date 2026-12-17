@@ -2,7 +2,7 @@
 
 const { GitHubPublisher } = require('electron-publish/out/gitHubPublisher');
 
-const VERSION = '3.11.1-a.0+dev';
+const VERSION = '3.11.1-a.0.dev.20804+f96926e';
 
 class CustomGitHubPublisher extends GitHubPublisher {
   /**
