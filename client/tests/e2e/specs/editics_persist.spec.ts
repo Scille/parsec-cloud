@@ -53,7 +53,7 @@ msTest.describe(() => {
   });
 
   msTest('New document is not unsaved on open, and the edits are automatically persisted', async ({ documents }, _testInfo: TestInfo) => {
-    msTest.setTimeout(240_000);
+    msTest.setTimeout(180_000);
     await createNewDocx(documents, 'MyDoc.docx');
 
     const persistRequests = await trackPersistRequests(documents);
@@ -72,7 +72,7 @@ msTest.describe(() => {
     // changes).
     const topbar = documents.locator('.file-handler-topbar');
     await expect(topbar.locator('.save-info-unsaved')).toBeHidden();
-    await documents.waitForTimeout(5_000);
+    await documents.waitForTimeout(12_000);
     await expect(topbar.locator('.save-info-unsaved')).toBeHidden();
     expect(await persistRequests()).toBe(0);
 
@@ -94,7 +94,7 @@ msTest.describe(() => {
     // by default): the assignee (this tab, the only participant) persists
     // the document into the workspace file, and the save state settles back
     // to saved on the `parsecPersisted` broadcast.
-    await expect(topbar.locator('#saved-changes')).toBeVisible({ timeout: 120_000 });
+    await expect(topbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
     await expect(topbar.locator('.save-info-text')).toHaveText('Saved');
     // The persist round also disables the editor's own save button (everything
     // is persisted, there is nothing left to save).
@@ -115,7 +115,7 @@ msTest.describe(() => {
   });
 
   msTest('The Ctrl+S shortcut in the editor requests a persist round', async ({ documents }, _testInfo: TestInfo) => {
-    msTest.setTimeout(240_000);
+    msTest.setTimeout(180_000);
     await createNewDocx(documents, 'CtrlSaveDoc.docx');
 
     const persistRequests = await trackPersistRequests(documents);
@@ -135,7 +135,7 @@ msTest.describe(() => {
     // The shortcut's manual request bypasses the auto-save settle delay
     // (`editics_persist_min_wait`, 10s by default): a round completing within
     // that delay can only come from the shortcut's request.
-    await expect(topbar.locator('#saved-changes')).toBeVisible({ timeout: 10_000 });
+    await expect(topbar.locator('#saved-changes')).toBeVisible({ timeout: 8_000 });
     await expect(topbar.locator('.save-info-text')).toHaveText('Saved');
     expect(await persistRequests()).toBe(1);
 
@@ -148,7 +148,7 @@ msTest.describe(() => {
   });
 
   msTest('A single tab gets the persist operation, the save state is updated on both tabs', async ({ documents }, _testInfo: TestInfo) => {
-    msTest.setTimeout(240_000);
+    msTest.setTimeout(180_000);
     await createNewDocx(documents, 'SharedDoc.docx');
     // Bob joins the collaborative session from a second tab: he must be a
     // Contributor to open the document in edit mode.
@@ -181,7 +181,7 @@ msTest.describe(() => {
     // (Alice, the oldest editor) and the completion is broadcast to both
     // tabs: only Alice's tab performs the workspace persist, but both save
     // indicators settle back to saved.
-    await expect(aliceTopbar.locator('#saved-changes')).toBeVisible({ timeout: 120_000 });
+    await expect(aliceTopbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
     await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
     expect(await alicePersistRequests()).toBe(1);
     expect(await bobPersistRequests()).toBe(0);
@@ -192,8 +192,8 @@ msTest.describe(() => {
     await pressInDocument(bobTab, 'Control+End');
     await typeInDocument(bobTab, ' and hello from Bob!');
     await expectParagraphTexts(documents, ['Hello from Alice! and hello from Bob!\r\n']);
-    await expect(aliceTopbar.locator('#saved-changes')).toBeVisible({ timeout: 120_000 });
-    await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 120_000 });
+    await expect(aliceTopbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
+    await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
     expect(await alicePersistRequests()).toBe(2);
     expect(await bobPersistRequests()).toBe(0);
   });
@@ -201,7 +201,7 @@ msTest.describe(() => {
   msTest(
     'A not-ready assignee does not break the session, the server re-elects another participant',
     async ({ documents }, _testInfo: TestInfo) => {
-      msTest.setTimeout(240_000);
+      msTest.setTimeout(180_000);
       await createNewDocx(documents, 'ReAssignDoc.docx');
       await promoteSecondUserToContributor(documents);
 
@@ -246,14 +246,17 @@ msTest.describe(() => {
       await expectParagraphTexts(bobTab, ['Hello from Alice!\r\n']);
       await expect(async () => {
         expect(await alicePersistRequests()).toBe(1);
-      }).toPass({ timeout: 120_000 });
+      }).toPass({ timeout: 30_000 });
 
       // ...the server then re-elects another editor (Bob, given Alice's
       // failed round lowered her affinity) on its next monitor cycle: the
       // re-assigned round completes and both tabs settle back to saved.
       // Note Alice's session survives her failed round: her editor stays
       // open (no error UI), only the persistence was postponed.
-      await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 120_000 });
+      // Keep this timeout well below `editics_persist_attempt_timeout` (60s by
+      // default): past it the server re-assigns any stuck round, so the test would
+      // pass even if the re-election was broken.
+      await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
       await expect(aliceTopbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
       expect(await alicePersistRequests()).toBe(1);
       expect(await bobPersistRequests()).toBe(1);
@@ -262,7 +265,7 @@ msTest.describe(() => {
   );
 
   msTest('An assignee leaving mid-persist does not block the next rounds', async ({ documents }, _testInfo: TestInfo) => {
-    msTest.setTimeout(240_000);
+    msTest.setTimeout(180_000);
     await createNewDocx(documents, 'DisconnectDoc.docx');
     await promoteSecondUserToContributor(documents);
 
@@ -292,14 +295,17 @@ msTest.describe(() => {
     await expectParagraphTexts(bobTab, ['Hello from Alice!\r\n']);
     await expect(async () => {
       expect(await alicePersistRequests()).toBe(1);
-    }).toPass({ timeout: 120_000 });
+    }).toPass({ timeout: 30_000 });
 
     // ...and she then goes away (her tab is closed): the editics server
     // notices the departure and re-elects Bob, whose round completes and
     // settles the save state on his tab.
     documents.skipTestbedRelease = true;
     await documents.close();
-    await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 120_000 });
+    // Keep this timeout well below `editics_persist_attempt_timeout` (60s by
+    // default): past it the server re-assigns any stuck round, so the test would
+    // pass even if the re-election was broken.
+    await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
     expect(await bobPersistRequests()).toBe(1);
 
     // Bob keeps editing (at the end of the document, his cursor sitting at
@@ -308,12 +314,12 @@ msTest.describe(() => {
     await pressInDocument(bobTab, 'Control+End');
     await typeInDocument(bobTab, ' and hello from Bob!');
     await expectParagraphTexts(bobTab, ['Hello from Alice! and hello from Bob!\r\n']);
-    await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 120_000 });
+    await expect(bobTopbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
     expect(await bobPersistRequests()).toBe(2);
   });
 
   msTest('Clicking the OnlyOffice save button triggers the persist round', async ({ documents }, _testInfo: TestInfo) => {
-    msTest.setTimeout(240_000);
+    msTest.setTimeout(180_000);
     await createNewDocx(documents, 'SaveButtonDoc.docx');
 
     const persistRequests = await trackPersistRequests(documents);
@@ -341,7 +347,7 @@ msTest.describe(() => {
     await saveDocument(editorFrame);
     await expect(async () => {
       expect(await persistRequests()).toBe(1);
-    }).toPass({ timeout: 6_000 });
+    }).toPass({ timeout: 8_000 });
     await expect(topbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
     await expect(saveButton).toBeDisabled();
 
@@ -351,7 +357,7 @@ msTest.describe(() => {
     await saveDocument(editorFrame);
     await expect(async () => {
       expect(await persistRequests()).toBe(2);
-    }).toPass({ timeout: 6_000 });
+    }).toPass({ timeout: 8_000 });
     await expect(topbar.locator('#saved-changes')).toBeVisible({ timeout: 30_000 });
     await expect(saveButton).toBeDisabled();
   });

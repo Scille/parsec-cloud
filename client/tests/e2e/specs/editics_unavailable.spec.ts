@@ -21,7 +21,7 @@ msTest.describe(() => {
   });
 
   msTest('Document edition recovers from the editics server being temporarily unavailable', async ({ documents }, testInfo: TestInfo) => {
-    msTest.setTimeout(240_000);
+    msTest.setTimeout(180_000);
     await importDefaultFiles(documents, testInfo, ImportDocuments.Docx, false);
     // Let it process everything, avoid the refresh
     await documents.waitForTimeout(500);

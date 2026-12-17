@@ -22,7 +22,7 @@ msTest.describe(() => {
   });
 
   msTest('Offline edition is proposed when the editics protocol version is incompatible', async ({ documents }, testInfo: TestInfo) => {
-    msTest.setTimeout(240_000);
+    msTest.setTimeout(180_000);
     await importDefaultFiles(documents, testInfo, ImportDocuments.Docx, false);
     // Let it process everything, avoid the refresh
     await documents.waitForTimeout(500);
@@ -61,7 +61,7 @@ msTest.describe(() => {
   });
 
   msTest('Going back when asked about the offline mode after a version incompatibility', async ({ documents }, testInfo: TestInfo) => {
-    msTest.setTimeout(240_000);
+    msTest.setTimeout(180_000);
     await importDefaultFiles(documents, testInfo, ImportDocuments.Docx, false);
     // Let it process everything, avoid the refresh
     await documents.waitForTimeout(500);
