@@ -5,6 +5,7 @@
     <iframe
       class="file-editor"
       ref="editorFrame"
+      :key="editorFrameKey"
       v-if="!error"
       v-show="frameReady"
     />
@@ -100,7 +101,7 @@ import type { EditicsCollaborativeOptions, EditicsDocumentTypes, EditicsOpenOpti
 import { IonButton, IonIcon, IonItem, IonList, IonText, modalController } from '@ionic/vue';
 import { checkmarkCircle } from 'ionicons/icons';
 import { I18n, LogoIconGradient, MsAlertModal, MsImage, MsModalResult, MsReportTheme, MsSpinner, Theme, useTheme } from 'megashark-lib';
-import { onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
+import { nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 // Time to wait for the document to be fully loaded (fonts, dictionaries, etc.) before offering
 // the user the option to keep waiting or give up, see openTimeoutModal(). OnlyOffice's own assets
@@ -118,6 +119,10 @@ const WORKSPACE_FILE_MONITOR_INTERVAL_MS = 5_000;
 
 const { theme } = useTheme();
 const editorFrame = useTemplateRef<HTMLIFrameElement>('editorFrame');
+// Changed to force a brand new iframe: setting `src` to the URL it already has
+// doesn't reload the page (the URL has a `#` fragment, see `getEditicsFrameUrl`),
+// so the host page would never signal it is ready again.
+const editorFrameKey = ref(0);
 const error = ref('');
 const showErrorTips = ref(false);
 const loadFinished = ref(false);
@@ -480,6 +485,9 @@ async function handleIncompatibleServerVersion(documentType: EditicsDocumentType
   frameReady.value = false;
   loadFinished.value = false;
   showErrorTips.value = false;
+  editorFrameKey.value += 1;
+  // Wait for the new iframe to be mounted, `loadEditor` uses it right away
+  await nextTick();
   await loadEditor(documentType, true);
 }
 
