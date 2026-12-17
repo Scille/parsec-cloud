@@ -45,12 +45,14 @@ const DOC_TYPES = {
   word: { file: 'document.docx', documentType: 'word', fileType: 'docx', label: 'Word (.docx)' },
   cell: { file: 'spreadsheet.xlsx', documentType: 'cell', fileType: 'xlsx', label: 'Spreadsheet (.xlsx)' },
   slide: { file: 'presentation.pptx', documentType: 'slide', fileType: 'pptx', label: 'Presentation (.pptx)' },
+  pdf: { file: 'pdfDocument.pdf', documentType: 'pdf', fileType: 'pdf', label: 'PDF (.pdf)' },
 };
 
 const MIME = {
   docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  pdf: 'application/pdf',
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
