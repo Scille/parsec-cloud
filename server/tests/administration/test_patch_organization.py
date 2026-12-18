@@ -6,7 +6,7 @@ from unittest.mock import ANY
 import httpx
 import pytest
 
-from parsec._parsec import ActiveUsersLimit, DateTime
+from parsec._parsec import ActiveUsersLimit
 from parsec.asgi.administration import PatchOrganizationOut
 from parsec.components.organization import (
     Organization,

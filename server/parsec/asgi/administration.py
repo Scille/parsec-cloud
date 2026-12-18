@@ -358,9 +358,10 @@ async def administration_patch_organization(
     Fields that you do not want to be updated should be omitted from the request.
     """
     backend: Backend = request.app.state.backend
+    now = DateTime.now()
 
     outcome = await backend.organization.update(
-        now=DateTime.now(),
+        now=now,
         id=organization_id,
         is_expired=body.is_expired,
         active_users_limit=body.active_users_limit,
