@@ -319,8 +319,10 @@ const watchCancel = watch(
   },
 );
 
-function onLinkClick(link: string): void {
-  emits('joinOrganizationWithLinkClick', link);
+function onLinkClick(joinLink: string): void {
+  emits('joinOrganizationWithLinkClick', joinLink);
+  link.value = '';
+  linkInputRef.value?.validate('');
 }
 
 onMounted(async (): Promise<void> => {
