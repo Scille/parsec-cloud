@@ -169,6 +169,11 @@ parts:
       - libgtk-3-0
       - libgbm1
       - libasound2
+      # Provides the core22-built PulseAudio ALSA plugin (libasound_module_pcm_pulse.so) so ALSA fallbacks
+      # do not load incompatible host PipeWire plugins built against a newer glibc.
+      - libasound2-plugins
+      # Required so Chromium can connect directly to PulseAudio / PipeWire-Pulse instead of falling back to ALSA.
+      - libpulse0
       - libnss3
     build-attributes:
       - enable-patchelf
@@ -177,6 +182,9 @@ parts:
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libssl3.so # Already provided by core22.
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libicutest.so* # International Components for Unicode test lib.
       - -usr/lib/${CRAFT_ARCH_TRIPLET_BUILD_FOR}/libcolordprivate.so* # Colord daemon private lib.
+      # Include ALSA config files (alsa.conf, pulseaudio configs) used by desktop-launch-wrapper
+      # so ALSA resolves plugins inside the snap rather than leaking to host /etc/alsa configs.
+      - usr/share/alsa
       - usr/share/X11
       - usr/share/icons
       - usr/share/mime
