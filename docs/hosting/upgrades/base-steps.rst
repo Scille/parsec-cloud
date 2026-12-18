@@ -115,7 +115,7 @@ Linux (direct installation)
    .. note::
 
      The requirements file can be found here:
-     `python-linux-requirements.txt <https://github.com/Scille/parsec-cloud/releases/download/v3.11.1-a.0+dev/python-linux-requirements.txt>`_
+     `python-linux-requirements.txt <https://github.com/Scille/parsec-cloud/releases/download/v3.11.1-a.0.dev.20805+396cf07/python-linux-requirements.txt>`_
 
 #. Verify the installed version:
 
