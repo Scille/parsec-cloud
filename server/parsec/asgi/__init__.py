@@ -231,7 +231,7 @@ def app_factory(
         CORSMiddleware,
         allow_origins=cors_allow_origins,
         allow_methods=["OPTIONS", "GET", "POST", "PATCH"],
-        # `Last-Event-ID` is used for SEE synchronization when an interruption occurs.
+        # `Last-Event-ID` is used for SSE synchronization when an interruption occurs.
         # The `Api-Version` is send in all RPC and editics APIs requests.
         allow_headers=["Api-Version", "Authorization", "User-Agent", "Last-Event-ID"],
         # Needed to be able to retrieve and show server version in the web app
