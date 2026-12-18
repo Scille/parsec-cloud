@@ -10,11 +10,11 @@ from typing import Any
 import httpx
 
 from parsec.components.blockstore import blockstore_factory
-from parsec.components.editics import EditicsComponent
 from parsec.components.postgresql.account import PGAccountComponent
 from parsec.components.postgresql.async_enrollment import PGAsyncEnrollmentComponent
 from parsec.components.postgresql.auth import PGAuthComponent
 from parsec.components.postgresql.block import PGBlockComponent
+from parsec.components.postgresql.editics import PGEditicsComponent
 from parsec.components.postgresql.events import PGEventsComponent, event_bus_factory
 from parsec.components.postgresql.handler import asyncpg_pool_factory
 from parsec.components.postgresql.invite import PGInviteComponent
@@ -68,7 +68,7 @@ async def components_factory(
                 user = PGUserComponent(pool=pool, webhooks=webhooks)
                 vlob = PGVlobComponent(pool=pool, webhooks=webhooks)
 
-                async with EditicsComponent.run(config, event_bus) as editics:
+                async with PGEditicsComponent.run(pool, config, event_bus) as editics:
                     components = {
                         "account": account,
                         "async_enrollment": async_enrollment,

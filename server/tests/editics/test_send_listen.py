@@ -201,8 +201,9 @@ async def test_join_broadcasts_never_reach_unauthed_participants(
 
 @patch_backend_config_for_editics()
 async def test_reconnection_before_auth(alice_editics: EditicsSessionClient) -> None:
-    # Reconnection is meaningless if the participant hasn't done a `auth` before,
-    # so it is just ignored...
+    # Reconnection is rejected if the participant hasn't completed an initial
+    # `auth` on this server instance (e.g. after a server restart, which has no
+    # memory of previously connected participants).
 
     participant_session_id_1 = "e562e5fd21794d2b8e485d527d28b900"
     participant_session_id_2 = "b146ee2c144c485e924f6082c4ee66bf"
@@ -210,28 +211,24 @@ async def test_reconnection_before_auth(alice_editics: EditicsSessionClient) -> 
     # Case 1: the server doesn't know at all this participant ID
 
     alice_editics.base_params["psid"] = participant_session_id_1
+    rep = await alice_editics.send(
+        _auth_event(mode="view", reconnect=(participant_session_id_1, None))
+    )
+    assert rep == EditicsServerEventError(
+        code=4010, description="Restore error. Document modified."
+    )
 
-    async with alice_editics.listen():
-        rep = await alice_editics.send(
-            _auth_event(mode="view", reconnect=(participant_session_id_1, None))
-        )
-        assert rep is None
-        rep = await alice_editics.recv()
-        assert isinstance(rep, EditicsServerEventAuth)
-        assert rep.participantIndexUser == 1
-
-    # Case 2: the participant ID exists on the server, but isn't authenticated yet
+    # Case 2: the participant ID exists on the server (SSE opened), but isn't
+    # authenticated yet
 
     alice_editics.base_params["psid"] = participant_session_id_2
-
     async with alice_editics.listen():
         rep = await alice_editics.send(
-            _auth_event(mode="edit", reconnect=(participant_session_id_1, None))
+            _auth_event(mode="edit", reconnect=(participant_session_id_2, None))
         )
-        assert rep is None
-        rep = await alice_editics.recv()
-        assert isinstance(rep, EditicsServerEventAuth)
-        assert rep.participantIndexUser == 2
+        assert rep == EditicsServerEventError(
+            code=4010, description="Restore error. Document modified."
+        )
 
 
 @patch_backend_config_for_editics()
@@ -241,13 +238,24 @@ async def test_reconnection_participant_session_id_mismatch(
     dummy_participant_session_id = "b146ee2c144c485e924f6082c4ee66bf"
 
     async with alice_editics.listen():
-        rep = await alice_editics.send(
-            _auth_event(mode="view", reconnect=(dummy_participant_session_id, None))
-        )
+        # Mismatch before `auth`
+        with pytest.raises(RpcTransportError) as exc:
+            await alice_editics.send(
+                _auth_event(mode="view", reconnect=(dummy_participant_session_id, None))
+            )
+        assert exc.value.rep.status_code == EditicsHttpStatus.ParticipantIdMismatch.value
+
+        # Complete initial `auth`, then mismatch on reconnect
+        rep = await alice_editics.send(_auth_event(mode="view"))
         assert rep is None
         rep = await alice_editics.recv()
         assert isinstance(rep, EditicsServerEventAuth)
-        assert rep.participantIndexUser == 1
+
+        with pytest.raises(RpcTransportError) as exc:
+            await alice_editics.send(
+                _auth_event(mode="view", reconnect=(dummy_participant_session_id, None))
+            )
+        assert exc.value.rep.status_code == EditicsHttpStatus.ParticipantIdMismatch.value
 
 
 @pytest.mark.parametrize(

@@ -663,24 +663,24 @@ class EditicsClock:
     - `_editics_now` is replaced by a constant this object controls (`set_now`
       and `advance`), so the session timestamps and the monitor's decisions
       no longer depend on the actual speed of the machine running the tests.
-    - `_persist_monitor_sleep` is replaced by a sleep blocking until `run_monitor_cycle`
-      is called: instead of actively waiting for the monitor's own polling to
-      catch up, the tests run exactly the monitor cycles they need, and wait for
-      their completion.
+    - `_persist_monitor_sleep` and `_durable_purge_monitor_sleep` are replaced
+      by sleeps blocking until `run_monitor_cycle` / `run_durable_purge_cycle`
+      is called: instead of actively waiting for the monitors' own polling to
+      catch up, the tests run exactly the monitor cycles they need, and wait
+      for their completion.
     """
 
     def __init__(self) -> None:
         # Base timestamp is arbitrary: everything is relative within a test
         self._now_ms: EditicsTimestampMs = 0
-        # Set once the persist monitor has entered its (mocked) sleep
-        self._entered = anyio.Event()
-        # Set by `run_monitor_cycle` to release the sleeping monitor, rebuilt
-        # at each monitor cycle
-        self._wake: anyio.Event | None = None
-        # Set once the monitor cycle triggered by `run_monitor_cycle` has
-        # completed (i.e. the monitor went back to sleep), rebuilt at each
-        # monitor cycle
-        self._cycle_done: anyio.Event | None = None
+        # Persist monitor synchronization events
+        self._persist_entered = anyio.Event()
+        self._persist_wake: anyio.Event | None = None
+        self._persist_cycle_done: anyio.Event | None = None
+        # Durable purge monitor synchronization events
+        self._durable_purge_entered = anyio.Event()
+        self._durable_purge_wake: anyio.Event | None = None
+        self._durable_purge_cycle_done: anyio.Event | None = None
 
     def set_now(self, now_ms: EditicsTimestampMs) -> None:
         self._now_ms = now_ms
@@ -702,12 +702,21 @@ class EditicsClock:
     async def _persist_monitor_sleep(self) -> EditicsTimestampMs:
         # Entering the sleep again means the previous monitor cycle is over
         # (its body contains no await point)
-        if self._cycle_done is not None:
-            self._cycle_done.set()
-        self._cycle_done = anyio.Event()
-        self._wake = anyio.Event()
-        self._entered.set()
-        await self._wake.wait()
+        if self._persist_cycle_done is not None:
+            self._persist_cycle_done.set()
+        self._persist_cycle_done = anyio.Event()
+        self._persist_wake = anyio.Event()
+        self._persist_entered.set()
+        await self._persist_wake.wait()
+        return self._now_ms
+
+    async def _durable_purge_monitor_sleep(self) -> EditicsTimestampMs:
+        if self._durable_purge_cycle_done is not None:
+            self._durable_purge_cycle_done.set()
+        self._durable_purge_cycle_done = anyio.Event()
+        self._durable_purge_wake = anyio.Event()
+        self._durable_purge_entered.set()
+        await self._durable_purge_wake.wait()
         return self._now_ms
 
     async def run_monitor_cycle(self, *, advance_ms: EditicsTimestampMs = 0) -> EditicsTimestampMs:
@@ -723,20 +732,38 @@ class EditicsClock:
         with anyio.fail_after(5):
             # The monitor task starts along with the backend, so it may not
             # have reached its first sleep yet
-            await self._entered.wait()
-            assert self._wake is not None
-            self._wake.set()
-            assert self._cycle_done is not None
-            await self._cycle_done.wait()
+            await self._persist_entered.wait()
+            assert self._persist_wake is not None
+            self._persist_wake.set()
+            assert self._persist_cycle_done is not None
+            await self._persist_cycle_done.wait()
+            return self._now_ms
+
+    async def run_durable_purge_cycle(
+        self, *, advance_ms: EditicsTimestampMs = 0
+    ) -> EditicsTimestampMs:
+        """
+        Advance the mocked now by `advance_ms` (by default: not at all), then
+        run a single durable purge monitor cycle and wait for its completion.
+
+        Returns the new now.
+        """
+        self._now_ms += advance_ms
+        with anyio.fail_after(5):
+            await self._durable_purge_entered.wait()
+            assert self._durable_purge_wake is not None
+            self._durable_purge_wake.set()
+            assert self._durable_purge_cycle_done is not None
+            await self._durable_purge_cycle_done.wait()
             return self._now_ms
 
 
 @pytest.fixture
 async def editics_clock(monkeypatch: pytest.MonkeyPatch) -> EditicsClock:
     # Note this fixture must be set up *before* the `backend` fixture (i.e. come
-    # first in the test signature): the persist monitor task starts along
-    # with the backend, and patching earlier guarantees its very first sleep
-    # is already the mock (otherwise the already-started real sleep would
+    # first in the test signature): the persist/durable purge monitor tasks start
+    # along with the backend, and patching earlier guarantees their very first
+    # sleep is already the mock (otherwise the already-started real sleep would
     # deliver a stray cycle with the real current time, up to 1s later).
     clock = EditicsClock()
     monkeypatch.setattr(
@@ -745,5 +772,9 @@ async def editics_clock(monkeypatch: pytest.MonkeyPatch) -> EditicsClock:
     monkeypatch.setattr(
         "parsec.components.editics.persist_monitor._persist_monitor_sleep",
         clock._persist_monitor_sleep,
+    )
+    monkeypatch.setattr(
+        "parsec.components.editics.durable_purge_monitor._durable_purge_monitor_sleep",
+        clock._durable_purge_monitor_sleep,
     )
     return clock

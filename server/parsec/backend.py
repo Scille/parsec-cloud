@@ -31,7 +31,7 @@ from parsec.components.async_enrollment import BaseAsyncEnrollmentComponent
 from parsec.components.auth import BaseAuthComponent
 from parsec.components.block import BaseBlockComponent
 from parsec.components.blockstore import BaseBlockStoreComponent
-from parsec.components.editics import EditicsComponent
+from parsec.components.editics import BaseEditicsComponent
 from parsec.components.events import BaseEventsComponent, EventBus
 from parsec.components.invite import BaseInviteComponent
 from parsec.components.memory import components_factory as mocked_components_factory
@@ -112,7 +112,7 @@ class Backend:
     auth: BaseAuthComponent
     block: BaseBlockComponent
     blockstore: BaseBlockStoreComponent
-    editics: EditicsComponent
+    editics: BaseEditicsComponent
     events: BaseEventsComponent
     invite: BaseInviteComponent
     organization: BaseOrganizationComponent

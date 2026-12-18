@@ -352,6 +352,15 @@ class BackendConfig:
     # Amount of time (in milliseconds) before the server considers a pending persist
     # operation has failed and assign another participant on it.
     editics_persist_attempt_timeout: EditicsTimestampMs = 60_000
+    # Amount of time (in milliseconds) after which a session whose participants
+    # heartbeat hasn't been refreshed (e.g. disconnected without `close`, or server
+    # crash) is considered to have no active participants by the durable purge monitor.
+    editics_durable_purge_heartbeat_timeout: EditicsTimestampMs = 180_000  # 3mn
+    # Amount of time (in milliseconds) after which an inactive session with
+    # unpersisted changes is considered stalled and purged from durable storage.
+    editics_durable_purge_stalled_session_timeout: EditicsTimestampMs = (
+        7 * 24 * 3600 * 1_000
+    )  # 7 days
 
     # Bearer token used to authenticate the administration API
     administration_token: str

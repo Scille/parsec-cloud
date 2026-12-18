@@ -75,7 +75,7 @@ def _push_handshake_auth(
                 )
                 for m in session.chat_messages
             ],
-            initialContentUploaded=session.encrypted_initial_content is not None,
+            initialContentUploaded=session.initial_content_uploaded,
             lastPersistedTime=session.last_persisted_timestamp,
         )
     )

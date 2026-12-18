@@ -6,14 +6,16 @@ import time
 from dataclasses import dataclass, field
 from uuid import UUID, uuid4
 
+import anyio
+
 from parsec.editics_protocol import (
-    EditicsKeyIndex,
     EditicsParticipantSessionID,
     EditicsRegionLockID,
     EditicsTimestampMs,
     LockRecord,
 )
 
+from .durable import DurableDocumentSession
 from .participant_session import ParticipantSession
 from .types import ChatMessage, PendingPersist, StoredChange
 
@@ -27,8 +29,7 @@ def _editics_now() -> EditicsTimestampMs:
 class EditicsDocumentSession:
     """
     In-memory state of a *document session*: the server-side collaborative
-    edition of a given document, torn down once all participant sessions
-    have left.
+    edition of a given document, restored from durable storage when needed.
     """
 
     last_now: EditicsTimestampMs = 0
@@ -44,10 +45,16 @@ class EditicsDocumentSession:
     # Ordered change history, can be truncated from a given index on undo (i.e.
     # `saveChanges` event carrying a `deleteIndex`).
     changes: list[StoredChange] = field(default_factory=list)
-    # The initial content uploaded by the first editor of the session:
-    # the converted document (bin + medias) encrypted with the workspace key.
-    # Format: (<Key index>, <parts ciphertexts>), first part being the document bin.
-    encrypted_initial_content: tuple[EditicsKeyIndex, list[bytes]] | None = None
+    # Whether the initial content has been uploaded by the first editor of the
+    # session (the content parts themselves live in durable storage so they
+    # can be streamed without holding the whole document in memory).
+    initial_content_uploaded: bool = False
+    # Serializes concurrent initial content uploads on this session without
+    # blocking other events (such as viewers joining) during large uploads.
+    _initial_content_upload_lock: anyio.Lock = field(default_factory=anyio.Lock, repr=False)
+    # Last time the session had a connected participant (used by the durable
+    # purge monitor to evict abandoned in-memory sessions).
+    last_connected_at: EditicsTimestampMs = field(init=False)  # Initialized in `__post_init__`
 
     # Document session has three kind of locks:
     #
@@ -104,10 +111,9 @@ class EditicsDocumentSession:
     # At most one persist operation per document session is allowed at any given time.
     pending_persist: PendingPersist | None = None
     # `persistTime` of the last completed persist round.
-    # This is initialized the Editics document session creation timestamp (i.e.
-    # `created_at`) since the session is not concerned with the prior state of
-    # the document.
-    # TODO: This should be modified when the changes are persisted in PostgreSQL.
+    # This is initialized to the Editics document session creation timestamp
+    # (i.e. `created_at`) since the session is not concerned with the prior state
+    # of the document.
     last_persisted_timestamp: EditicsTimestampMs = field(
         init=False
     )  # Initialized in `__post_init__`
@@ -133,3 +139,30 @@ class EditicsDocumentSession:
 
     def __post_init__(self):
         self.last_persisted_timestamp = self.created_at = self.monotonic_now()
+        self.last_connected_at = self.created_at
+
+    @classmethod
+    def from_durable(
+        cls, durable_document_session: DurableDocumentSession
+    ) -> EditicsDocumentSession:
+        session = cls()
+        session.created_at = durable_document_session.created_at
+        session.initial_content_uploaded = True
+        session.changes = durable_document_session.changes
+        session.next_participant_index = (
+            max((c.author_index for c in durable_document_session.changes), default=0) + 1
+        )
+        session.last_change_or_truncate_timestamp = (
+            durable_document_session.last_change_or_truncate_timestamp
+        )
+        session.first_change_or_truncate_since_persist_timestamp = (
+            durable_document_session.first_change_or_truncate_since_persist_timestamp
+        )
+        session.last_persisted_timestamp = durable_document_session.last_persisted_timestamp
+        session.last_now = max(
+            durable_document_session.created_at,
+            durable_document_session.last_change_or_truncate_timestamp,
+            durable_document_session.last_persisted_timestamp,
+        )
+        session.last_connected_at = _editics_now()
+        return session

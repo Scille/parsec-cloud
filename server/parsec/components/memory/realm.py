@@ -1425,6 +1425,7 @@ class MemoryRealmComponent(BaseRealmComponent):
 
         realm.is_deleted = True
         realm.vlobs = {}
+        realm.editics_sessions.clear()
         for key_rotation in realm.key_rotations:
             # Simulate what is done in PostgreSQL: keep the certificate
             # but remove the keys bundle and keys bundle accesses
