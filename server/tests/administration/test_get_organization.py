@@ -42,7 +42,6 @@ async def test_ok(
         "active_users_limit": None,
         "is_bootstrapped": True,
         "is_expired": False,
-        "expired_on": None,
         "user_profile_outsider_allowed": True,
         "realm_minimum_archiving_period_before_deletion": 2592000,  # 30 days
         "tos": None,
@@ -53,7 +52,7 @@ async def test_ok(
     await backend.organization.update(
         now=DateTime(2020, 1, 1),
         id=coolorg.organization_id,
-        expired_on=DateTime(2020, 1, 1),
+        is_expired=True,
         active_users_limit=ActiveUsersLimit.limited_to(1),
         user_profile_outsider_allowed=False,
         realm_minimum_archiving_period_before_deletion=10,
@@ -69,7 +68,6 @@ async def test_ok(
         "active_users_limit": 1,
         "is_bootstrapped": True,
         "is_expired": True,
-        "expired_on": "2020-01-01T00:00:00Z",
         "user_profile_outsider_allowed": False,
         "realm_minimum_archiving_period_before_deletion": 10,
         "tos": {

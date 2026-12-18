@@ -203,7 +203,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteNewForUserBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteNewForUserBadOutcome.ORGANIZATION_EXPIRED
 
         async with (
@@ -289,7 +289,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteNewForDeviceBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteNewForDeviceBadOutcome.ORGANIZATION_EXPIRED
 
         async with (
@@ -368,7 +368,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteNewForShamirRecoveryBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteNewForShamirRecoveryBadOutcome.ORGANIZATION_EXPIRED
 
         async with (
@@ -469,7 +469,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteCancelBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteCancelBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -518,13 +518,13 @@ class MemoryInviteComponent(BaseInviteComponent):
 
     @override
     async def list(
-        self, now: DateTime, organization_id: OrganizationID, author: DeviceID
+        self, organization_id: OrganizationID, author: DeviceID
     ) -> list[Invitation] | InviteListBadOutcome:
         try:
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteListBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteListBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -590,13 +590,13 @@ class MemoryInviteComponent(BaseInviteComponent):
 
     @override
     async def info_as_invited(
-        self, now: DateTime, organization_id: OrganizationID, token: AccessToken
+        self, organization_id: OrganizationID, token: AccessToken
     ) -> Invitation | InviteAsInvitedInfoBadOutcome:
         try:
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteAsInvitedInfoBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteAsInvitedInfoBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -639,7 +639,6 @@ class MemoryInviteComponent(BaseInviteComponent):
     @override
     async def shamir_recovery_reveal(
         self,
-        now: DateTime,
         organization_id: OrganizationID,
         token: AccessToken,
         reveal_token: AccessToken,
@@ -648,7 +647,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteShamirRecoveryRevealBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteShamirRecoveryRevealBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -761,7 +760,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteGreeterStartGreetingAttemptBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteGreeterStartGreetingAttemptBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -802,7 +801,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteClaimerStartGreetingAttemptBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteClaimerStartGreetingAttemptBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -843,7 +842,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteGreeterCancelGreetingAttemptBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteGreeterCancelGreetingAttemptBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -901,7 +900,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteClaimerCancelGreetingAttemptBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteClaimerCancelGreetingAttemptBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -955,7 +954,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteGreeterStepBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteGreeterStepBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -1023,7 +1022,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteClaimerStepBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteClaimerStepBadOutcome.ORGANIZATION_EXPIRED
 
         try:
@@ -1083,7 +1082,7 @@ class MemoryInviteComponent(BaseInviteComponent):
             org = self._data.organizations[organization_id]
         except KeyError:
             return InviteCompleteBadOutcome.ORGANIZATION_NOT_FOUND
-        if org.is_expired(now):
+        if org.is_expired:
             return InviteCompleteBadOutcome.ORGANIZATION_EXPIRED
 
         try:

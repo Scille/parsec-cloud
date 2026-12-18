@@ -23,7 +23,7 @@ _q_read_fetch_base_data = Q(
 WITH my_organization AS (
     SELECT
         _id,
-        (_expired_on IS NOT NULL AND _expired_on <= $now) AS is_expired
+        is_expired
     FROM organization
     WHERE
         organization_id = $organization_id
@@ -137,7 +137,6 @@ ORDER BY vlob_id ASC, version DESC
 
 async def vlob_read_batch(
     conn: AsyncpgConnection,
-    now: DateTime,
     organization_id: OrganizationID,
     author: DeviceID,
     realm_id: VlobID,
@@ -149,7 +148,6 @@ async def vlob_read_batch(
             organization_id=organization_id.str,
             device_id=author,
             realm_id=realm_id,
-            now=now,
         )
     )
     assert row is not None

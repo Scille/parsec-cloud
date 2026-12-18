@@ -16,7 +16,7 @@ from typing import (
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt, model_validator
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 
 from parsec._parsec import (
     AccessToken,
@@ -263,8 +263,7 @@ class GetOrganizationOutTos(BaseModel):
 class GetOrganizationOut(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True, strict=True)
     is_bootstrapped: bool
-    is_expired: bool = Field(deprecated=True)
-    expired_on: DateTime | None
+    is_expired: bool
     user_profile_outsider_allowed: bool
     active_users_limit: int | None
     realm_minimum_archiving_period_before_deletion: NonNegativeInt
@@ -286,16 +285,11 @@ async def administration_get_organization(
     The organization status is described by:
 
     - `is_bootstrapped` whether the organization has been bootstrapped or not
-    - `is_expired` (deprecated, use `expired_on` instead) whether the organization has been
-    expired or not. Users are not allowed to connect to an expired organization.
-    - `expired_on` when the organization is/will be expired (`null` if not). Note a
-    future-dated expiration is "scheduled": the organization auto-expires when the date
-    is due.
+    - `is_expired` whether the organization has been expired or not. Users are not allowed to connect to an expired organization.
 
     The organization configuration is described by the same options used during organization creation.
     """
     backend: Backend = request.app.state.backend
-    now = DateTime.now()
 
     # Check whether the organization actually exists
     outcome = await backend.organization.get(id=organization_id)
@@ -307,8 +301,7 @@ async def administration_get_organization(
 
     return GetOrganizationOut(
         is_bootstrapped=organization.is_bootstrapped,
-        is_expired=organization.is_expired(now),
-        expired_on=organization.expired_on,
+        is_expired=organization.is_expired,
         user_profile_outsider_allowed=organization.user_profile_outsider_allowed,
         active_users_limit=organization.active_users_limit.to_maybe_int(),
         realm_minimum_archiving_period_before_deletion=organization.realm_minimum_archiving_period_before_deletion,
@@ -331,10 +324,7 @@ class PatchOrganizationOut(BaseModel):
 
 class PatchOrganizationIn(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True, strict=True)
-    is_expired: bool | UnsetType = Field(default=Unset, examples=[False], deprecated=True)
-    expired_on: DateTime | UnsetType | None = Field(
-        default=Unset, examples=["2027-01-01T00:00:00Z"]
-    )
+    is_expired: bool | UnsetType = Field(Unset, examples=[False])
     # /!\ Missing field and field set to `None` does not mean the same thing:
     # - missing field: ask the server to use its default value for this field
     # - field set to `None`: `None` is a valid value to use for this field
@@ -344,12 +334,6 @@ class PatchOrganizationIn(BaseModel):
         default=Unset, examples=[2592000]
     )
     tos: dict[TosLocale, TosUrl] | UnsetType | None = Field(default=Unset, examples=[tos_example])
-
-    @model_validator(mode="after")
-    def _check_is_expired_and_expired_on_exclusive(self) -> PatchOrganizationIn:
-        if self.is_expired is not Unset and self.expired_on is not Unset:
-            raise ValueError("`is_expired` and `expired_on` are mutually exclusive")
-        return self
 
 
 @administration_router.patch(
@@ -367,13 +351,7 @@ async def administration_patch_organization(
     """
     The organization status can be updated with:
 
-    - `is_expired` (deprecated, use `expired_on` instead) whether the organization has been
-    expired or not. Users are not allowed to connect to an expired organization.
-    - `expired_on` when the organization is/will be expired (`null` to cancel). Note a
-    future-dated expiration is "scheduled": the organization auto-expires when the date
-    is due.
-
-    `is_expired` and `expired_on` are mutually exclusive: providing both is a bad request.
+    - `is_expired` whether the organization has been expired or not. Users are not allowed to connect to an expired organization.
 
     The organization configuration is described by the same options used during organization creation.
 
@@ -382,16 +360,10 @@ async def administration_patch_organization(
     backend: Backend = request.app.state.backend
     now = DateTime.now()
 
-    expired_on: UnsetType | DateTime | None
-    if body.is_expired is not Unset:
-        expired_on = now if body.is_expired else None
-    else:
-        expired_on = body.expired_on
-
     outcome = await backend.organization.update(
         now=now,
         id=organization_id,
-        expired_on=expired_on,
+        is_expired=body.is_expired,
         active_users_limit=body.active_users_limit,
         user_profile_outsider_allowed=body.user_profile_outsider_allowed,
         realm_minimum_archiving_period_before_deletion=body.realm_minimum_archiving_period_before_deletion,
@@ -731,14 +703,9 @@ async def administration_organization_users_freeze(
     See [Freeze Users](https://docs.parsec.cloud/en/latest/hosting/administration/freeze-users.html).
     """
     backend: Backend = request.app.state.backend
-    now = DateTime.now()
 
     outcome = await backend.user.freeze_user(
-        now=now,
-        organization_id=organization_id,
-        user_id=body.user_id,
-        user_email=body.user_email,
-        frozen=body.frozen,
+        organization_id, user_id=body.user_id, user_email=body.user_email, frozen=body.frozen
     )
     match outcome:
         case UserInfo() as user:
