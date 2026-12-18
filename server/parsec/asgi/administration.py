@@ -314,6 +314,53 @@ async def administration_get_organization(
     )
 
 
+class ListedOrganizationOut(GetOrganizationOut):
+    organization_id: OrganizationID
+
+
+class ListOrganizationsOut(BaseModel):
+    organizations: list[ListedOrganizationOut]
+
+
+@administration_router.get(
+    "/administration/organizations",
+    summary="List all the Organizations status and configuration",
+    tags=["Organization"],
+)
+@log_request
+async def administration_list_organizations(
+    request: Request,
+    auth: Annotated[None, Depends(check_administration_auth)],
+) -> ListOrganizationsOut:
+    """
+    Returns the status and configuration of all the organizations, described
+    with the same fields as `GET /administration/organizations/{organization_id}`.
+    """
+    backend: Backend = request.app.state.backend
+
+    organizations = await backend.organization.list_organizations()
+
+    return ListOrganizationsOut(
+        organizations=[
+            ListedOrganizationOut(
+                organization_id=organization.organization_id,
+                is_bootstrapped=organization.is_bootstrapped,
+                is_expired=organization.is_expired,
+                user_profile_outsider_allowed=organization.user_profile_outsider_allowed,
+                active_users_limit=organization.active_users_limit.to_maybe_int(),
+                realm_minimum_archiving_period_before_deletion=organization.realm_minimum_archiving_period_before_deletion,
+                tos=None
+                if organization.tos is None
+                else GetOrganizationOutTos(
+                    updated_on=organization.tos.updated_on,
+                    per_locale_urls=organization.tos.per_locale_urls,
+                ),
+            )
+            for organization in organizations.values()
+        ]
+    )
+
+
 class PatchOrganizationOut(BaseModel):
     expired_on: DateTime | None
     user_profile_outsider_allowed: bool
