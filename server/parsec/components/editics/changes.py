@@ -18,14 +18,17 @@ from parsec.logging import get_logger
 
 from .document_session import EditicsDocumentSession
 from .document_session_helpers import _release_auth_lock
+from .durable import BaseEditicsStorage
 from .locks import recalculate_locks, release_participant_locks
 from .participant_session import ParticipantSession
-from .types import EditicsParticipantSendResult, StoredChange
+from .types import EditicsDocumentSessionKey, EditicsParticipantSendResult, StoredChange
 
 logger = get_logger()
 
 
-def handle_unlock_document(
+async def handle_unlock_document(
+    storage: BaseEditicsStorage,
+    session_key: EditicsDocumentSessionKey,
     session: EditicsDocumentSession,
     participant: ParticipantSession,
     event: EditicsClientEventUnLockDocument,
@@ -40,14 +43,27 @@ def handle_unlock_document(
     # current change count is logged and ignored.
     if event.deleteIndex is not None:
         if event.deleteIndex < len(session.changes):
-            del session.changes[event.deleteIndex :]
             # Ditto the `saveChanges` handling: the truncation
             # mutated the session state, so the timestamps the
             # persist logic relies on are bumped.
             truncation_time = session.monotonic_now()
+            new_first_change_ts = (
+                session.first_change_or_truncate_since_persist_timestamp
+                if session.first_change_or_truncate_since_persist_timestamp is not None
+                else truncation_time
+            )
+            await storage._storage_save_changes(
+                key=session_key,
+                delete_index=event.deleteIndex,
+                start_index=event.deleteIndex,
+                new_changes=[],
+                last_change_or_truncate_timestamp=truncation_time,
+                first_change_or_truncate_since_persist_timestamp=new_first_change_ts,
+                now_ms=truncation_time,
+            )
+            del session.changes[event.deleteIndex :]
             session.last_change_or_truncate_timestamp = truncation_time
-            if session.first_change_or_truncate_since_persist_timestamp is None:
-                session.first_change_or_truncate_since_persist_timestamp = truncation_time
+            session.first_change_or_truncate_since_persist_timestamp = new_first_change_ts
         elif event.deleteIndex > len(session.changes):
             # Like the real OnlyOffice server's `checkEndAuthLock`:
             # - A `deleteIndex` equal to the current change count is
@@ -138,7 +154,9 @@ def handle_is_save_lock(
         return EditicsServerEventSaveLock(lockedBySomebodyElse=True)
 
 
-def handle_save_changes(
+async def handle_save_changes(
+    storage: BaseEditicsStorage,
+    session_key: EditicsDocumentSessionKey,
     session: EditicsDocumentSession,
     participant: ParticipantSession,
     event: EditicsClientEventSaveChanges,
@@ -147,7 +165,7 @@ def handle_save_changes(
     # initial content.
     # This should occurs though since an editor client is expected to
     # do the upload before actually starting the OnlyOffice editor.
-    if session.encrypted_initial_content is None:
+    if not session.initial_content_uploaded:
         logger.warning("Discarding `saveChanges` event: no initial content in the session")
         # Kick the client out since it is most likely buggy
         return participant.access_denied_close_sse(
@@ -175,11 +193,10 @@ def handle_save_changes(
     # (OnlyOffice semantics: only honored on the first chunk of the
     # save, `null` meaning no truncation).
     delete_index = event.deleteIndex if event.startSaveChanges else None
-    history_truncated = False
+    actual_delete_index: int | None = None
     if delete_index is not None:
         if delete_index < len(session.changes):
-            del session.changes[delete_index:]
-            history_truncated = True
+            actual_delete_index = delete_index
         elif delete_index > len(session.changes):
             # Same defensive handling as `unLockDocument`:
             # - A `deleteIndex` equal to the current change count is
@@ -192,9 +209,9 @@ def handle_save_changes(
 
     # Store the new changes (one entry per change fragment, i.e.
     # OnlyOffice `puckerIndex += len(encryptedChanges)`)
-    start_index = len(session.changes)
+    start_index = actual_delete_index if actual_delete_index is not None else len(session.changes)
     changes_time = session.monotonic_now()
-    session.changes.extend(
+    new_stored_changes = [
         StoredChange(
             timestamp=changes_time,
             author_device_id=participant.device_id,
@@ -202,14 +219,30 @@ def handle_save_changes(
             encrypted_change=encrypted_change,
         )
         for encrypted_change in event.encryptedChanges
-    )
+    ]
     # The save mutated the session state (changes stored and/or history truncated): bump
     # the timestamps the persist logic relies on. Note `changes_time` is drawn after the
     # truncation, so it is strictly greater than any earlier change/truncation timestamp.
-    if history_truncated or event.encryptedChanges:
+    if actual_delete_index is not None or new_stored_changes:
+        new_first_change_ts = (
+            session.first_change_or_truncate_since_persist_timestamp
+            if session.first_change_or_truncate_since_persist_timestamp is not None
+            else changes_time
+        )
+        await storage._storage_save_changes(
+            key=session_key,
+            delete_index=actual_delete_index,
+            start_index=start_index,
+            new_changes=new_stored_changes,
+            last_change_or_truncate_timestamp=changes_time,
+            first_change_or_truncate_since_persist_timestamp=new_first_change_ts,
+            now_ms=changes_time,
+        )
+        if actual_delete_index is not None:
+            del session.changes[actual_delete_index:]
+        session.changes.extend(new_stored_changes)
         session.last_change_or_truncate_timestamp = changes_time
-        if session.first_change_or_truncate_since_persist_timestamp is None:
-            session.first_change_or_truncate_since_persist_timestamp = changes_time
+        session.first_change_or_truncate_since_persist_timestamp = new_first_change_ts
     # Save point for the saver (OnlyOffice semantics: only the first
     # chunk of a non-truncating save establishes a new save point).
     # `None` when no new save point is established (intermediate

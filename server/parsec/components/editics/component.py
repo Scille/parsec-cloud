@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, AsyncIterator, Generator
-from contextlib import asynccontextmanager, contextmanager
+from collections.abc import AsyncGenerator, AsyncIterator
+from contextlib import asynccontextmanager
 
 import anyio
+from anyio.streams.memory import MemoryObjectSendStream
 
 from parsec._parsec import (
     DeviceID,
@@ -43,6 +44,7 @@ from parsec.events import (
     EventUserRevokedOrFrozen,
 )
 
+from . import document_session as document_session_module
 from .auth import handle_auth
 from .changes import (
     handle_is_save_lock,
@@ -52,6 +54,8 @@ from .changes import (
 )
 from .document_session import EditicsDocumentSession
 from .document_session_helpers import handle_participant_departure
+from .durable import BaseEditicsStorage
+from .durable_purge_monitor import durable_purge_monitor
 from .locks import handle_get_lock
 from .messages import handle_cursor, handle_get_messages, handle_message
 from .participant_session import ParticipantSession
@@ -71,19 +75,21 @@ from .types import (
 PER_PARTICIPANT_MAX_BUFFER_EVENTS = 100
 
 
-class EditicsComponent:
+class BaseEditicsComponent(BaseEditicsStorage):
     def __init__(
         self,
         config: BackendConfig,
         event_bus: EventBus,
-        persist_monitor_task_group: anyio.abc.TaskGroup,
+        background_task_group: anyio.abc.TaskGroup,
     ) -> None:
         self._config = config
         self._event_bus = event_bus
-        # Task group used to run the persist monitor in the background
-        self._persist_monitor_task_group = persist_monitor_task_group
+        # Task group used to run the persist and durable purge monitors in the background
+        self._background_task_group = background_task_group
         # Sessions key is (organization ID, realm ID, document ID)
         self._document_sessions: DocumentSessions = {}
+        # Per-session lock with waiter refcount so entries are cleaned up when idle
+        self._session_locks: dict[EditicsDocumentSessionKey, tuple[anyio.Lock, int]] = {}
         # Editics document sessions are dispatched across the editics server
         # instances using a sharding algorithm:
         # - Each editics server instance must have the same configuration (so all
@@ -105,26 +111,28 @@ class EditicsComponent:
         # Note we don't have a `__del__` to disconnect from the event bus: the lifetime
         # of this component is basically equivalent of the one of the event bus anyway
 
-        self._persist_monitor_task_group.start_soon(
+        self._background_task_group.start_soon(
             persist_monitor,
             config,
             lambda: self._document_sessions,
         )
+        self._background_task_group.start_soon(durable_purge_monitor, self)
 
-    @classmethod
     @asynccontextmanager
-    async def run(
-        cls, config: BackendConfig, event_bus: EventBus
-    ) -> AsyncGenerator[EditicsComponent]:
-        """
-        Editics component needs an async context manager since it runs a task (i.e.
-        the "persist monitor") in the background dedicated to periodically poll
-        each document edition session in order to decide when to trigger a persist
-        operation.
-        """
-        async with anyio.create_task_group() as tg:
-            yield cls(config, event_bus, tg)
-            tg.cancel()
+    async def _lock_session_key(self, key: EditicsDocumentSessionKey) -> AsyncGenerator[None]:
+        lock, waiters = self._session_locks.get(key, (None, 0))
+        if lock is None:
+            lock = anyio.Lock()
+        self._session_locks[key] = (lock, waiters + 1)
+        try:
+            async with lock:
+                yield
+        finally:
+            lock, waiters = self._session_locks[key]
+            if waiters == 1:
+                del self._session_locks[key]
+            else:
+                self._session_locks[key] = (lock, waiters - 1)
 
     def _on_event(self, event: Event) -> None:
         match event:
@@ -207,14 +215,21 @@ class EditicsComponent:
                     )
                 ]
 
-    def _get_or_create_session(
+    async def _get_or_create_session_locked(
         self,
         key: EditicsDocumentSessionKey,
     ) -> EditicsDocumentSession:
         try:
             return self._document_sessions[key]
         except KeyError:
-            session = self._document_sessions[key] = EditicsDocumentSession()
+            durable_document_session = await self._storage_load_session(
+                key, now_ms=document_session_module._editics_now()
+            )
+            if durable_document_session is not None:
+                session = EditicsDocumentSession.from_durable(durable_document_session)
+            else:
+                session = EditicsDocumentSession()
+            self._document_sessions[key] = session
             return session
 
     def _get_or_insert_participant(
@@ -259,39 +274,53 @@ class EditicsComponent:
             return EditicsUploadInitialContentBadOutcome.NOT_ALLOWED
 
         session_key = (auth_info.organization_id, auth_info.realm_id, document_id)
-        session = self._get_or_create_session(session_key)
-        if session.encrypted_initial_content is not None:
-            return EditicsUploadInitialContentBadOutcome.ALREADY_UPLOADED
+        async with self._lock_session_key(session_key):
+            session = await self._get_or_create_session_locked(session_key)
+            if session.initial_content_uploaded:
+                return EditicsUploadInitialContentBadOutcome.ALREADY_UPLOADED
 
-        participant = self._get_or_insert_participant(
-            auth_info.user_id,
-            auth_info.device_id,
-            participant_session_id,
-            session,
-        )
-        if participant is None:
-            return EditicsUploadInitialContentBadOutcome.PARTICIPANT_DEVICE_MISMATCH
+            participant = self._get_or_insert_participant(
+                auth_info.user_id,
+                auth_info.device_id,
+                participant_session_id,
+                session,
+            )
+            if participant is None:
+                return EditicsUploadInitialContentBadOutcome.PARTICIPANT_DEVICE_MISMATCH
+            session.last_connected_at = document_session_module._editics_now()
 
-        # TODO: The stream will be used when we will store the parts in PostgreSQL
-        ciphertext = [bytes(part) async for part in parts]
-        if not ciphertext:
-            return EditicsUploadInitialContentBadOutcome.NO_PART_PROVIDED
+        async with session._initial_content_upload_lock:
+            if session.initial_content_uploaded:
+                return EditicsUploadInitialContentBadOutcome.ALREADY_UPLOADED
 
-        session.encrypted_initial_content = (key_index, ciphertext)
-        # Notify only the viewers since the connected editors are either the
-        # one that have done the upload, or ones that are trying to do a
-        # concurrent upload (and will get the info from `alreadyUploaded: true`
-        # in the server response).
-        broadcasted_event = EditicsServerEventParsecInitialContentUploaded()
-        for other in session.participants.values():
-            if (
-                other.participant_session_id == participant_session_id
-                or other.authed is None
-                or not other.authed.view
-                or not other.connected
-            ):
-                continue
-            other.send_event(broadcasted_event)
+            outcome = await self._storage_upload_initial_content(
+                key=session_key,
+                created_at=session.created_at,
+                last_persisted_timestamp=session.last_persisted_timestamp,
+                now_ms=document_session_module._editics_now(),
+                key_index=key_index,
+                parts=parts,
+            )
+            if outcome is not None:
+                return outcome
+
+            async with self._lock_session_key(session_key):
+                session.initial_content_uploaded = True
+                session.last_connected_at = document_session_module._editics_now()
+                # Notify only the viewers since the connected editors are either the
+                # one that have done the upload, or ones that are trying to do a
+                # concurrent upload (and will get the info from `alreadyUploaded: true`
+                # in the server response).
+                broadcasted_event = EditicsServerEventParsecInitialContentUploaded()
+                for other in session.participants.values():
+                    if (
+                        other.participant_session_id == participant_session_id
+                        or other.authed is None
+                        or not other.authed.view
+                        or not other.connected
+                    ):
+                        continue
+                    other.send_event(broadcasted_event)
 
     async def fetch_initial_content(
         self,
@@ -299,46 +328,42 @@ class EditicsComponent:
         document_id: VlobID,
     ) -> tuple[int, AsyncIterator[bytes]] | EditicsFetchInitialContentBadOutcome:
         session_key = (auth_info.organization_id, auth_info.realm_id, document_id)
-        session = self._get_or_create_session(session_key)
-        if session.encrypted_initial_content is None:
-            return EditicsFetchInitialContentBadOutcome.NOT_UPLOADED
+        return await self._storage_fetch_initial_content(session_key)
 
-        key_index, parts = session.encrypted_initial_content
-
-        async def _stream_parts() -> AsyncIterator[bytes]:
-            for part in parts:
-                yield part
-
-        return (key_index, _stream_parts())
-
-    @contextmanager
-    def participant_listen(
+    @asynccontextmanager
+    async def participant_listen(
         self,
         auth_info: EditicsAuthInfo,
         document_id: VlobID,
         participant_session_id: EditicsParticipantSessionID,
-    ) -> Generator[EditicsParticipantSessionEventStream | EditicsParticipantListenBadOutcome]:
+    ) -> AsyncGenerator[EditicsParticipantSessionEventStream | EditicsParticipantListenBadOutcome]:
         session_key = (auth_info.organization_id, auth_info.realm_id, document_id)
-        session = self._get_or_create_session(session_key)
-        participant = self._get_or_insert_participant(
-            auth_info.user_id,
-            auth_info.device_id,
-            participant_session_id,
-            session,
-        )
+        sse_channel_sender: MemoryObjectSendStream[EditicsServerEvent] | None = None
+        channel_receiver: EditicsParticipantSessionEventStream | None = None
+        async with self._lock_session_key(session_key):
+            session = await self._get_or_create_session_locked(session_key)
+            participant = self._get_or_insert_participant(
+                auth_info.user_id,
+                auth_info.device_id,
+                participant_session_id,
+                session,
+            )
+            if participant is not None:
+                # A participant can only have a single SSE connection, we consider any
+                # previous one to be a zombie that we can close.
+                if participant.sse_channel_sender is not None:
+                    participant.sse_channel_sender.close()
+
+                sse_channel_sender, channel_receiver = anyio.create_memory_object_stream[
+                    EditicsServerEvent
+                ](max_buffer_size=PER_PARTICIPANT_MAX_BUFFER_EVENTS)
+                participant.sse_channel_sender = sse_channel_sender
+                session.last_connected_at = document_session_module._editics_now()
+
         if participant is None:
             yield EditicsParticipantListenBadOutcome.PARTICIPANT_DEVICE_MISMATCH
             return
-
-        # A participant can only have a single SSE connection, we consider any
-        # previous one to be a zombie that we can close.
-        if participant.sse_channel_sender is not None:
-            participant.sse_channel_sender.close()
-
-        sse_channel_sender, channel_receiver = anyio.create_memory_object_stream[
-            EditicsServerEvent
-        ](max_buffer_size=PER_PARTICIPANT_MAX_BUFFER_EVENTS)
-        participant.sse_channel_sender = sse_channel_sender
+        assert sse_channel_sender is not None and channel_receiver is not None
 
         try:
             yield channel_receiver
@@ -350,7 +375,7 @@ class EditicsComponent:
                 participant.sse_channel_sender = None
                 # The SSE connection dropped (i.e. the transport-level connection
                 # was lost): handle the participant's departure.
-                self._handle_participant_disconnected(session, participant)
+                self._handle_participant_disconnected(session_key, session, participant)
             # else: this is a zombie connection that has been replaced by a
             # newer listen for the same participant. Its teardown must *not*
             # run the departure handling: the participant is still connected
@@ -359,6 +384,7 @@ class EditicsComponent:
 
     def _handle_participant_disconnected(
         self,
+        session_key: EditicsDocumentSessionKey,
         session: EditicsDocumentSession,
         participant: ParticipantSession,
     ) -> None:
@@ -367,23 +393,28 @@ class EditicsComponent:
         transport-level connection was lost, like a websocket dying without a
         close frame).
 
-        The participant is *not* destroyed: it stays in the session (hidden from
-        the participants lists) so the connection can be restored with an `auth`
-        client event carrying reconnection info.
-
-        TODO: a timeout should eventually destroy the participants that don't
-        come back (it must be long enough to never fire during the tests, which
-        replay the records without their original timing).
+        An authenticated participant is *not* destroyed immediately: it stays in
+        the session (hidden from the participants lists) so the connection can
+        be restored with an `auth` client event carrying reconnection info,
+        until the durable purge monitor evicts the session after the heartbeat
+        timeout.
         """
         # The participant may have already left the session (e.g. it sent a
         # `close` client event before closing its SSE connection).
         if session.participants.get(participant.participant_session_id) is not participant:
             return
+        session.last_connected_at = document_session_module._editics_now()
         # The participant hasn't send a `close` client event, this is the not-gracious
         # case so we give the client a less reliable affinity considering its connection
         # is likely unstable.
         participant.persist_affinity = PersistAffinity.PreviousNotReady
         handle_participant_departure(session, participant, notify_lock_release=False)
+        # An unauthenticated participant can never be restored on reconnect, so
+        # there is no point keeping it around once its SSE connection drops.
+        if participant.authed is None:
+            del session.participants[participant.participant_session_id]
+            if not session.participants and self._document_sessions.get(session_key) is session:
+                del self._document_sessions[session_key]
 
     async def participant_send(
         self,
@@ -393,7 +424,19 @@ class EditicsComponent:
         event: EditicsClientEvent,
     ) -> EditicsParticipantSendResult:
         session_key = (auth_info.organization_id, auth_info.realm_id, document_id)
-        session = self._get_or_create_session(session_key)
+        async with self._lock_session_key(session_key):
+            return await self._participant_send_locked(
+                session_key, auth_info, participant_session_id, event
+            )
+
+    async def _participant_send_locked(
+        self,
+        session_key: EditicsDocumentSessionKey,
+        auth_info: EditicsAuthInfo,
+        participant_session_id: EditicsParticipantSessionID,
+        event: EditicsClientEvent,
+    ) -> EditicsParticipantSendResult:
+        session = await self._get_or_create_session_locked(session_key)
         participant = self._get_or_insert_participant(
             auth_info.user_id,
             auth_info.device_id,
@@ -411,7 +454,7 @@ class EditicsComponent:
         # The first connecting editor must upload the initial content as soon as
         # its `auth` is done.
         if (
-            session.encrypted_initial_content is None
+            not session.initial_content_uploaded
             and (participant_authed := participant.authed) is not None
             and not participant_authed.view
             # `auth` while participant is already authenticated is for reconnection
@@ -451,13 +494,13 @@ class EditicsComponent:
                 return handle_cursor(session, participant, event)
 
             case EditicsClientEventUnLockDocument():
-                return handle_unlock_document(session, participant, event)
+                return await handle_unlock_document(self, session_key, session, participant, event)
 
             case EditicsClientEventIsSaveLock():
                 return handle_is_save_lock(session, participant, event)
 
             case EditicsClientEventSaveChanges():
-                return handle_save_changes(session, participant, event)
+                return await handle_save_changes(self, session_key, session, participant, event)
 
             case EditicsClientEventAuth():
                 return handle_auth(auth_info, session, participant, participant_session_id, event)
@@ -495,12 +538,14 @@ class EditicsComponent:
                 # disconnect).
                 handle_participant_departure(session, participant, notify_lock_release=True)
 
-                # The session only lives through its participants: destroy it once the
-                # last one is gone (a future participant would recreate it from scratch
-                # anyway, given a participant always loads the document from the vlob
-                # and never from the session).
+                # The in-memory session only lives through its participants: drop it
+                # once the last one is gone. Durable storage retains unpersisted
+                # changes (and the durable purge monitor will clean up the storage
+                # entry once eligible).
                 if not session.participants:
                     del self._document_sessions[session_key]
+                    if session.initial_content_uploaded:
+                        await self._storage_mark_no_participants(session_key)
 
                 # Fire-and-forget: nothing left to reply to the leaving client.
                 return None
@@ -512,4 +557,4 @@ class EditicsComponent:
                 return handle_request_persist(session)
 
             case EditicsClientEventParsecPersistOutcome():
-                return handle_persist_outcome(session, participant, event)
+                return await handle_persist_outcome(self, session_key, session, participant, event)

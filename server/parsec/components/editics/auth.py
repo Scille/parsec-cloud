@@ -54,9 +54,17 @@ def handle_auth(
     # while this field is the client's *statement of intent*: the server only
     # restores a participant's session when the client explicitly says so, and
     # echoing the ID lets it validate the client's bookkeeping.
-    if participant.authed is not None and event.reconnect is not None:
+    if event.reconnect is not None:
         if event.reconnect.participantSessionId != participant_session_id:
             return EditicsParticipantSendBadOutcome.PARTICIPANT_SESSION_ID_MISMATCH
+        # Participant sessions only live in server memory: if this participant
+        # is not known as already authenticated (e.g. after a server restart,
+        # or before any initial `auth`), refuse the restore so the client
+        # restarts its editor cleanly.
+        if participant.authed is None:
+            return EditicsServerEventError(
+                code=4010, description="Restore error. Document modified."
+            )
         if participant.authed.view != participant_view:
             return EditicsParticipantSendBadOutcome.PARTICIPANT_MODE_MISMATCH
 

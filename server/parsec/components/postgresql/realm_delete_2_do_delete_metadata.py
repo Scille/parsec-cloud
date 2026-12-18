@@ -87,6 +87,11 @@ delete_blocks AS (
     WHERE realm = $realm_internal_id
 ),
 
+delete_editics_sessions AS (
+    DELETE FROM editics_session
+    WHERE realm = $realm_internal_id
+),
+
 delete_realm_vlob_updates AS (
     DELETE FROM realm_vlob_update
     WHERE realm = $realm_internal_id

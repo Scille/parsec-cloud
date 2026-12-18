@@ -8,9 +8,11 @@ from parsec.editics_protocol import (
 )
 from parsec.logging import get_logger
 
+from . import document_session as document_session_module
 from .document_session import EditicsDocumentSession
+from .durable import BaseEditicsStorage
 from .participant_session import ParticipantSession
-from .types import PersistAffinity
+from .types import EditicsDocumentSessionKey, PersistAffinity
 
 logger = get_logger()
 
@@ -27,7 +29,9 @@ def handle_request_persist(session: EditicsDocumentSession) -> None:
     return None
 
 
-def handle_persist_outcome(
+async def handle_persist_outcome(
+    storage: BaseEditicsStorage,
+    session_key: EditicsDocumentSessionKey,
     session: EditicsDocumentSession,
     participant: ParticipantSession,
     event: EditicsClientEventParsecPersistOutcome,
@@ -49,10 +53,6 @@ def handle_persist_outcome(
 
     match event.outcome:
         case "success":
-            for p in session.participants.values():
-                if p.persist_affinity == PersistAffinity.LatestSuccess:
-                    p.persist_affinity = PersistAffinity.PreviousSuccess
-            participant.persist_affinity = PersistAffinity.LatestSuccess
             # The assignee reports its persist completed: the workspace
             # file now contains at least the session state as of the
             # assignment (i.e. every change and history truncation with
@@ -65,7 +65,7 @@ def handle_persist_outcome(
             # new persist round.
             if session.last_change_or_truncate_timestamp <= pending.persist_time:
                 # All changes has been persisted
-                session.first_change_or_truncate_since_persist_timestamp = None
+                new_first_change_ts = None
             else:
                 # Some changes occurred after the last persist operation
                 # has started (and hence are considered not persisted).
@@ -79,9 +79,20 @@ def handle_persist_outcome(
                 # So we use the timestamp of the last change instead
                 # (which is valid if there was a single change, and a
                 # good enough approximation otherwise).
-                session.first_change_or_truncate_since_persist_timestamp = (
-                    session.last_change_or_truncate_timestamp
-                )
+                new_first_change_ts = session.last_change_or_truncate_timestamp
+            assert session.last_persisted_timestamp < pending.persist_time
+            await storage._storage_record_persist(
+                key=session_key,
+                last_persisted_timestamp=pending.persist_time,
+                first_change_or_truncate_since_persist_timestamp=new_first_change_ts,
+                now_ms=max(pending.persist_time, document_session_module._editics_now()),
+            )
+
+            for p in session.participants.values():
+                if p.persist_affinity == PersistAffinity.LatestSuccess:
+                    p.persist_affinity = PersistAffinity.PreviousSuccess
+            participant.persist_affinity = PersistAffinity.LatestSuccess
+            session.first_change_or_truncate_since_persist_timestamp = new_first_change_ts
             # Clear manual persist request if it has been fully fulfilled
             if (
                 session.persist_requested_by_participant_up_to is not None
@@ -89,7 +100,6 @@ def handle_persist_outcome(
             ):
                 session.persist_requested_by_participant_up_to = None
             session.pending_persist = None
-            assert session.last_persisted_timestamp < pending.persist_time
             session.last_persisted_timestamp = pending.persist_time
             broadcasted_event = EditicsServerEventParsecPersisted(
                 persistTime=pending.persist_time,

@@ -560,7 +560,7 @@ async def _editics_listen_auth(
 
     response.headers["Api-Version"] = str(api_version)
 
-    with backend.editics.participant_listen(
+    async with backend.editics.participant_listen(
         auth_info,
         document_id,
         psid,

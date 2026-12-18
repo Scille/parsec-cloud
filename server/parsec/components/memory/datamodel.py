@@ -60,10 +60,12 @@ from parsec._parsec import (
 )
 from parsec.components.account import ValidationCodeInfo
 from parsec.components.async_enrollment import AsyncEnrollmentPayloadSignature
+from parsec.components.editics.types import StoredChange
 from parsec.components.invite import InvitationCreatedBy
 from parsec.components.organization import Organization, TermsOfService
 from parsec.components.sequester import SequesterServiceType
 from parsec.components.totp import compute_wait_until
+from parsec.editics_protocol import EditicsKeyIndex, EditicsTimestampMs
 from parsec.locks import AdvisoryLock
 
 type CommonTopicCertificate = (
@@ -845,6 +847,7 @@ class MemoryRealm:
     archivings: list[MemoryRealmArchiving] = field(default_factory=list)
     last_vlob_timestamp: DateTime | None = None
     vlobs: dict[VlobID, list[MemoryVlobAtom]] = field(default_factory=dict)
+    editics_sessions: dict[VlobID, MemoryEditicsSession] = field(default_factory=dict)
     is_deleted: bool = False
 
     def get_current_role_for(self, user_id: UserID) -> RealmRole | None:
@@ -867,6 +870,19 @@ class MemoryRealm:
 class MemoryRealmVlobUpdate:
     index: int
     vlob_atom: MemoryVlobAtom
+
+
+@dataclass(slots=True)
+class MemoryEditicsSession:
+    created_at: EditicsTimestampMs
+    initial_content_key_index: EditicsKeyIndex
+    initial_content_parts: list[bytes]
+    last_change_or_truncate_timestamp: EditicsTimestampMs
+    first_change_or_truncate_since_persist_timestamp: EditicsTimestampMs | None
+    last_persisted_timestamp: EditicsTimestampMs
+    last_activity_at: EditicsTimestampMs
+    participants_heartbeat: EditicsTimestampMs | None
+    changes: list[StoredChange] = field(default_factory=list)
 
 
 @dataclass(slots=True)

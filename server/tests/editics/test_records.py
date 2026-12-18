@@ -537,8 +537,11 @@ async def _do_test_record(
                         session = backend.editics._document_sessions[
                             (coolorg.organization_id, coolorg.wksp1_id, EDITICS_DOCUMENT_ID)
                         ]
-                        if session.encrypted_initial_content is None:
-                            session.encrypted_initial_content = (1, [b"<initial_content>"])
+                        if not session.initial_content_uploaded:
+                            assert js_client.editics_session_client is not None
+                            await js_client.editics_session_client.upload_initial_content(
+                                key_index=1, parts=[b"<initial_content>"]
+                            )
 
                 case "server-to-client":
                     # Look for the event in the unacknowledged ones...
