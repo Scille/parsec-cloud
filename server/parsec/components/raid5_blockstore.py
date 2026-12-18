@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import struct
-from sys import byteorder
+from functools import partial
 from typing import override
 
 import anyio
-from anyio.abc import TaskGroup
+import structlog
 
 from parsec._parsec import BlockID, OrganizationID
 from parsec.components.blockstore import (
@@ -15,174 +14,190 @@ from parsec.components.blockstore import (
     BlockStoreCreateBadOutcome,
     BlockStoreReadBadOutcome,
 )
-from parsec.logging import get_logger
 
-logger = get_logger()
+logger = structlog.get_logger()
 
 
-def _xor_buffers(*buffers: bytes) -> bytes:
-    buff_len = len(buffers[0])
-    xored = int.from_bytes(buffers[0], byteorder)
-    for buff in buffers[1:]:
-        assert len(buff) == buff_len
-        xored ^= int.from_bytes(buff, byteorder)
-    return xored.to_bytes(buff_len, byteorder)
+def _xor_chunks(chunks: list[bytes]) -> bytes:
+    """Bitwise-XOR equal-length byte chunks using big-integer arithmetic."""
+    chunk_len = len(chunks[0])
+    acc = 0
+    for chunk in chunks:
+        assert len(chunk) == chunk_len
+        # Technically, since a ^ b is bitwise and symmetric on equal-length byte strings,
+        # "little" and "big" produce identical results. Using "little" avoids
+        # platform-dependent ``sys.byteorder`` lookups so parity generation and
+        # reconstruction remain deterministic across hosts with different native endianness.
+        acc ^= int.from_bytes(chunk, "little")
+    return acc.to_bytes(chunk_len, "little")
 
 
 def split_block_in_chunks(block: bytes, nb_chunks: int) -> list[bytes]:
-    payload_size = len(block) + 4  # encode block len as a uint32
-    chunk_len = payload_size // nb_chunks
-    if nb_chunks * chunk_len < payload_size:
-        chunk_len += 1
-    padding_len = chunk_len * nb_chunks - payload_size
+    """Pad ``block`` and split it into ``nb_chunks`` equal-sized chunks.
 
-    payload = struct.pack("!I", len(block)) + block + b"\x00" * padding_len
-
-    return [payload[chunk_len * i : chunk_len * (i + 1)] for i in range(nb_chunks)]
+    Uses PKCS#7-style padding where every padding byte stores ``padding_len``
+    (always at least 1 byte, up to ``nb_chunks`` bytes). Capping ``nb_chunks``
+    at 255 guarantees ``padding_len`` fits in a single byte, allowing direct
+    encoding via ``bytes([padding_len])`` without ``struct.pack``.
+    """
+    assert 2 <= nb_chunks <= 255
+    chunk_size = len(block) // nb_chunks + 1
+    padding_len = chunk_size * nb_chunks - len(block)
+    assert 1 <= padding_len <= nb_chunks
+    padded_block = block + bytes([padding_len]) * padding_len
+    return [padded_block[i * chunk_size : (i + 1) * chunk_size] for i in range(nb_chunks)]
 
 
 def generate_checksum_chunk(chunks: list[bytes]) -> bytes:
-    return _xor_buffers(*chunks)
+    """Compute the RAID5 XOR parity chunk across all data chunks."""
+    assert len(chunks) >= 2
+    return _xor_chunks(chunks)
 
 
-def rebuild_block_from_chunks(chunks: list[bytes | None], checksum_chunk: bytes | None) -> bytes:
-    valid_chunks = [chunk for chunk in chunks if chunk is not None]
-    assert len(chunks) - len(valid_chunks) <= 1  # Cannot correct more than 1 chunk
-    try:
-        missing_chunk_id = next(index for index, chunk in enumerate(chunks) if chunk is None)
-        assert checksum_chunk is not None
-        chunks[missing_chunk_id] = _xor_buffers(*valid_chunks, checksum_chunk)
-    except StopIteration:
-        pass
-    # By now, all chunks are valid
-    payload = b"".join(chunks)  # type: ignore
-    (block_len,) = struct.unpack("!I", payload[:4])
-    return payload[4 : 4 + block_len]
+def rebuild_block_from_chunks(chunks: list[bytes | None], checksum: bytes | None) -> bytes:
+    """Reconstruct the original unpadded block from data chunks (and parity if needed).
+
+    If exactly one chunk in ``chunks`` is ``None``, recovers it by XORing the
+    remaining data chunks with ``checksum``, then strips the trailing PKCS#7-style
+    padding bytes.
+    """
+    missing_indices = [i for i, chunk in enumerate(chunks) if chunk is None]
+    if missing_indices:
+        assert len(missing_indices) == 1
+        assert checksum is not None
+        missing_idx = missing_indices[0]
+        present_chunks = [chunk for chunk in chunks if chunk is not None]
+        chunks[missing_idx] = _xor_chunks([*present_chunks, checksum])
+
+    complete_chunks: list[bytes] = [chunk for chunk in chunks if chunk is not None]
+    assert len(complete_chunks) == len(chunks)
+
+    padded_block = b"".join(complete_chunks)
+    padding_len = padded_block[-1]
+    assert 1 <= padding_len <= len(chunks)
+    return padded_block[:-padding_len]
 
 
 class RAID5BlockStoreComponent(BaseBlockStoreComponent):
+    """Stripe blocks across N-1 data nodes with a single XOR parity node (N >= 3).
+
+    Blocks are padded and split evenly across all child block stores *except*
+    the last one which is dedicated XOR parity:
+
+    - ``blockstores[:-1]``: nodes used to store block data
+    - ``blockstores[-1]`` : node used to store block bitwise XOR checksums
+
+    BaseBlockStoreComponents implementation details:
+    - ``create`` writes all data chunks and the parity chunk concurrently. When
+      ``partial_create_ok`` is True, up to 1 node write failure is tolerated.
+
+    - ``read`` fetches only the N-1 data nodes on the happy path. If a single
+      data node fails, it fetches the parity chunk and reconstructs the missing
+      chunk via XOR; if 2 or more nodes fail, the read fails.
+    """
+
     def __init__(
         self,
         blockstores: list[BaseBlockStoreComponent],
         partial_create_ok: bool = False,
-    ):
+    ) -> None:
+        if len(blockstores) < 3:
+            raise ValueError("RAID5 block store needs at least 3 child block stores")
+        if len(blockstores) > 256:
+            raise ValueError("RAID5 block store supports at most 256 child block stores")
+
+        # NOTE: this is RAID4 behavior, not true RAID5
+        # This implementation places every parity chunk on the last node (blockstores[-1]),
+        # creating a write hotspot on it rather than rotating parity across nodes.
         self.blockstores = blockstores
-        self._partial_create_ok = partial_create_ok
-        self._logger = logger.bind(blockstore_type="RAID5", partial_create_ok=partial_create_ok)
+        self.data_blockstores = blockstores[:-1]
+        self.checksum_blockstore = blockstores[-1]
+        self.partial_create_ok = partial_create_ok
 
     @override
     async def read(
         self, organization_id: OrganizationID, block_id: BlockID
     ) -> bytes | BlockStoreReadBadOutcome:
-        error_count = 0
-        fetch_results: list[BlockStoreReadBadOutcome | bytes | None] = [None] * len(
-            self.blockstores
-        )
+        # 1. Start with a list of STORE_UNAVAILABLE as result for all child blockstores
+        fetch_results: list[bytes | BlockStoreReadBadOutcome] = [
+            BlockStoreReadBadOutcome.STORE_UNAVAILABLE for _ in self.data_blockstores
+        ]
 
-        async def _partial_blockstore_read(task_group: TaskGroup, blockstore_index: int) -> None:
-            nonlocal error_count
-            nonlocal fetch_results
-            outcome = await self.blockstores[blockstore_index].read(organization_id, block_id)
-            match outcome:
-                case bytes() as chunk:
-                    fetch_results[blockstore_index] = chunk
-                case error:
-                    fetch_results[blockstore_index] = error
-                    error_count += 1
-                    if error_count > 1:
-                        task_group.cancel_scope.cancel()
-                    else:
-                        # Try to fetch the checksum to rebuild the current missing chunk...
-                        task_group.start_soon(
-                            _partial_blockstore_read, task_group, len(self.blockstores) - 1
-                        )
+        async def _fetch_from_blockstore(index: int, node: BaseBlockStoreComponent) -> None:
+            # 2. Update result based on actual read from the child blockstore,
+            # this could be either STORE_UNAVAILABLE, BLOCK_NOT_FOUND, or the actual block.
+            fetch_results[index] = await node.read(organization_id, block_id)
 
         async with anyio.create_task_group() as task_group:
-            # Don't fetch the checksum by default
-            for blockstore_index in range(len(self.blockstores) - 1):
-                task_group.start_soon(_partial_blockstore_read, task_group, blockstore_index)
+            for i, blockstore in enumerate(self.data_blockstores):
+                task_group.start_soon(partial(_fetch_from_blockstore, i, blockstore))
 
-        if error_count == 0:
-            # Sanity check: no errors and we didn't fetch the checksum
-            assert len([res for res in fetch_results if res is None]) == 1
-            assert fetch_results[-1] is None
-            assert not any(isinstance(res, BlockStoreReadBadOutcome) for res in fetch_results)
-
-            return rebuild_block_from_chunks(fetch_results[:-1], None)  # type: ignore
-
-        elif error_count == 1:
-            checksum = fetch_results[-1]
-            # Sanity check: one error and we have fetched the checksum
-            assert len([res for res in fetch_results if res is None]) == 0
-            assert isinstance(checksum, bytes | bytearray)
-            assert len([isinstance(res, BlockStoreReadBadOutcome) for res in fetch_results]) == 1
-
+        errors = sum(1 for res in fetch_results if isinstance(res, BlockStoreReadBadOutcome))
+        if errors == 0:
+            # No error, return block (re)built from data chunks
             return rebuild_block_from_chunks(
-                [res if isinstance(res, bytes | bytearray) else None for res in fetch_results[:-1]],
-                checksum,
+                [res if isinstance(res, bytes) else None for res in fetch_results],
+                checksum=None,
             )
 
-        else:
-            # No need to log the detail of the nodes errors, they should have
-            # already been logged before raising their exceptions
-            self._logger.warning(
-                "Block read error: More than 1 nodes have failed",
-                organization_id=organization_id.str,
-                block_id=block_id.hex,
-            )
+        if errors > 1:
+            # More than 1 error, cannot use parity chunk to rebuild the block
+            if all(res == BlockStoreReadBadOutcome.BLOCK_NOT_FOUND for res in fetch_results):
+                return BlockStoreReadBadOutcome.BLOCK_NOT_FOUND
             return BlockStoreReadBadOutcome.STORE_UNAVAILABLE
+
+        # Exactly 1 error, use parity chunk to rebuild the block
+        assert sum(1 for res in fetch_results if isinstance(res, BlockStoreReadBadOutcome)) == 1
+        checksum = await self.checksum_blockstore.read(organization_id, block_id)
+        if isinstance(checksum, BlockStoreReadBadOutcome):
+            # Error reading the parity chunk, all hope is lost
+            if checksum == BlockStoreReadBadOutcome.BLOCK_NOT_FOUND and all(
+                res == BlockStoreReadBadOutcome.BLOCK_NOT_FOUND
+                for res in fetch_results
+                if isinstance(res, BlockStoreReadBadOutcome)
+            ):
+                return BlockStoreReadBadOutcome.BLOCK_NOT_FOUND
+            return BlockStoreReadBadOutcome.STORE_UNAVAILABLE
+
+        return rebuild_block_from_chunks(
+            [res if isinstance(res, bytes) else None for res in fetch_results],
+            checksum=checksum,
+        )
 
     @override
     async def create(
         self, organization_id: OrganizationID, block_id: BlockID, block: bytes
     ) -> BlockStoreCreateBadOutcome | None:
-        nb_chunks = len(self.blockstores) - 1
-        chunks = split_block_in_chunks(block, nb_chunks)
-        assert len(chunks) == nb_chunks
-        checksum_chunk = generate_checksum_chunk(chunks)
+        # 0. Build data chunks and checksum chunk (payloads) from block
+        chunks = split_block_in_chunks(block, len(self.data_blockstores))
+        checksum = generate_checksum_chunk(chunks)
+        payloads = [*chunks, checksum]
 
-        # Actually do the upload
-        error_count = 0
+        # 1. Start with a list of STORE_UNAVAILABLE as result for all child blockstores
+        create_results: list[BlockStoreCreateBadOutcome | None] = [
+            BlockStoreCreateBadOutcome.STORE_UNAVAILABLE for _ in self.blockstores
+        ]
 
-        async def _sub_blockstore_create(
-            task_group: TaskGroup, blockstore_index: int, chunk_or_checksum: bytes
+        async def _create_on_blockstore(
+            index: int, blockstore: BaseBlockStoreComponent, payload: bytes
         ) -> None:
-            nonlocal error_count
-            outcome = await self.blockstores[blockstore_index].create(
-                organization_id, block_id, chunk_or_checksum
-            )
-            if isinstance(outcome, BlockStoreCreateBadOutcome):
-                error_count += 1
-                # In partial create mode, a single error is tolerated
-                if error_count > 1 or not self._partial_create_ok:
-                    # Early exit
-                    task_group.cancel_scope.cancel()
+            # 2. Update result based on actual create on the child blockstore,
+            # this could be either STORE_UNAVAILABLE or None (if no error)
+            create_results[index] = await blockstore.create(organization_id, block_id, payload)
 
         async with anyio.create_task_group() as task_group:
-            for i, chunk_or_checksum in enumerate([*chunks, checksum_chunk]):
-                task_group.start_soon(_sub_blockstore_create, task_group, i, chunk_or_checksum)
+            for i, (blockstore, payload) in enumerate(zip(self.blockstores, payloads, strict=True)):
+                task_group.start_soon(partial(_create_on_blockstore, i, blockstore, payload))
 
-        if self._partial_create_ok:
-            # Only a single blockstore is allowed to fail
-            # Note it's possible to have error_count > 1 and still have some blockstore nodes
-            # that have written the block. This is no big deal given we consider the create
-            # operation to be idempotent (and two create with the same orgID/ID couple are
-            # expected to have the same block data).
-            if error_count > 1:
-                # No need to log the detail of the nodes errors, they should have
-                # already been logged before raising their exceptions
-                self._logger.warning(
-                    "Block create error: More than 1 nodes have failed",
-                    organization_id=organization_id.str,
-                    block_id=block_id.hex,
-                )
-                return BlockStoreCreateBadOutcome.STORE_UNAVAILABLE
+        errors = sum(1 for res in create_results if res is not None)
+        if errors == 0:
+            return None
+        if self.partial_create_ok and errors <= 1:
+            return None
+        return BlockStoreCreateBadOutcome.STORE_UNAVAILABLE
 
-        else:
-            if error_count:
-                self._logger.warning(
-                    "Block create error: A node has failed",
-                    organization_id=organization_id.str,
-                    block_id=block_id.hex,
-                )
-                return BlockStoreCreateBadOutcome.STORE_UNAVAILABLE
+    @override
+    async def wipe_organization_data(self, organization_id: OrganizationID) -> None:
+        async with anyio.create_task_group() as task_group:
+            for blockstore in self.blockstores:
+                task_group.start_soon(blockstore.wipe_organization_data, organization_id)
