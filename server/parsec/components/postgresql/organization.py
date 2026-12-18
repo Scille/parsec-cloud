@@ -237,9 +237,9 @@ class PGOrganizationComponent(BaseOrganizationComponent):
     @override
     @no_transaction
     async def list_organizations(
-        self, conn: AsyncpgConnection, skip_templates: bool = True
+        self, conn: AsyncpgConnection
     ) -> dict[OrganizationID, OrganizationDump]:
-        return await organization_list_organizations(conn, skip_templates)
+        return await organization_list_organizations(conn)
 
     @override
     @transaction
