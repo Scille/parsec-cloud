@@ -20,6 +20,52 @@ use libparsec_types::prelude::*;
 use super::inode::{INodeNo, InodesManager};
 use fuser::{Errno, Generation, InitFlags, Owner, RenameFlags, Request};
 
+/// State kept for each open directory.
+///
+/// macFUSE may reuse the same open directory for several successive listings
+/// without calling `opendir` again. So the folder snapshot is refreshed every
+/// time a listing restarts from offset 0, otherwise renamed/created/deleted
+/// entries would not show up. Calls with offset > 0 continue an ongoing listing
+/// and keep the same snapshot, so offsets stay consistent within a listing.
+struct DirHandle {
+    path: FsPath,
+    state: tokio::sync::Mutex<DirHandleState>,
+}
+
+struct DirHandleState {
+    folder_reader: Arc<FolderReader>,
+    /// `true` right after `opendir`: the first listing can use the snapshot
+    /// `opendir` just made instead of fetching it a second time.
+    fresh_from_opendir: bool,
+}
+
+impl DirHandle {
+    /// Turn the handle into the number given to the kernel.
+    fn into_fh(self: Arc<Self>) -> fuser::FileHandle {
+        fuser::FileHandle(Arc::into_raw(self) as u64)
+    }
+
+    /// Get the handle back without releasing it.
+    ///
+    /// SAFETY: `fh` must come from `into_fh` and not have been released yet.
+    unsafe fn borrow_fh(fh: fuser::FileHandle) -> Arc<Self> {
+        let ptr = fh.0 as *const Self;
+        // `Arc::from_raw` takes ownership of one reference, so add one first
+        // to leave the reference held by the kernel untouched.
+        unsafe {
+            Arc::increment_strong_count(ptr);
+            Arc::from_raw(ptr)
+        }
+    }
+
+    /// Release the reference held by the kernel.
+    ///
+    /// SAFETY: `fh` must come from `into_fh`, and this must be called exactly once.
+    unsafe fn release_fh(fh: fuser::FileHandle) {
+        drop(unsafe { Arc::from_raw(fh.0 as *const Self) });
+    }
+}
+
 /// Validity timeout set to zero to prevent FUSE from doing caching logic on it.
 /// This is because FUSE caching is not aware of external modification (i.e. sync
 /// on data modified remotely).
@@ -1529,11 +1575,15 @@ impl fuser::Filesystem for Filesystem {
             // Flag is only to enable FOPEN_DIRECT_IO which we don't use
             let open_flags = fuser::FopenFlags::empty();
 
-            // Hold my beer
-            let boxed_path_and_folder_reader = Arc::new((path, folder_reader));
-            let fh = Arc::into_raw(boxed_path_and_folder_reader) as u64;
+            let handle = Arc::new(DirHandle {
+                path,
+                state: tokio::sync::Mutex::new(DirHandleState {
+                    folder_reader: Arc::new(folder_reader),
+                    fresh_from_opendir: true,
+                }),
+            });
 
-            reply.manual().opened(fuser::FileHandle(fh), open_flags);
+            reply.manual().opened(handle.into_fh(), open_flags);
         });
     }
 
@@ -1548,16 +1598,8 @@ impl fuser::Filesystem for Filesystem {
         log::debug!("[FUSE] readdirplus(ino: {ino:#x?}, fh: {fh}, offset: {offset})");
         let mut reply = reply_on_drop_guard!(reply, fuser::ReplyDirectoryPlus);
 
-        let boxed_path_and_folder_reader = {
-            let ptr = fh.0 as *mut (FsPath, FolderReader);
-            // SAFETY: `ptr` is a valid pointer that have been created by `opendir`
-            // We must increment the refcount given `Arc::from_raw` use in the next line
-            // "steal" the owner ship of the pointer (and hence will release the data
-            // if the counter is not incremented).
-            unsafe { Arc::increment_strong_count(ptr) };
-            // SAFETY: `ptr` is a valid pointer that have been created by `opendir`
-            unsafe { Arc::from_raw(ptr) }
-        };
+        // SAFETY: `fh` was created by `opendir` and is not released until `releasedir`
+        let handle = unsafe { DirHandle::borrow_fh(fh) };
 
         let uid = req.uid().expect("should not be idmapped mount");
         let gid = req.gid().expect("should not be idmapped mount");
@@ -1565,8 +1607,44 @@ impl fuser::Filesystem for Filesystem {
         let inodes = self.inodes.clone();
         let is_read_only = self.is_read_only;
         self.tokio_handle.spawn(async move {
-            let parent_path = &boxed_path_and_folder_reader.0;
-            let folder_reader = &boxed_path_and_folder_reader.1;
+            // Offset 0 means a new listing starts: take a fresh snapshot,
+            // unless `opendir` has just made one.
+            let folder_reader = {
+                let mut state = handle.state.lock().await;
+                if offset == 0 && !state.fresh_from_opendir {
+                    match ops.open_folder_reader(&handle.path).await {
+                        Ok(fresh) => state.folder_reader = Arc::new(fresh),
+                        Err(err) => {
+                            return match err {
+                                WorkspaceOpenFolderReaderError::EntryNotFound => {
+                                    reply.manual().error(Errno::ENOENT)
+                                }
+                                WorkspaceOpenFolderReaderError::EntryIsFile => {
+                                    reply.manual().error(Errno::ENOTDIR);
+                                }
+                                WorkspaceOpenFolderReaderError::Offline(_) => {
+                                    reply.manual().error(Errno::EHOSTUNREACH)
+                                }
+                                WorkspaceOpenFolderReaderError::NoRealmAccess => {
+                                    reply.manual().error(Errno::EPERM)
+                                }
+                                WorkspaceOpenFolderReaderError::Stopped
+                                | WorkspaceOpenFolderReaderError::RealmDeleted
+                                | WorkspaceOpenFolderReaderError::InvalidKeysBundle(_)
+                                | WorkspaceOpenFolderReaderError::InvalidCertificate(_)
+                                | WorkspaceOpenFolderReaderError::InvalidManifest(_)
+                                | WorkspaceOpenFolderReaderError::Internal(_) => {
+                                    log::warn!("FUSE `readdirplus` operation cannot complete: {err:?}");
+                                    reply.manual().error(Errno::EIO)
+                                }
+                            };
+                        }
+                    }
+                }
+                state.fresh_from_opendir = false;
+                state.folder_reader.clone()
+            };
+            let parent_path = &handle.path;
 
             let mut offset = offset as usize;
             loop {
@@ -1592,7 +1670,9 @@ impl fuser::Filesystem for Filesystem {
                             | FolderReaderStatEntryError::InvalidCertificate(_)
                             | FolderReaderStatEntryError::InvalidManifest(_)
                             | FolderReaderStatEntryError::Internal(_) => {
-                                log::warn!("FUSE `readdirplus` operation cannot complete: {err:?}");
+                                log::warn!(
+                                    "FUSE `readdirplus` operation cannot complete: {err:?}"
+                                );
                                 reply.manual().error(Errno::EIO)
                             }
                         };
@@ -1646,22 +1726,50 @@ impl fuser::Filesystem for Filesystem {
         log::debug!("[FUSE] readdir(ino: {ino:#x?}, fh: {fh}, offset: {offset})");
         let mut reply = reply_on_drop_guard!(reply, fuser::ReplyDirectory);
 
-        let boxed_path_and_folder_reader = {
-            let ptr = fh.0 as *mut (FsPath, FolderReader);
-            // SAFETY: `ptr` is a valid pointer that have been created by `opendir`
-            // We must increment the refcount given `Arc::from_raw` use in the next line
-            // "steal" the owner ship of the pointer (and hence will release the data
-            // if the counter is not incremented).
-            unsafe { Arc::increment_strong_count(ptr) };
-            // SAFETY: `ptr` is a valid pointer that have been created by `opendir`
-            unsafe { Arc::from_raw(ptr) }
-        };
+        // SAFETY: `fh` was created by `opendir` and is not released until `releasedir`
+        let handle = unsafe { DirHandle::borrow_fh(fh) };
 
         let ops = self.ops.clone();
         let inodes = self.inodes.clone();
         self.tokio_handle.spawn(async move {
-            let parent_path = &boxed_path_and_folder_reader.0;
-            let folder_reader = &boxed_path_and_folder_reader.1;
+            // Offset 0 means a new listing starts: take a fresh snapshot,
+            // unless `opendir` has just made one.
+            let folder_reader = {
+                let mut state = handle.state.lock().await;
+                if offset == 0 && !state.fresh_from_opendir {
+                    match ops.open_folder_reader(&handle.path).await {
+                        Ok(fresh) => state.folder_reader = Arc::new(fresh),
+                        Err(err) => {
+                            return match err {
+                                WorkspaceOpenFolderReaderError::EntryNotFound => {
+                                    reply.manual().error(Errno::ENOENT)
+                                }
+                                WorkspaceOpenFolderReaderError::EntryIsFile => {
+                                    reply.manual().error(Errno::ENOTDIR);
+                                }
+                                WorkspaceOpenFolderReaderError::Offline(_) => {
+                                    reply.manual().error(Errno::EHOSTUNREACH)
+                                }
+                                WorkspaceOpenFolderReaderError::NoRealmAccess => {
+                                    reply.manual().error(Errno::EPERM)
+                                }
+                                WorkspaceOpenFolderReaderError::Stopped
+                                | WorkspaceOpenFolderReaderError::RealmDeleted
+                                | WorkspaceOpenFolderReaderError::InvalidKeysBundle(_)
+                                | WorkspaceOpenFolderReaderError::InvalidCertificate(_)
+                                | WorkspaceOpenFolderReaderError::InvalidManifest(_)
+                                | WorkspaceOpenFolderReaderError::Internal(_) => {
+                                    log::warn!("FUSE `readdir` operation cannot complete: {err:?}");
+                                    reply.manual().error(Errno::EIO)
+                                }
+                            };
+                        }
+                    }
+                }
+                state.fresh_from_opendir = false;
+                state.folder_reader.clone()
+            };
+            let parent_path = &handle.path;
 
             let mut offset = offset as usize;
             loop {
@@ -1735,11 +1843,9 @@ impl fuser::Filesystem for Filesystem {
         log::debug!("[FUSE] releasedir(ino: {ino:#x?}, fh: {fh}, flags: {flags:#x?})");
         let reply = reply_on_drop_guard!(reply, fuser::ReplyEmpty);
 
-        {
-            let ptr = fh.0 as *mut (FsPath, FolderReader);
-            // SAFETY: `ptr` is a valid pointer that have been created by `opendir`
-            let _ = unsafe { Arc::from_raw(ptr) };
-        }
+        // SAFETY: `fh` was created by `opendir`, and the kernel calls
+        // `releasedir` exactly once per `opendir`.
+        unsafe { DirHandle::release_fh(fh) };
 
         reply.manual().ok();
     }
