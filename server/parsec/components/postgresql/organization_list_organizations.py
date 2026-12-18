@@ -31,12 +31,11 @@ SELECT
     tos_per_locale_urls,
     (root_verify_key IS NOT NULL) AS is_bootstrapped
 FROM organization
-ORDER BY organization_id
 """)
 
 
 async def organization_list_organizations(
-    conn: AsyncpgConnection, skip_templates: bool = True
+    conn: AsyncpgConnection,
 ) -> dict[OrganizationID, OrganizationDump]:
     items = {}
     rows = await conn.fetch(*_q_get_organizations())
@@ -47,9 +46,6 @@ async def organization_list_organizations(
                 organization_id = OrganizationID(raw_organization_id)
             case _:
                 assert False, row
-
-        if skip_templates and organization_id.str.endswith("Template"):
-            continue
 
         match row["created_on"]:
             case DateTime() as created_on:

@@ -383,14 +383,9 @@ class MemoryOrganizationComponent(BaseOrganizationComponent):
         return org.tos
 
     @override
-    async def list_organizations(
-        self, skip_templates: bool = True
-    ) -> dict[OrganizationID, OrganizationDump]:
+    async def list_organizations(self) -> dict[OrganizationID, OrganizationDump]:
         items = {}
         for org in self._data.organizations.values():
-            if org.organization_id.str.endswith("Template") and skip_templates:
-                continue
-
             org.active_users_limit
             items[org.organization_id] = OrganizationDump(
                 organization_id=org.organization_id,

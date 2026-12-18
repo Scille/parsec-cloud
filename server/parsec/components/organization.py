@@ -307,9 +307,7 @@ class BaseOrganizationComponent:
     ) -> TermsOfService | OrganizationGetTosBadOutcome | None:
         raise NotImplementedError
 
-    async def list_organizations(
-        self, skip_templates: bool = True
-    ) -> dict[OrganizationID, OrganizationDump]:
+    async def list_organizations(self) -> dict[OrganizationID, OrganizationDump]:
         raise NotImplementedError
 
     async def test_dump_topics(self, id: OrganizationID) -> OrganizationDumpTopics:
