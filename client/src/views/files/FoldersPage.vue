@@ -6,7 +6,6 @@
       :fullscreen="true"
       class="content-scroll folder-content"
       :class="{
-        searching: searchInputValue.length > 0,
         archived: workspaceInfo?.isArchived || workspaceInfo?.isTrashed,
       }"
     >
@@ -26,14 +25,6 @@
             />
             {{ $msTranslate('WorkspacesPage.archiveWorkspace.readOnly') }}
           </ion-text>
-          <ms-search-input
-            :placeholder="'FoldersPage.search.placeholder'"
-            id="search-input-files"
-            ref="searchInputRef"
-            :debounce="300"
-            @change="onSearchValueChange"
-            v-model="searchPattern"
-          />
           <workspace-role-tag
             v-if="!workspaceInfo?.isArchived"
             :role="ownRole"
@@ -42,7 +33,6 @@
 
           <div
             class="counter"
-            v-show="!search"
           >
             <ion-text
               class="counter-text"
@@ -65,7 +55,6 @@
           </div>
 
           <ms-sorter
-            v-show="!search"
             :sort-ascending="currentSortOrder"
             :key="`${currentSortProperty}-${currentSortOrder}`"
             label="FoldersPage.sort.byName"
@@ -77,7 +66,6 @@
           />
 
           <ms-grid-list-toggle
-            v-show="!search"
             v-model="displayView"
             @update:model-value="onDisplayStateChange"
           />
@@ -110,7 +98,6 @@
         >
           <div class="mobile-filters-buttons">
             <ms-sorter
-              v-if="!search"
               :key="`${currentSortProperty}-${currentSortOrder}`"
               :label="'FoldersPage.sort.byName'"
               :options="msSorterOptions"
@@ -125,20 +112,6 @@
               @update:model-value="onDisplayStateChange"
             />
           </div>
-        </div>
-
-        <div
-          v-if="isSmallDisplay"
-          class="search-mobile-container"
-        >
-          <ms-search-input
-            :placeholder="'FoldersPage.search.placeholder'"
-            :debounce="300"
-            @change="onSearchValueChange"
-            v-model="searchPattern"
-            id="search-input-files"
-            class="search-input-mobile"
-          />
         </div>
 
         <div
@@ -178,7 +151,7 @@
             </div>
           </file-drop-zone>
         </div>
-        <div v-else-if="!querying && !showErrorListPage && !search">
+        <div v-else-if="!querying && !showErrorListPage">
           <div v-if="displayView === DisplayState.List && userInfo">
             <file-list-display
               ref="fileListDisplay"
@@ -214,17 +187,6 @@
             />
           </div>
         </div>
-        <template v-if="search">
-          <file-search-results
-            :pattern="search.pattern"
-            :search-results="search.results"
-            :active="search.active"
-            :multiple-workspaces="false"
-            @item-click="onSearchResultClick"
-            @menu-item-click="onSearchResultContextMenu"
-            @update-pattern="search.pattern = $event"
-          />
-        </template>
       </div>
       <tab-bar-options
         v-if="customTabBar.isVisible.value"
@@ -250,7 +212,6 @@ import {
   MsOptions,
   MsReportText,
   MsReportTheme,
-  MsSearchInput,
   MsSorter,
   MsSorterChangeEvent,
   MsSpinner,
@@ -279,7 +240,6 @@ import {
   FileInputs,
   FileListDisplay,
   FileModel,
-  FileSearchResults,
   FolderDefaultData,
   FolderModel,
   FoldersPageSavedData,
@@ -288,7 +248,6 @@ import {
   SortProperty,
   copyPathLinkToClipboard,
 } from '@/components/files';
-import { FileSearch } from '@/components/files/handler/viewer/types';
 import { EntrySyncStatus, FileOperationCurrentFolder } from '@/components/files/types';
 import SmallDisplaySelectionHeader from '@/components/header/SmallDisplaySelectionHeader.vue';
 import { WorkspaceRoleTag } from '@/components/workspaces';
@@ -421,10 +380,6 @@ const currentFolder: Ref<EntryName> = ref('/');
 const folders = ref(new EntryCollection<FolderModel>());
 const files = ref(new EntryCollection<FileModel>());
 const displayView = ref(DisplayState.List);
-const search = ref<FileSearch | undefined>(undefined);
-let searchAborter: AbortController | undefined = undefined;
-const searchPattern = ref('');
-const searchInputValue = ref('');
 const workspaceInfo: Ref<parsec.WorkspaceInfo | null> = ref(null);
 // Init at true to avoid blinking while we're mounting the component
 // but we're not loading the files yet.
@@ -432,7 +387,6 @@ const querying = ref(true);
 const fileListDisplayRef = useTemplateRef<InstanceType<typeof FileListDisplay>>('fileListDisplay');
 const fileGridDisplayRef = useTemplateRef<InstanceType<typeof FileGridDisplay>>('fileGridDisplay');
 
-const searchInputRef = ref();
 const fileInputsRef = useTemplateRef<InstanceType<typeof FileInputs>>('fileInputs');
 let eventCbId: string | null = null;
 
@@ -469,10 +423,6 @@ const itemsToShow = computed(() => {
 const tabBarActions = computed(() => {
   const selectedEntries = getSelectedEntries();
   const actions: MenuAction[] = [];
-
-  if (search.value) {
-    return actions;
-  }
 
   // disagreement between prettier and eslint
   actions.push(
@@ -824,10 +774,6 @@ async function defineShortcuts(): Promise<void> {
     async () => {
       files.value.hasAllSelected() && folders.value.hasAllSelected() ? unselectAll() : selectAll();
     },
-  );
-  hotkeys.add(
-    { key: 'f', modifiers: Modifiers.Ctrl, platforms: Platforms.Web | Platforms.Desktop, disableIfModal: true, route: Routes.Documents },
-    async () => await searchInputRef.value?.setFocus(),
   );
 }
 
@@ -1206,15 +1152,6 @@ async function listFolder(options?: { selectFile?: EntryName; sameFolder?: boole
   }
 }
 
-async function onSearchResultClick(entry: parsec.SearchResult): Promise<void> {
-  await onSelectionCancel();
-  if (!entry.stats.isFile()) {
-    searchPattern.value = '';
-    await cancelSearch();
-  }
-  await onEntryClick({ ...entry.stats, isSelected: false });
-}
-
 async function createNewFile(name: EntryName, fileType: FileContentType): Promise<void> {
   if (!workspaceInfo.value) {
     return;
@@ -1533,26 +1470,7 @@ async function dispatchContextMenuAction(action: FileAction, entries: Array<pars
     await onSelectionCancel();
   }
   if ([FileAction.Delete, FileAction.Rename, FileAction.MoveTo, FileAction.MakeACopy].includes(action)) {
-    if (search.value) {
-      await startSearch(searchPattern.value);
-    }
     await listFolder({ sameFolder: true });
-  }
-  if ([FileAction.SeeInExplorer].includes(action)) {
-    searchPattern.value = '';
-    await cancelSearch();
-  }
-}
-
-async function onSearchResultContextMenu(event: Event, entry: parsec.SearchResult, onFinished?: () => void): Promise<void> {
-  await onSelectionCancel();
-  const action = await contextMenu.openEntryContextMenu(event, [entry.stats], isReadOnly.value, true);
-
-  if (action) {
-    await dispatchContextMenuAction(action, [entry.stats]);
-  }
-  if (onFinished) {
-    onFinished();
   }
 }
 
@@ -1621,42 +1539,6 @@ async function onDropAsReader(): Promise<void> {
     PresentationMode.Toast,
   );
 }
-
-function onSearchValueChange(pattern: string): void {
-  searchInputValue.value = pattern;
-  startSearch(pattern);
-}
-
-async function cancelSearch(): Promise<void> {
-  if (searchAborter) {
-    searchAborter.abort();
-  }
-  search.value = undefined;
-}
-
-async function startSearch(pattern: string): Promise<void> {
-  await cancelSearch();
-  await onSelectionCancel();
-  if (pattern.length < 3 || !workspaceInfo.value) {
-    return;
-  }
-  search.value = {
-    results: [],
-    pattern: pattern,
-    active: true,
-  };
-  searchAborter = new AbortController();
-  for await (const result of parsec.fileSearch(workspaceInfo.value.handle, '/', pattern, searchAborter.signal)) {
-    if (search.value) {
-      search.value.results.push(result);
-    }
-    await nextTick();
-  }
-  if (search.value) {
-    search.value.active = false;
-  }
-  searchAborter = undefined;
-}
 </script>
 
 <style scoped lang="scss">
@@ -1723,20 +1605,6 @@ async function startSearch(pattern: string): Promise<void> {
       width: 100%;
       justify-content: flex-end;
       border-bottom: ms.border('thin') solid ms.color('border-neutral-default-subtle');
-    }
-  }
-}
-
-.search-mobile-container {
-  height: auto !important;
-  padding: ms.spacing('padding-4xl') ms.spacing('padding-3xl') ms.spacing('padding-lg') ms.spacing('padding-3xl') !important;
-
-  .search-input-mobile {
-    height: auto !important;
-    background: ms.color('surface-base-default-secondary');
-
-    &.input-content:focus-within:not(.form-input-disabled) {
-      background: ms.color('surface-base-default');
     }
   }
 }
