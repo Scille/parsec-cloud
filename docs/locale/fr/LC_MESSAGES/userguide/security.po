@@ -1,27 +1,24 @@
 # Copyright (C) 2016-present, Scille SAS
 # This file is distributed under the same license as the Parsec package.
-# Parsec dev <dev-parsec@scille.fr>, 2025.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: Parsec 3.4.1-a.0+dev\n"
+"Project-Id-Version: Parsec 3.0.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2025-07-18 17:16+0000\n"
-"PO-Revision-Date: 2025-06-20 01:03+0200\n"
+"POT-Creation-Date: 2026-12-21 16:39+0000\n"
+"PO-Revision-Date: 2026-12-21 16:39+0000\n"
 "Last-Translator: Marcos Medrano <marcos.medrano@scille.fr>\n"
-"Language: fr\n"
 "Language-Team: fr <dev-parsec@scille.fr>\n"
-"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"Language: fr\n"
 "MIME-Version: 1.0\n"
-"Content-Type: text/plain; charset=utf-8\n"
+"Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"Generated-By: Babel 2.17.0\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+"Generated-By: Babel 2.18.0\n"
 
-#: ../../userguide/security.rst:6
 msgid "Security best practices"
 msgstr "Meilleures pratiques de sécurité"
 
-#: ../../userguide/security.rst:8
 msgid ""
 "This section contains security best practices addressed to all Parsec users, "
 "regardless of their role or technical knowledge."
@@ -30,7 +27,6 @@ msgstr ""
 "s'adressent à tous les utilisateurs de Parsec, indépendamment de leur rôle "
 "ou de leurs connaissances techniques."
 
-#: ../../userguide/security.rst:11
 msgid ""
 "Parsec will always do its best to ensure your data is secure. These best "
 "practices describe what you can do to protect your data, reducing even "
@@ -41,7 +37,6 @@ msgstr ""
 "données et réduire encore davantage le risque de fuite ou de perte de "
 "données."
 
-#: ../../userguide/security.rst:14
 msgid ""
 "Keep in mind that risk can never be completely eliminated. Always assess the "
 "confidentiality needs of the data you need to access and take precautionary "
@@ -53,15 +48,12 @@ msgstr ""
 "devez accéder et prenez des mesures de précaution en conséquence. En cas de "
 "doute, contactez le propriétaire de l'organisation ou un expert en sécurité."
 
-#: ../../userguide/security.rst:19
 msgid "How to prevent data loss"
 msgstr "Comment prévenir la perte de données"
 
-#: ../../userguide/security.rst:22
 msgid "What is data loss?"
 msgstr "Qu'est-ce que la perte de données ?"
 
-#: ../../userguide/security.rst:24
 msgid ""
 "Data loss refer to the permanent and definitive loss of data, which can no "
 "longer be recovered by no means (such as backup or administrator access)."
@@ -70,7 +62,6 @@ msgstr ""
 "données, qui ne peuvent plus être récupérées par aucun moyen (comme la "
 "sauvegarde ou l'accès de l'administrateur)."
 
-#: ../../userguide/security.rst:27
 msgid ""
 "This usually happens when only a single user has access to data and later on "
 "it loses access."
@@ -78,11 +69,9 @@ msgstr ""
 "Cela se produit généralement lorsqu'un seul utilisateur a accès aux données "
 "et que, par la suite, il en perd l'accès."
 
-#: ../../userguide/security.rst:30
 msgid "How Parsec helps me reducing the risk of data loss"
 msgstr "Comment Parsec m'aide à réduire le risque de perte de données"
 
-#: ../../userguide/security.rst:32
 msgid ""
 "In Parsec, you and only you are the owner of the keys to decrypt your data. "
 "These keys are never stored by Parsec so that, even if the server is "
@@ -93,7 +82,6 @@ msgstr ""
 "si le serveur est compromis, un attaquant ne sera jamais en mesure d'accéder "
 "à vos données."
 
-#: ../../userguide/security.rst:36
 msgid ""
 "This strong cryptographic security means that if you lose access to your "
 "computer, or cannot login for any reason, there is no way to recover data "
@@ -104,7 +92,6 @@ msgstr ""
 "quelconque, il n'y a aucun moyen de récupérer les données auxquelles vous "
 "seul aviez accès."
 
-#: ../../userguide/security.rst:39
 msgid ""
 "Parsec offer important features to make sure you reduce the risk of data "
 "loss."
@@ -112,11 +99,9 @@ msgstr ""
 "Parsec offre des fonctionnalités importantes pour réduire le risque de perte "
 "de données."
 
-#: ../../userguide/security.rst:42
 msgid "How can I reduce the risk of data loss?"
 msgstr "Comment réduire le risque de perte de données ?"
 
-#: ../../userguide/security.rst:44
 msgid ""
 "To avoid losing access to your data you should always considering the "
 "following actions."
@@ -124,7 +109,6 @@ msgstr ""
 "Pour éviter de perdre l'accès à vos données, vous devriez toujours envisager "
 "les actions suivantes."
 
-#: ../../userguide/security.rst:46
 msgid ""
 ":ref:`Add multiple devices <doc_userguide_manage_devices>` to access your "
 "organization. You should *set up at least up two devices* so that if you "
@@ -135,7 +119,6 @@ msgstr ""
 "appareils* de sorte que si vous perdez l'accès à un appareil, vous puissiez "
 "toujours vous connecter avec l'autre."
 
-#: ../../userguide/security.rst:50
 msgid ""
 ":ref:`Create a recovery file <doc_userguide_recovery_files>` to access your "
 "organization. A recovery file is a special file that, together with its "
@@ -150,7 +133,6 @@ msgstr ""
 "*toujours créer un fichier de récupération* et le conserver en toute "
 "sécurité."
 
-#: ../../userguide/security.rst:54
 msgid ""
 ":ref:`Share your workspaces <doc_userguide_parsec_workspaces_share>` with "
 "other users. This simple step will ensure that even if you lose access to "
@@ -163,15 +145,12 @@ msgstr ""
 "à tous vos appareils ET que vous n'avez pas de fichier de récupération, il y "
 "aura au moins un autre utilisateur qui pourra partager les données avec vous."
 
-#: ../../userguide/security.rst:59
 msgid "How to prevent data leaks"
 msgstr "Comment prévenir les fuites de données"
 
-#: ../../userguide/security.rst:62
 msgid "What are data leaks?"
 msgstr "Qu'est-ce qu'une fuite de données ?"
 
-#: ../../userguide/security.rst:64
 msgid ""
 "Data leaks refer to the unauthorized exposure or disclosure of sensitive "
 "information, often resulting from hacking, accidental sharing, or poor "
@@ -181,7 +160,6 @@ msgstr ""
 "d'informations sensibles, souvent à la suite d'un piratage, d'un partage "
 "accidentel ou de mauvaises pratiques de sécurité."
 
-#: ../../userguide/security.rst:67
 msgid ""
 "They can lead to identity theft and other cybercrimes, making it crucial for "
 "individuals and organizations to protect their data effectively."
@@ -190,11 +168,9 @@ msgstr ""
 "cybercriminalité, d'où la nécessité pour les particuliers et les "
 "organisations de protéger efficacement leurs données."
 
-#: ../../userguide/security.rst:71
 msgid "How Parsec helps me reducing the risk of data leaks"
 msgstr "Comment Parsec m'aide à réduire le risque de fuites de données"
 
-#: ../../userguide/security.rst:73
 msgid ""
 "When you access your files locally, or open them with Parsec's integrated "
 "viewer, Parsec does not actually store them in your disk. Instead, files are "
@@ -207,7 +183,6 @@ msgstr ""
 "de l'ordinateur et sont toujours mis à jour grâce au stockage dans le nuage "
 "de Parsec."
 
-#: ../../userguide/security.rst:77
 msgid ""
 "This security guarantee means that, even in case of critical events such as "
 "a sudden computer shutdown, Parsec ensures that your files will never be "
@@ -217,11 +192,9 @@ msgstr ""
 "tels qu'un arrêt soudain de l'ordinateur, Parsec s'assure que vos fichiers "
 "ne seront jamais conservés ou stockés sur votre disque."
 
-#: ../../userguide/security.rst:81
 msgid "How can I reduce the risk of data leaks?"
 msgstr "Comment réduire le risque de fuite de données ?"
 
-#: ../../userguide/security.rst:83
 msgid ""
 "As soon you download a file from Parsec to your computer, or copy a file "
 "from a Parsec drive to a directory in your computer, Parsec can no longer "
@@ -231,7 +204,6 @@ msgstr ""
 "vous copiez un fichier d'un lecteur Parsec vers un répertoire de votre "
 "ordinateur, Parsec ne peut plus les sécuriser."
 
-#: ../../userguide/security.rst:86
 msgid ""
 "This does not necessarily mean they are at risk, but they are certainly "
 "exposed. The risk of data leak will greatly depend on multiple aspects such "
@@ -243,7 +215,6 @@ msgstr ""
 "aspects tels que la configuration de votre système, l'endroit où les "
 "fichiers seront stockés, la politique de sécurité de votre entreprise, etc."
 
-#: ../../userguide/security.rst:90
 msgid ""
 "Keep in mind that some software, like Microsoft Word or Google Drive, may "
 "automatically upload your files to the cloud without your necessarily being "
@@ -253,15 +224,12 @@ msgstr ""
 "Drive, peuvent télécharger automatiquement vos fichiers dans le nuage sans "
 "que vous en soyez nécessairement conscient."
 
-#: ../../userguide/security.rst:96
 msgid "How to verify a Parsec link"
 msgstr "Comment vérifier un lien Parsec"
 
-#: ../../userguide/security.rst:99
 msgid "What is a Parsec link?"
 msgstr "Qu'est-ce qu'un lien Parsec ?"
 
-#: ../../userguide/security.rst:101
 msgid ""
 "A Parsec link is a link that is used by the Parsec application, you use such "
 "link when (non-exhaustive):"
@@ -269,7 +237,6 @@ msgstr ""
 "Un lien Parsec est un lien utilisé par l'application Parsec. Vous utilisez "
 "ce type de lien dans les cas suivants (liste non exhaustive) :"
 
-#: ../../userguide/security.rst:103
 msgid ""
 ":ref:`You are invited to a new organization "
 "<doc_userguide_join_organization>`."
@@ -277,23 +244,18 @@ msgstr ""
 ":ref:`Vous êtes invités à une nouvelle organisation "
 "<doc_userguide_join_organization>`."
 
-#: ../../userguide/security.rst:104
 msgid ":ref:`You add a new device <userguide-add-new-device>`."
 msgstr ":ref:`Vous ajoutez un nouvel appareil <userguide-add-new-device>`."
 
-#: ../../userguide/security.rst:105
 msgid ":ref:`You share a file <userguide-share-file>`."
 msgstr ":ref:`Vous partagez un fichier <userguide-share-file>`."
 
-#: ../../userguide/security.rst:108
 msgid "What should I verify in a Parsec link?"
 msgstr "Que dois-je vérifier dans un lien Parsec ?"
 
-#: ../../userguide/security.rst:110
 msgid "A Parsec link is formatted like so:"
 msgstr "Un lien Parsec est formaté de la manière suivante :"
 
-#: ../../userguide/security.rst:118
 msgid ""
 "The `URL scheme <url-scheme_>`_ ``parsec3`` may be replaced by ``https`` for "
 "links received by e-mail."
@@ -301,7 +263,6 @@ msgstr ""
 "Le schéma `URL scheme <url-scheme_>`_ ``parsec3`` peut être remplacé par "
 "``https`` pour les liens reçus par e-mail."
 
-#: ../../userguide/security.rst:123
 msgid ""
 "When you receive a link, you just need to check if the ``SERVER`` and "
 "``ORGANIZATION`` parts match your organization's server. This can be found "
@@ -312,7 +273,6 @@ msgstr ""
 "organisation. Vous trouverez ces informations sur la page \"Information\", "
 "lorsque vous vous connectez à votre organisation."
 
-#: ../../userguide/security.rst:125
 msgid ""
 "When joining an organization, you should contact an administrator of the "
 "organization to provide or confirm this information."
@@ -320,11 +280,9 @@ msgstr ""
 "Lorsque vous rejoignez une organisation, vous devez contacter un "
 "administrateur de l'organisation pour fournir ou confirmer ces informations."
 
-#: ../../userguide/security.rst:128
 msgid "How to enable web browser storage"
 msgstr "Comment activer le stockage du navigateur web pour Parsec ?"
 
-#: ../../userguide/security.rst:130
 msgid ""
 "Parsec needs to securely store your access keys (device) on your web browser "
 "so you can login to your organizations."
@@ -332,7 +290,6 @@ msgstr ""
 "Parsec doit stocker en toute sécurité vos clés d'accès (appareil) sur votre "
 "navigateur web afin que vous puissiez vous connecter à vos organisations."
 
-#: ../../userguide/security.rst:132
 msgid ""
 "This section explains how to enable storage for Parsec depending on your web "
 "browser."
@@ -340,28 +297,22 @@ msgstr ""
 "Cette section explique comment activer le stockage pour Parsec en fonction "
 "de votre navigateur web."
 
-#: ../../userguide/security.rst:135
 msgid "Chrome"
 msgstr "Chrome"
 
-#: ../../userguide/security.rst:137
 msgid "Go to the settings menu (three dots in the upper right corner)."
 msgstr ""
 "Accédez au menu des paramètres (trois points dans le coin supérieur droit)."
 
-#: ../../userguide/security.rst:138
 msgid "Click on \"Privacy and security\"."
 msgstr "Cliquez sur \"Confidentialité et sécurité.\""
 
-#: ../../userguide/security.rst:139
 msgid "Click on \"Site settings\"."
 msgstr "Cliquez sur \"Paramètres des sites.\""
 
-#: ../../userguide/security.rst:140
 msgid "Under \"Content\", click on \"Third-party cookies\"."
 msgstr "Sous \"Contenu,\" cliquez sur \"Cookies et données des sites.\""
 
-#: ../../userguide/security.rst:141
 msgid ""
 "Make sure \"Allow third-party cookies\" is enabled or add Parsec website "
 "`https://app.parsec.cloud` to the list of allowed sites in \"Site allowed to "
@@ -371,27 +322,22 @@ msgstr ""
 "ajoutez le site web Parsec `https://app.parsec.cloud` à la liste des sites "
 "autorisés dans \"Sites autorisés à utiliser des cookies tiers\"."
 
-#: ../../userguide/security.rst:144
 msgid "Firefox"
 msgstr "Firefox"
 
-#: ../../userguide/security.rst:146
 msgid "Go to the settings menu (horizontal lines in the upper right corner)."
 msgstr ""
 "Accédez au menu des paramètres (lignes horizontales dans le coin supérieur)."
 
-#: ../../userguide/security.rst:147
 msgid "Click on \"Settings\" then \"Privacy & Security\"."
 msgstr "Cliquez sur \"Réglages\" puis \"Confidentialité & Sécurité.\"."
 
-#: ../../userguide/security.rst:148
 msgid ""
 "In the \"Cookies and Site Data\" section, click on \"Manage Exceptions...\"."
 msgstr ""
 "Dans la section \"Cookies et données du site\", cliquez sur \"Gérer les "
 "exceptions...\"."
 
-#: ../../userguide/security.rst:149
 msgid ""
 "Add Parsec website `https://app.parsec.cloud` to the list of allowed sites "
 "and then click \"Allow\"."
@@ -399,7 +345,6 @@ msgstr ""
 "Ajoutez le site web Parsec `https://app.parsec.cloud` à la liste des sites "
 "autorisés puis cliquez sur \"Autoriser\"."
 
-#: ../../userguide/security.rst:153
 msgid ""
 "Please note that even if you enabled \"Delete cookies and site data when "
 "Firefox is closed\", the exception for Parsec website will **remain**."
@@ -408,20 +353,16 @@ msgstr ""
 "et les données du site lorsque Firefox est fermé, l'exception pour le site "
 "web Parsec **restera** en vigueur."
 
-#: ../../userguide/security.rst:156
 msgid "Safari"
 msgstr "Safari"
 
-#: ../../userguide/security.rst:158
 msgid "Go to \"Safari\" in the menu bar and select \"Preferences\"."
 msgstr ""
 "Dans le menu en haut, allez dans \"Safari\" et sélectionnez \"Préférences.\"."
 
-#: ../../userguide/security.rst:159
 msgid "Click on the \"Privacy\" tab."
 msgstr "Cliquez sur l'onglet \"Confidentialité\""
 
-#: ../../userguide/security.rst:160
 msgid ""
 "Ensure that \"Block all cookies\" is unchecked to allow sites to store data."
 msgstr ""

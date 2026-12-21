@@ -51,6 +51,12 @@ locale_dirs = ["locale/"]
 # - False: 1 `.rst` file = 1 `.pot` file.
 gettext_compact = False
 
+# If True, Sphinx generates location information for messages in message catalogs
+# NOTE: since gettext_compact is disabled (1 `.pot` per `.rst` file) there is no
+# need to include the file path & line number (all messages in a `.po` file come
+# from the same `.rst` file)
+gettext_location = False
+
 # Add any paths that contain templates here, relative to this directory.
 templates_path = ["_templates"]
 
