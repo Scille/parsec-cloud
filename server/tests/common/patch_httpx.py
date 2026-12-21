@@ -20,7 +20,7 @@ from httpx._types import AsyncByteStream
 class ASGIResponseByteStream(AsyncByteStream):
     def __init__(
         self,
-        stream: typing.AsyncGenerator[bytes, None],
+        stream: typing.AsyncGenerator[bytes],
         client_gone: asyncio.Event,
         app_task: asyncio.Future[None],
     ) -> None:
@@ -136,7 +136,7 @@ async def patch_handle_async_request(
         finally:
             await body_queue.put(sentinel)
 
-    async def body_stream() -> typing.AsyncGenerator[bytes, None]:
+    async def body_stream() -> typing.AsyncGenerator[bytes]:
         while True:
             body = await body_queue.get()
             if body != sentinel:

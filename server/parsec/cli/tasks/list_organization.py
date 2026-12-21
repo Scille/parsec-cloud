@@ -103,7 +103,7 @@ async def cmd(
 @asynccontextmanager
 async def organization_component_factory(
     config: BackendConfig,
-) -> AsyncGenerator[BaseOrganizationComponent, None]:
+) -> AsyncGenerator[BaseOrganizationComponent]:
     if config.db_config.is_mocked():
         data = MemoryDatamodel(
             {} if config.backend_mocked_data is None else config.backend_mocked_data

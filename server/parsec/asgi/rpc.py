@@ -323,7 +323,7 @@ def _parse_auth_headers_or_abort(
         settled_api_version, _ = settle_compatible_versions(
             SUPPORTED_API_VERSIONS, [client_api_version]
         )
-    except (ValueError, IncompatibleAPIVersionsError):
+    except ValueError, IncompatibleAPIVersionsError:
         _handshake_abort_unsupported_api_version()
 
     # From now on the version is settled, our reply must have the `Api-Version` header
@@ -430,7 +430,7 @@ def _parse_account_auth_headers_or_abort(
         settled_api_version, _ = settle_compatible_versions(
             SUPPORTED_API_VERSIONS, [client_api_version]
         )
-    except (ValueError, IncompatibleAPIVersionsError):
+    except ValueError, IncompatibleAPIVersionsError:
         supported_api_versions = ";".join(
             str(api_version) for api_version in SUPPORTED_API_VERSIONS
         )
@@ -493,7 +493,7 @@ def _parse_anonymous_server_auth_headers_or_abort(
         settled_api_version, _ = settle_compatible_versions(
             SUPPORTED_API_VERSIONS, [client_api_version]
         )
-    except (ValueError, IncompatibleAPIVersionsError):
+    except ValueError, IncompatibleAPIVersionsError:
         supported_api_versions = ";".join(
             str(api_version) for api_version in SUPPORTED_API_VERSIONS
         )
@@ -989,7 +989,7 @@ class AuthenticatedListenSseStreamingResponse(StreamingResponse):
             media_type=media_type,
         )
 
-    async def _stream(self) -> AsyncGenerator[bytes, None]:
+    async def _stream(self) -> AsyncGenerator[bytes]:
         # In SSE, the HTTP status code & headers are sent with the first event.
         # This means the client has to wait for this first event to know for
         # sure the connection was successful (in practice the server responds

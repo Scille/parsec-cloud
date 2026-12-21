@@ -66,6 +66,13 @@ def only_major_version(template: str, separator: str = ".") -> Callable[[str], s
     return _only_major_version
 
 
+def major_minor_no_separator(template: str, separator: str = ".") -> Callable[[str], str]:
+    def _major_minor_no_separator(version: str) -> str:
+        return template.format(version="".join(version.split(separator)[:2]))
+
+    return _major_minor_no_separator
+
+
 PYTHON_GA_VERSION = ReplaceRegex(
     r"python-version: [0-9.]+", hide_patch_version("python-version: {version}")
 )
@@ -567,6 +574,14 @@ FILES_WITH_VERSION_INFO: dict[Matcher, dict[Tool, RawRegexes]] = {
     },
     Matcher.simple(ROOT_DIR / ".readthedocs.yml"): {
         Tool.Python: [ReplaceRegex(r'python: "[0-9.]+"', hide_patch_version('python: "{version}"'))]
+    },
+    Matcher.simple(ROOT_DIR / ".ruff.toml"): {
+        Tool.Python: [
+            ReplaceRegex(
+                r'target-version = "py[0-9]+"',
+                major_minor_no_separator('target-version = "py{version}"'),
+            )
+        ]
     },
     Matcher.simple(ROOT_DIR / "rust-toolchain.toml"): {
         Tool.Rust: [ReplaceRegex(r'channel = ".*"', 'channel = "{version}"')]

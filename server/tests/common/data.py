@@ -609,7 +609,7 @@ type HttpCommonErrorsTester = Callable[
 )
 async def authenticated_http_common_errors_tester(
     request: pytest.FixtureRequest, coolorg: CoolorgRpcClients, backend: Backend
-) -> AsyncGenerator[HttpCommonErrorsTester, None]:
+) -> AsyncGenerator[HttpCommonErrorsTester]:
     tester_called = False
 
     async def _authenticated_http_common_errors_tester(do: HttpCommonErrorsTesterDoCallback):
@@ -736,7 +736,7 @@ async def authenticated_http_common_errors_tester(
 )
 async def tos_http_common_errors_tester(
     request: pytest.FixtureRequest, coolorg: CoolorgRpcClients, backend: Backend
-) -> AsyncGenerator[HttpCommonErrorsTester, None]:
+) -> AsyncGenerator[HttpCommonErrorsTester]:
     tester_called = False
 
     async def _tos_http_common_errors_tester(do: HttpCommonErrorsTesterDoCallback):
@@ -827,7 +827,7 @@ async def tos_http_common_errors_tester(
 )
 async def invited_http_common_errors_tester(
     request: pytest.FixtureRequest, coolorg: CoolorgRpcClients, backend: Backend
-) -> AsyncGenerator[HttpCommonErrorsTester, None]:
+) -> AsyncGenerator[HttpCommonErrorsTester]:
     tester_called = False
 
     async def _invited_http_common_errors_tester(do: HttpCommonErrorsTesterDoCallback):
@@ -874,7 +874,7 @@ async def invited_http_common_errors_tester(
 @pytest.fixture(params=("organization_expired",))
 async def anonymous_http_common_errors_tester(
     request: pytest.FixtureRequest, coolorg: CoolorgRpcClients, backend: Backend
-) -> AsyncGenerator[HttpCommonErrorsTester, None]:
+) -> AsyncGenerator[HttpCommonErrorsTester]:
     tester_called = False
 
     async def _anonymous_http_common_errors_tester(do: HttpCommonErrorsTesterDoCallback):
@@ -910,7 +910,7 @@ async def anonymous_http_common_errors_tester(
 @pytest.fixture(params=())
 async def anonymous_server_http_common_errors_tester(
     request: pytest.FixtureRequest, coolorg: CoolorgRpcClients, backend: Backend
-) -> AsyncGenerator[HttpCommonErrorsTester, None]:
+) -> AsyncGenerator[HttpCommonErrorsTester]:
     tester_called = False
 
     async def _anonymous_server_http_common_errors_tester(do: HttpCommonErrorsTesterDoCallback):
@@ -937,7 +937,7 @@ async def anonymous_server_http_common_errors_tester(
 @pytest.fixture(params=())
 async def authenticated_account_http_common_errors_tester(
     request: pytest.FixtureRequest, coolorg: CoolorgRpcClients, backend: Backend
-) -> AsyncGenerator[HttpCommonErrorsTester, None]:
+) -> AsyncGenerator[HttpCommonErrorsTester]:
     tester_called = False
 
     async def _authenticated_account_http_common_errors_tester(
@@ -981,7 +981,7 @@ def generate_realm_role_certificate(
 @pytest.fixture
 async def invited_greeting_with_deleted_shamir_tester(
     request: pytest.FixtureRequest, shamirorg: ShamirOrgRpcClients, backend: Backend
-) -> AsyncGenerator[HttpCommonErrorsTester, None]:
+) -> AsyncGenerator[HttpCommonErrorsTester]:
     tester_called = False
 
     async def _invited_http_common_errors_tester(do: HttpCommonErrorsTesterDoCallback):

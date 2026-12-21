@@ -271,7 +271,7 @@ async def _editics_get_initial_content_parts_with_limit_check(
 
     try:
         (key_index,) = unpack_from("!I", await _read(4), 0)
-    except (StopAsyncIteration, ValueError):
+    except StopAsyncIteration, ValueError:
         _editics_abort(EditicsHttpStatus.BadContentTypeOrInvalidBody, api_version)
 
     async def _stream_parts() -> AsyncGenerator[bytes | memoryview[int]]:
@@ -343,7 +343,7 @@ async def _editics_auth_or_abort(
         settled_api_version, _ = settle_compatible_versions(
             EDITICS_SUPPORTED_API_VERSIONS, (client_api_version,)
         )
-    except (ValueError, IncompatibleAPIVersionsError):
+    except ValueError, IncompatibleAPIVersionsError:
         supported_api_versions = ";".join(str(v) for v in EDITICS_SUPPORTED_API_VERSIONS)
         status_code = EditicsHttpStatus.UnsupportedApiVersion
         raise HTTPException(

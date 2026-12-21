@@ -32,7 +32,7 @@ class SSLConf:
 
 
 @pytest.fixture(params=(False, True), ids=("no_ssl", "ssl"))
-def ssl_conf(request: pytest.FixtureRequest) -> Generator[SSLConf, None, None]:
+def ssl_conf(request: pytest.FixtureRequest) -> Generator[SSLConf]:
     if not request.param:
         yield SSLConf()
     else:

@@ -53,7 +53,7 @@ from tests.common.rpc import (
 
 
 @pytest.fixture
-async def client(app: AsgiApp) -> AsyncGenerator[AsyncClient, None]:
+async def client(app: AsgiApp) -> AsyncGenerator[AsyncClient]:
     async with AsyncClient(transport=ASGITransport(app=app)) as client:
         yield client
 
@@ -447,7 +447,7 @@ class CoolorgRpcClients:
 
 
 @pytest.fixture
-async def coolorg(app: AsgiApp, testbed: TestbedBackend) -> AsyncGenerator[CoolorgRpcClients, None]:
+async def coolorg(app: AsgiApp, testbed: TestbedBackend) -> AsyncGenerator[CoolorgRpcClients]:
     async with AsyncClient(transport=ASGITransport(app=app)) as raw_client:
         organization_id, _, template_content = await testbed.new_organization("coolorg")
         yield CoolorgRpcClients(
@@ -528,9 +528,7 @@ class MinimalorgRpcClients:
 
 
 @pytest.fixture
-async def minimalorg(
-    app: AsgiApp, testbed: TestbedBackend
-) -> AsyncGenerator[MinimalorgRpcClients, None]:
+async def minimalorg(app: AsgiApp, testbed: TestbedBackend) -> AsyncGenerator[MinimalorgRpcClients]:
     async with AsyncClient(transport=ASGITransport(app=app)) as raw_client:
         organization_id, _, template_content = await testbed.new_organization("minimal")
         yield MinimalorgRpcClients(
@@ -758,9 +756,7 @@ class ShamirOrgRpcClients:
 
 
 @pytest.fixture
-async def shamirorg(
-    app: AsgiApp, testbed: TestbedBackend
-) -> AsyncGenerator[ShamirOrgRpcClients, None]:
+async def shamirorg(app: AsgiApp, testbed: TestbedBackend) -> AsyncGenerator[ShamirOrgRpcClients]:
     async with AsyncClient(transport=ASGITransport(app=app)) as raw_client:
         organization_id, _, template_content = await testbed.new_organization("shamir")
         yield ShamirOrgRpcClients(
@@ -914,7 +910,7 @@ class SequesteredOrgRpcClients:
 @pytest.fixture
 async def sequestered_org(
     app: AsgiApp, testbed: TestbedBackend
-) -> AsyncGenerator[SequesteredOrgRpcClients, None]:
+) -> AsyncGenerator[SequesteredOrgRpcClients]:
     async with AsyncClient(transport=ASGITransport(app=app)) as raw_client:
         organization_id, _, template_content = await testbed.new_organization("sequestered")
         yield SequesteredOrgRpcClients(
@@ -1036,7 +1032,7 @@ class WorkspaceHistoryOrgRpcClients:
 @pytest.fixture
 async def workspace_history_org(
     app: AsgiApp, testbed: TestbedBackend
-) -> AsyncGenerator[WorkspaceHistoryOrgRpcClients, None]:
+) -> AsyncGenerator[WorkspaceHistoryOrgRpcClients]:
     async with AsyncClient(transport=ASGITransport(app=app)) as raw_client:
         organization_id, _, template_content = await testbed.new_organization("workspace_history")
         yield WorkspaceHistoryOrgRpcClients(
@@ -1167,7 +1163,7 @@ class WorkspaceArchivedOrgRpcClients:
 @pytest.fixture
 async def workspace_archived_org(
     app: AsgiApp, testbed: TestbedBackend
-) -> AsyncGenerator[WorkspaceArchivedOrgRpcClients, None]:
+) -> AsyncGenerator[WorkspaceArchivedOrgRpcClients]:
     async with AsyncClient(transport=ASGITransport(app=app)) as raw_client:
         organization_id, _, template_content = await testbed.new_organization("workspace_archived")
         yield WorkspaceArchivedOrgRpcClients(

@@ -117,7 +117,7 @@ class EditicsSessionClient:
     @asynccontextmanager
     async def listen(
         self,
-    ) -> AsyncGenerator[None, None]:
+    ) -> AsyncGenerator[None]:
         """
         Open the editics SSE + RPC connection for an editics session.
 
@@ -350,7 +350,7 @@ class EditicsJSRuntime:
         document_id: VlobID,
         is_word_editor: bool = True,
         participant_session_id: EditicsParticipantSessionID | None = None,
-    ) -> AsyncGenerator[EditicsJSClient, None]:
+    ) -> AsyncGenerator[EditicsJSClient]:
         participant_session_id = participant_session_id or uuid4().hex
 
         self._js_runtime.eval(

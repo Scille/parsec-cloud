@@ -15,7 +15,7 @@ class AdministrationTokenAuth(Auth):
     def set_token(self, token: str) -> None:
         self.authorization_header = f"Bearer {token}"
 
-    def auth_flow(self, request: Request) -> Generator[Request, Response, None]:
+    def auth_flow(self, request: Request) -> Generator[Request, Response]:
         request.headers["Authorization"] = self.authorization_header
         yield request
 
@@ -43,7 +43,7 @@ type AdminUnauthErrorsTester = Callable[
 @pytest.fixture(params=("no_authentication", "invalid_authorization_header", "bad_bearer_token"))
 async def administration_route_unauth_errors_tester(
     request: pytest.FixtureRequest, client: AsyncClient
-) -> AsyncGenerator[AdminUnauthErrorsTester, None]:
+) -> AsyncGenerator[AdminUnauthErrorsTester]:
     tester_called = False
 
     async def _administration_route_unauth_error_tester(do: AdminUnauthErrorsTesterDoCallback):
