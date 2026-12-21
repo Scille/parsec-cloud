@@ -550,7 +550,7 @@ async function onDisplayStateChange(): Promise<void> {
 }
 
 async function openWorkspaceGlobalContextMenu(event: Event): Promise<void> {
-  if (userInfo.value?.currentProfile === UserProfile.Outsider) {
+  if (userInfo.value?.currentProfile === UserProfile.Outsider || search.value) {
     return;
   }
   event.preventDefault();
