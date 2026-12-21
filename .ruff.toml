@@ -34,8 +34,7 @@ select = [
 ]
 
 # E501: Line too long (we leave this to the formatter)
-# E402 Module level import not at top of file
-ignore = ["E501", "E402"]
+ignore = ["E501"]
 
 [lint.isort]
 known-first-party = ["parsec", "tests"]

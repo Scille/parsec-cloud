@@ -20,10 +20,6 @@ from parsec.config import (
     PostgreSQLDatabaseConfig,
 )
 from parsec.logging import _make_filtering_bound_logger
-
-# Must be done before the module has any chance to be imported
-pytest.register_assert_rewrite("tests.common.event_bus_spy")
-pytest.register_assert_rewrite("tests.common.invite")
 from tests.common import (
     LogCaptureFixture,
     bootstrap_postgresql_testbed,
@@ -31,10 +27,22 @@ from tests.common import (
 )
 from tests.common.patch_httpx import patch_httpx_stream_support
 
+# Must be done before `tests.common` (or any submodule) is imported so pytest
+# instruments assertions in these modules before caching their bytecode.
+# (Safe to run after `tests.common` above since neither `__init__.py` nor `patch_httpx`
+# imports `event_bus_spy` or `invite`.)
+pytest.register_assert_rewrite("tests.common.event_bus_spy")
+pytest.register_assert_rewrite("tests.common.invite")
+
 # TODO: Currently httpx ASGI transport only parse the response once it has been totally
 # sent, which doesn't play well with streamed response (i.e. SSE in our case)
 # (see https://github.com/encode/httpx/issues/2186)
 patch_httpx_stream_support()
+
+# Register `tests.common` as a pytest plugin to expose all shared fixtures defined across
+# its submodules without needing a wildcard import (`from tests.common import *`).
+# Fixtures defined later in this file will naturally take precedence over plugin fixtures.
+pytest_plugins = ["tests.common"]
 
 
 # Pytest hooks
@@ -307,9 +315,3 @@ def blockstore_args(db_config: BaseDatabaseConfig) -> list[str]:
         return ["--blockstore=POSTGRESQL"]
     else:
         return ["--blockstore=MOCKED"]
-
-
-# Finally other fixtures
-
-
-from tests.common import *  # noqa: F403, republishing fixtures
