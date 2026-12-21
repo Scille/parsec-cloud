@@ -9,10 +9,8 @@ import pytest
 
 from parsec._parsec import ParsecAddr, RealmRole, VlobID
 from parsec.asgi.editics import EditicsHttpStatus
-from parsec.components.editics import (
-    EditicsDocumentSession,
-    PersistAffinity,
-)
+from parsec.components.editics.document_session import EditicsDocumentSession
+from parsec.components.editics.types import PersistAffinity
 from parsec.config import BackendConfig
 from parsec.editics_protocol import (
     EditicsClientEventAuth,

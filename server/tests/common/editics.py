@@ -20,7 +20,6 @@ from pydantic import BaseModel
 
 from parsec._parsec import VlobID
 from parsec.components.auth import AuthenticatedToken
-from parsec.components.editics import EditicsComponent
 from parsec.editics_protocol import (
     EDITICS_API_VERSION,
     EditicsClientEvent,
@@ -664,10 +663,10 @@ class EditicsClock:
     - `_editics_now` is replaced by a constant this object controls (`set_now`
       and `advance`), so the session timestamps and the monitor's decisions
       no longer depend on the actual speed of the machine running the tests.
-    - `EditicsComponent._persist_monitor_sleep` is replaced by a sleep blocking
-      until `run_monitor_cycle` is called: instead of actively waiting for the
-      monitor's own polling to catch up, the tests run exactly the monitor
-      cycles they need, and wait for their completion.
+    - `_persist_monitor_sleep` is replaced by a sleep blocking until `run_monitor_cycle`
+      is called: instead of actively waiting for the monitor's own polling to
+      catch up, the tests run exactly the monitor cycles they need, and wait for
+      their completion.
     """
 
     def __init__(self) -> None:
@@ -740,6 +739,11 @@ async def editics_clock(monkeypatch: pytest.MonkeyPatch) -> EditicsClock:
     # is already the mock (otherwise the already-started real sleep would
     # deliver a stray cycle with the real current time, up to 1s later).
     clock = EditicsClock()
-    monkeypatch.setattr("parsec.components.editics._editics_now", clock._editics_now)
-    monkeypatch.setattr(EditicsComponent, "_persist_monitor_sleep", clock._persist_monitor_sleep)
+    monkeypatch.setattr(
+        "parsec.components.editics.document_session._editics_now", clock._editics_now
+    )
+    monkeypatch.setattr(
+        "parsec.components.editics.persist_monitor._persist_monitor_sleep",
+        clock._persist_monitor_sleep,
+    )
     return clock
