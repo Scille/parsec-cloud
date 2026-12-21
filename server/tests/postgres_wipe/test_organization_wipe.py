@@ -43,7 +43,6 @@ async def test_wipe_cascade_wipe(
             sequester_topic_ids,
             shamir_recovery_topic_ids,
             realm_topic_ids,
-            cryptpad_session_ids,
         ) = await fetch_references_across_tables(
             conn,
             (
@@ -61,7 +60,6 @@ async def test_wipe_cascade_wipe(
                 ("sequester_topic", "organization"),
                 ("shamir_recovery_topic", "organization"),
                 ("realm_topic", "organization"),
-                ("cryptpad_session", "organization"),
             ),
             pg_org_ids,
         )
@@ -79,7 +77,6 @@ async def test_wipe_cascade_wipe(
         assert sequester_topic_ids
         assert not shamir_recovery_topic_ids, "No shamir configured"
         assert realm_topic_ids
-        assert not cryptpad_session_ids, "No cryptpad session"
 
     # 2. Wipe organization
     async with organization.pool.acquire() as conn:
@@ -105,7 +102,6 @@ async def test_wipe_cascade_wipe(
             gen_table_ids("sequester_topic", sequester_topic_ids),
             gen_table_ids("shamir_recovery_topic", shamir_recovery_topic_ids),
             gen_table_ids("realm_topic", realm_topic_ids),
-            gen_table_ids("cryptpad_session", cryptpad_session_ids),
         ):
             row_id = await conn.fetchval(f"SELECT _id FROM {table} WHERE _id = $1", id)
             assert row_id is None, f"Table {table} still has a row linked to the deleted realm"

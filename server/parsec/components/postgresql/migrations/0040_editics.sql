@@ -3,7 +3,8 @@
 -------------------------------------------------------
 --  Migration
 --
--- Persistent storage for Editics collaborative editing sessions
+-- Durable storage for Editics collaborative editing sessions,
+-- replacing the deprecated Cryptpad sessions storage.
 -------------------------------------------------------
 
 CREATE TABLE editics_session (
@@ -57,3 +58,12 @@ CREATE TABLE editics_change (
 
     UNIQUE (editics_session, change_index)
 );
+
+
+-------------------------------------------------------
+--  Migration
+--
+-- Remove the deprecated Cryptpad session storage
+-------------------------------------------------------
+
+DROP TABLE cryptpad_session;
