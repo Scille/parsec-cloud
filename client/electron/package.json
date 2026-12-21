@@ -27,7 +27,7 @@
     "dependencies": {
         "@sentry/electron": "^8.5.0",
         "builder-util-runtime": "9.7.0",
-        "chokidar": "~6.0.0",
+        "chokidar": "~6.0.1",
         "electron-log": "^5.4.4",
         "electron-unhandled": "~6.0.0",
         "electron-updater": "6.8.11",
@@ -40,9 +40,9 @@
     "//": "⚠️ Updating Electron requires to also update `build.target` config in `client/vite.config.ts`",
     "devDependencies": {
         "@electron/notarize": "^3.1.2",
-        "@sentry/cli": "^3.8.2",
+        "@sentry/cli": "^4.8.0",
         "@types/mime-types": "^3.0.1",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "@types/semver": "^7.8.0",
         "commander": "^15.1.0",
         "electron": "^45.6.1",
