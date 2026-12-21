@@ -2,7 +2,7 @@
 
 import { WorkspaceHandle } from '@/parsec';
 import { getConnectionHandle, getWorkspaceHandle } from '@/router/params';
-import { RouteBackup, Routes, getRouter, getVisitedLastHistory } from '@/router/types';
+import { RouteBackup, Routes, getRouter, getRouterHistory, getVisitedLastHistory } from '@/router/types';
 import { FileHandlerMode } from '@/views/files/handler/types';
 
 export function isLoggedIn(): boolean {
@@ -10,14 +10,8 @@ export function isLoggedIn(): boolean {
 }
 
 export function hasHistory(): boolean {
-  const router = getRouter();
-  if (!router) {
-    console.error('Router has not been initialized');
-    return false;
-  }
   const handle = getConnectionHandle();
-
-  const previousRoute = router.options.history.state.back?.toString();
+  const previousRoute = getRouterHistory().state.back?.toString();
 
   if (!handle || !previousRoute) {
     return false;

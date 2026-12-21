@@ -18,7 +18,7 @@ import { InvitationView } from '@/views/invitations/types';
 import { WorkspaceMenu } from '@/views/workspaces/types';
 import { createRouter, createWebHistory } from '@ionic/vue-router';
 import { Ref } from 'vue';
-import { RouteLocationNormalizedLoaded, Router, RouteRecordRaw } from 'vue-router';
+import { RouteLocationNormalizedLoaded, Router, RouteRecordRaw, RouterHistory } from 'vue-router';
 
 export enum Routes {
   Home = 'home',
@@ -231,8 +231,11 @@ if (import.meta.env.PARSEC_APP_TEST_MODE?.toLowerCase() === 'true') {
 if (!import.meta.env.BASE_URL.startsWith('/')) {
   console.warn(`BASE_URL is not an absolute path, this will cause issue with vue-router (BASE_URL=${import.meta.env.BASE_URL})`);
 }
+
+const routerHistory: RouterHistory = createWebHistory(import.meta.env.BASE_URL);
+
 const router: Router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  history: routerHistory,
   routes,
 });
 
@@ -298,6 +301,10 @@ router.beforeEach(async (to, from) => {
 
 export function getRouter(): Router {
   return router;
+}
+
+export function getRouterHistory(): RouterHistory {
+  return routerHistory;
 }
 
 export function getVisitedLastHistory(): Map<Routes, RouteBackup> {
