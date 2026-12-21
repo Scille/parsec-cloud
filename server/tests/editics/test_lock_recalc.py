@@ -7,11 +7,8 @@ from typing import Literal, cast
 import pytest
 
 from parsec._parsec import DeviceID
-from parsec.components.editics import (
-    EditicsDocumentSession,
-    LockRecord,
-    _recalculate_locks,
-)
+from parsec.components.editics.document_session import EditicsDocumentSession
+from parsec.components.editics.locks import recalculate_locks
 from parsec.editics_protocol import (
     EditicsExcelBlock,
     EditicsExcelRangeOrObjectID,
@@ -19,6 +16,7 @@ from parsec.editics_protocol import (
     EditicsExcelRecalcIndexElement,
     EditicsExcelSheetRecalcIndex,
     EditicsParticipantIdentity,
+    LockRecord,
 )
 
 SHEET_ID = "6"
@@ -106,7 +104,7 @@ def _coords(session: EditicsDocumentSession, key: str = "lock") -> EditicsExcelR
 def test_insert_column_shifts_locks_at_or_after_position(locked_c1: int, expected_c1: int) -> None:
     session = _session_with_lock(_range_lock(holder=ALICE, c1=locked_c1, c2=locked_c1, r1=0, r2=0))
 
-    _recalculate_locks(
+    recalculate_locks(
         session, BOB, index_cols=_recalc_index(recalc_type=1, position=0), index_rows=None
     )
 
@@ -117,7 +115,7 @@ def test_insert_column_shifts_locks_at_or_after_position(locked_c1: int, expecte
 def test_insert_rows_only_shifts_rows() -> None:
     session = _session_with_lock(_range_lock(holder=ALICE, c1=3, c2=3, r1=2, r2=2))
 
-    _recalculate_locks(
+    recalculate_locks(
         session, BOB, index_cols=None, index_rows=_recalc_index(recalc_type=1, position=2)
     )
 
@@ -128,7 +126,7 @@ def test_insert_rows_only_shifts_rows() -> None:
 def test_insert_multi_count_shifts_by_count() -> None:
     session = _session_with_lock(_range_lock(holder=ALICE, c1=4, c2=4, r1=0, r2=0))
 
-    _recalculate_locks(
+    recalculate_locks(
         session,
         BOB,
         index_cols=_recalc_index(recalc_type=1, position=1, count=3),
@@ -156,7 +154,7 @@ def test_insert_multi_count_shifts_by_count() -> None:
 def test_delete_column_at_first_position(locked_c1: int, expected_c1: int) -> None:
     session = _session_with_lock(_range_lock(holder=ALICE, c1=locked_c1, c2=locked_c1, r1=0, r2=0))
 
-    _recalculate_locks(
+    recalculate_locks(
         session, BOB, index_cols=_recalc_index(recalc_type=2, position=0), index_rows=None
     )
 
@@ -185,7 +183,7 @@ def test_delete_column_range(locked_c1: int, expected_c1: int) -> None:
     # Delete columns C, D, E (0-based positions 2, 3, 4)
     session = _session_with_lock(_range_lock(holder=ALICE, c1=locked_c1, c2=locked_c1, r1=0, r2=0))
 
-    _recalculate_locks(
+    recalculate_locks(
         session,
         BOB,
         index_cols=_recalc_index(recalc_type=2, position=2, count=3),
@@ -201,7 +199,7 @@ def test_delete_first_columns_collapses_onto_position_minus_one() -> None:
     # here, a quirk of the reference implementation we reproduce as-is).
     session = _session_with_lock(_range_lock(holder=ALICE, c1=0, c2=0, r1=0, r2=0))
 
-    _recalculate_locks(
+    recalculate_locks(
         session,
         BOB,
         index_cols=_recalc_index(recalc_type=2, position=0, count=2),
@@ -216,7 +214,7 @@ def test_delete_first_columns_collapses_onto_position_minus_one() -> None:
 def test_delete_rows_only_shifts_rows() -> None:
     session = _session_with_lock(_range_lock(holder=ALICE, c1=3, c2=3, r1=0, r2=0))
 
-    _recalculate_locks(
+    recalculate_locks(
         session, BOB, index_cols=None, index_rows=_recalc_index(recalc_type=2, position=0)
     )
 
@@ -232,7 +230,7 @@ def test_save_index_markers_are_skipped() -> None:
     # marker: it is an acknowledgement, not a new geometry change.
     session = _session_with_lock(_range_lock(holder=ALICE, c1=2, c2=2, r1=0, r2=0))
 
-    _recalculate_locks(
+    recalculate_locks(
         session,
         BOB,
         index_cols=_recalc_index(recalc_type=1, position=0, is_save_index=True),
@@ -245,7 +243,7 @@ def test_save_index_markers_are_skipped() -> None:
 def test_saver_own_locks_are_not_recalculated() -> None:
     session = _session_with_lock(_range_lock(holder=BOB, c1=2, c2=2, r1=0, r2=0))
 
-    _recalculate_locks(
+    recalculate_locks(
         session, BOB, index_cols=_recalc_index(recalc_type=1, position=0), index_rows=None
     )
 
@@ -255,7 +253,7 @@ def test_saver_own_locks_are_not_recalculated() -> None:
 def test_locks_of_another_sheet_are_not_recalculated() -> None:
     session = _session_with_lock(_range_lock(holder=ALICE, c1=2, c2=2, r1=0, r2=0, sheet_id="42"))
 
-    _recalculate_locks(
+    recalculate_locks(
         session, BOB, index_cols=_recalc_index(recalc_type=1, position=0), index_rows=None
     )
 
@@ -270,7 +268,7 @@ def test_structural_lock_sub_types_are_not_recalculated() -> None:
             _range_lock(holder=ALICE, c1=2, c2=2, r1=0, r2=0, sub_type=sub_type)
         )
 
-        _recalculate_locks(
+        recalculate_locks(
             session, BOB, index_cols=_recalc_index(recalc_type=1, position=0), index_rows=None
         )
 
@@ -282,7 +280,7 @@ def test_non_range_blocks_are_not_recalculated() -> None:
     session = EditicsDocumentSession()
     session.region_locks["block"] = LockRecord(time=1, holder=ALICE, block="some-block-id")
 
-    _recalculate_locks(
+    recalculate_locks(
         session, BOB, index_cols=_recalc_index(recalc_type=1, position=0), index_rows=None
     )
 
@@ -302,7 +300,7 @@ def test_excel_object_locks_are_not_recalculated() -> None:
     }
     session = _session_with_lock(LockRecord(time=1, holder=ALICE, block=block))
 
-    _recalculate_locks(
+    recalculate_locks(
         session, BOB, index_cols=_recalc_index(recalc_type=1, position=0), index_rows=None
     )
 
@@ -312,7 +310,7 @@ def test_excel_object_locks_are_not_recalculated() -> None:
 def test_no_recalc_info_is_a_noop() -> None:
     session = _session_with_lock(_range_lock(holder=ALICE, c1=2, c2=2, r1=2, r2=2))
 
-    _recalculate_locks(session, BOB, index_cols=None, index_rows=None)
+    recalculate_locks(session, BOB, index_cols=None, index_rows=None)
 
     assert _coords(session) == {"c1": 2, "c2": 2, "r1": 2, "r2": 2}
 
@@ -335,6 +333,6 @@ def test_several_changes_are_applied_in_order() -> None:
         )
     }
 
-    _recalculate_locks(session, BOB, index_cols=index_cols, index_rows=None)
+    recalculate_locks(session, BOB, index_cols=index_cols, index_rows=None)
 
     assert _coords(session)["c1"] == 5

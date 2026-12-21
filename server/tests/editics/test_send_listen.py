@@ -12,11 +12,11 @@ import pytest
 
 from parsec._parsec import OrganizationID, RealmRole, VlobID
 from parsec.asgi.editics import EditicsHttpStatus
-from parsec.components.editics import (
-    EditicsDocumentSession,
+from parsec.components.editics.document_session import EditicsDocumentSession
+from parsec.components.editics.document_session_helpers import _participant_entries
+from parsec.components.editics.participant_session import (
     ParticipantSession,
     ParticipantSessionAuthed,
-    _participant_entries,
 )
 from parsec.editics_protocol import (
     EditicsClientEventAuth,
@@ -574,7 +574,7 @@ async def test_full_event_channel_closes_the_sse_connection(
     bob_editics: EditicsSessionClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr("parsec.components.editics.PER_PARTICIPANT_MAX_BUFFER_EVENTS", 0)
+    monkeypatch.setattr("parsec.components.editics.component.PER_PARTICIPANT_MAX_BUFFER_EVENTS", 0)
 
     await wksp1_alice_gives_role(coolorg, backend, coolorg.bob.user_id, RealmRole.CONTRIBUTOR)
 
