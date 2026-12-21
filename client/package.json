@@ -70,7 +70,7 @@
         "@types/luxon": "^3.7.6",
         "@types/node": "^26.6.11",
         "@types/w3c-image-capture": "^1.0.11",
-        "@typescript-eslint/parser": "^8.74.0",
+        "@typescript-eslint/parser": "^8.75.0",
         "@vitejs/plugin-vue": "^6.1.1",
         "@vue/test-utils": "^2.6.0",
         "adm-zip": "^0.6.1",
