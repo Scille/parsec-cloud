@@ -107,12 +107,15 @@ class PassMode(enum.Enum):
 @pytest.mark.parametrize("pass_pkey_file_as", (PassMode.Env, PassMode.Option))
 @pytest.mark.parametrize("pass_pkey_content_as", (PassMode.Env, PassMode.Option))
 async def test_run_conflicting_scws_pkey_opts(
-    unused_tcp_port: int, pass_pkey_file_as: PassMode, pass_pkey_content_as: PassMode
+    unused_tcp_port: int,
+    pass_pkey_file_as: PassMode,
+    pass_pkey_content_as: PassMode,
+    tmp_path: Path,
 ):
     runner = CliRunner()
     env = {}
     cmd = f"run --dev --port={unused_tcp_port} --host=parsec.localhost"
-    test_key = anyio.Path("test.key")
+    test_key = anyio.Path(tmp_path / "test.key")
 
     match pass_pkey_content_as:
         case PassMode.Env:
@@ -126,13 +129,12 @@ async def test_run_conflicting_scws_pkey_opts(
         case PassMode.Option:
             cmd += f" --scws-web-application-private-key-file={test_key}"
 
-    with runner.isolated_filesystem():
-        await test_key.touch()
-        result = await cli_invoke_in_thread(
-            cmd,
-            runner=runner,
-            env=env,
-        )
+    await test_key.touch()
+    result = await cli_invoke_in_thread(
+        cmd,
+        runner=runner,
+        env=env,
+    )
 
     assert "Error: Cannot have both a file & content set for SCWS private key" in result.output
     assert result.exit_code == 2
