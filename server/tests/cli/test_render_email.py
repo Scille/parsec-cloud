@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from click.testing import CliRunner
 
@@ -27,9 +29,8 @@ from parsec.cli import cli
         "totp-reset",
     ],
 )
-def test_render_email(args: list[str]) -> None:
+def test_render_email(args: list[str], tmp_path: Path) -> None:
     runner = CliRunner()
-    with runner.isolated_filesystem():
-        result = runner.invoke(cli, args)
-        # Minimal test, just check the command does not fail
-        assert result.exit_code == 0, result.output
+    result = runner.invoke(cli, [*args, "--output-dir", str(tmp_path)])
+    # Minimal test, just check the command does not fail
+    assert result.exit_code == 0, result.output
