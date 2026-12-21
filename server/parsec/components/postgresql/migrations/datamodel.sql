@@ -870,29 +870,6 @@ CREATE TABLE totp_opaque_key (
 
 
 -------------------------------------------------------
---  Cryptpad
--------------------------------------------------------
-
-CREATE TABLE cryptpad_session (
-    _id SERIAL PRIMARY KEY,
-    organization INTEGER
-    CONSTRAINT cryptpad_session_organization_fkey REFERENCES organization (_id) ON DELETE CASCADE
-    NOT NULL,
-    document_id UUID NOT NULL,
-    author INTEGER
-    CONSTRAINT cryptpad_session_author_fkey REFERENCES device (_id) ON DELETE CASCADE
-    NOT NULL,
-    created_on TIMESTAMPTZ NOT NULL,
-    key_index INTEGER NOT NULL,
-    encrypted_view_key BYTEA NOT NULL,
-    -- NULL if the session has been created by a user without write
-    -- access on the realm (hence making the session read-only).
-    encrypted_edit_key BYTEA,
-    UNIQUE (organization, document_id)
-);
-
-
--------------------------------------------------------
 --  Editics
 -------------------------------------------------------
 

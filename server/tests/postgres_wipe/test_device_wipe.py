@@ -38,7 +38,6 @@ async def test_device_cascade_wipe(coolorg: CoolorgRpcClients, backend: Backend)
             block_ids,
             vlob_atom_ids,
             realm_name_ids,
-            cryptpad_session_ids,
         ) = await fetch_references_across_tables(
             conn,
             (
@@ -48,7 +47,6 @@ async def test_device_cascade_wipe(coolorg: CoolorgRpcClients, backend: Backend)
                 ("block", "author"),
                 ("vlob_atom", "author"),
                 ("realm_name", "certified_by"),
-                ("cryptpad_session", "author"),
             ),
             dev_ids,
         )
@@ -60,7 +58,6 @@ async def test_device_cascade_wipe(coolorg: CoolorgRpcClients, backend: Backend)
         assert not block_ids, "no data added"
         assert vlob_atom_ids
         assert realm_name_ids
-        assert not cryptpad_session_ids, "no cryptpad session currently active"
 
     # 2. Wipe the device
     async with orgs.pool.acquire() as conn:
@@ -76,7 +73,6 @@ async def test_device_cascade_wipe(coolorg: CoolorgRpcClients, backend: Backend)
             gen_table_ids("block", block_ids),
             gen_table_ids("vlob_atom", vlob_atom_ids),
             gen_table_ids("realm_name", realm_name_ids),
-            gen_table_ids("cryptpad_session", cryptpad_session_ids),
         ):
             row_id = await conn.fetchval(f"SELECT _id FROM {table} WHERE _id = $1", id)
             assert row_id is None, f"Table {table} still has a row linked to the deleted vlob"
