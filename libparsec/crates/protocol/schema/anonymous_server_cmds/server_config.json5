@@ -38,6 +38,11 @@
                         "introduced_in": "5.5",
                         "name": "advisory_device_file_protection",
                         "type": "List<String>"
+                    },
+                    {
+                        "introduced_in": "5.7",
+                        "name": "server_version",
+                        "type": "String"
                     }
                 ]
             }

@@ -7,6 +7,7 @@ from parsec._parsec import (
     AdvisoryDeviceFileProtection,
     anonymous_server_cmds,
 )
+from parsec._version import __version__ as parsec_version
 from parsec.config import AccountConfig, CryptpadConfig, OpenBaoAuthConfig, OpenBaoConfig
 from tests.common import AnonymousServerRpcClient, Backend, HttpCommonErrorsTester
 
@@ -17,6 +18,9 @@ async def test_anonymous_server_server_config_ok(
     anonymous_server: AnonymousServerRpcClient,
     kind: str,
 ) -> None:
+    v_major, v_minor, _ = parsec_version.split(".", 2)
+    server_version = f"parsec/{v_major}.{v_minor}"
+
     match kind:
         case "default":
             expected_rep = anonymous_server_cmds.latest.server_config.RepOk(
@@ -25,6 +29,7 @@ async def test_anonymous_server_server_config_ok(
                 cryptpad=anonymous_server_cmds.latest.server_config.CryptPadConfigDisabled(),
                 openbao=anonymous_server_cmds.latest.server_config.OpenBaoConfigDisabled(),
                 advisory_device_file_protection=[],
+                server_version=server_version,
             )
 
         case "custom":
@@ -85,6 +90,7 @@ async def test_anonymous_server_server_config_ok(
                     ],
                 ),
                 advisory_device_file_protection=[],
+                server_version=server_version,
             )
 
         case "with_advisory_device_file_protection":
@@ -103,6 +109,7 @@ async def test_anonymous_server_server_config_ok(
                 cryptpad=anonymous_server_cmds.latest.server_config.CryptPadConfigDisabled(),
                 openbao=anonymous_server_cmds.latest.server_config.OpenBaoConfigDisabled(),
                 advisory_device_file_protection=["PASSWORD+TOTP", "PKI"],
+                server_version=server_version,
             )
 
         case unknown:

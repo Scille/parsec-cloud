@@ -125,15 +125,16 @@ pub async fn get_server_config(
         Rep, Req,
     };
 
-    let (rep, server_version) = cmds.send_verbose(Req).await?;
+    let rep = cmds.send(Req).await?;
 
-    match  rep{
+    match rep {
         Rep::Ok {
             account,
             organization_bootstrap,
             openbao,
             cryptpad,
             advisory_device_file_protection,
+            server_version,
         } => Ok(ServerConfig {
             account,
             organization_bootstrap,
@@ -194,7 +195,10 @@ pub async fn get_server_config(
                     }
                 ),
             },
-            server_version
+            server_version: match server_version {
+                Maybe::Absent => None,
+                Maybe::Present(v) => Some(v),
+            }
         }),
         bad_rep @ Rep::UnknownStatus { .. } => {
             Err(anyhow::anyhow!("Unexpected server response: {:?}", bad_rep).into())

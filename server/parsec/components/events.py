@@ -22,6 +22,7 @@ from parsec._parsec import (
     VlobID,
     anonymous_server_cmds,
 )
+from parsec._version import __version__ as parsec_version
 from parsec.api import api
 from parsec.client_context import AnonymousServerClientContext, AuthenticatedClientContext
 from parsec.config import AccountConfig, BackendConfig
@@ -557,6 +558,11 @@ class BaseEventsComponent:
                 server_url=self._config.cryptpad_config.server_url,
             )
 
+        # Exposing a precise version may help potential attackers identify known vulnerabilities.
+        v_major, v_minor, _ = parsec_version.split(".", 2)
+        # ex: parsec/3.10
+        server_version = f"parsec/{v_major}.{v_minor}"
+
         return anonymous_server_cmds.latest.server_config.RepOk(
             account=account,
             organization_bootstrap=organization_bootstrap,
@@ -565,4 +571,5 @@ class BaseEventsComponent:
             advisory_device_file_protection=[
                 p.str for p in self._config.advisory_device_file_protection
             ],
+            server_version=server_version,
         )

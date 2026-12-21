@@ -67,6 +67,7 @@ use libparsec_types::prelude::*;
 //   * Incompatible change to remove `cryptpad_register_session` authenticated command
 //     (we consider this acceptable though since this API has never been actually
 //     used in production).
+//   * Add `server_version` in server_config
 
 pub const API_V1_VERSION: &ApiVersion = &ApiVersion {
     version: 1,
