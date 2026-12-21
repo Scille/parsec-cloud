@@ -8,6 +8,14 @@ from typing import override
 import pbr.version
 from anyio import to_thread
 
+from parsec._parsec import BlockID, OrganizationID
+from parsec.components.blockstore import (
+    BaseBlockStoreComponent,
+    BlockStoreCreateBadOutcome,
+    BlockStoreReadBadOutcome,
+)
+from parsec.logging import get_logger
+
 # Workaround for frozen/bundled builds (e.g., PyInstaller) where package metadata (`.dist-info`)
 # is stripped: `swiftclient.version` calls `pbr.version.VersionInfo("python-swiftclient")` at import
 # time and crashes if metadata is missing. Temporarily stubbing it avoids looking up metadata on disk.
@@ -32,13 +40,6 @@ finally:
     # restore original version info after importing swiftclient
     pbr.version.VersionInfo = _original_version_info  # type: ignore[misc]
 
-from parsec._parsec import BlockID, OrganizationID
-from parsec.components.blockstore import (
-    BaseBlockStoreComponent,
-    BlockStoreCreateBadOutcome,
-    BlockStoreReadBadOutcome,
-)
-from parsec.logging import get_logger
 
 logger = get_logger()
 
