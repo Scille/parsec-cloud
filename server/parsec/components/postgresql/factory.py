@@ -38,7 +38,7 @@ SSL_CONTEXT = ssl.create_default_context()
 @asynccontextmanager
 async def components_factory(
     config: BackendConfig,
-) -> AsyncGenerator[dict[str, Any], None]:
+) -> AsyncGenerator[dict[str, Any]]:
     assert isinstance(config.db_config, PostgreSQLDatabaseConfig)
     async with asyncpg_pool_factory(
         url=config.db_config.url,

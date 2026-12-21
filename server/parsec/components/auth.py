@@ -239,7 +239,7 @@ class AccountAuthenticationToken:
         return b"%s.%s" % (header_and_payload, raw_signature)
 
     @classmethod
-    def from_raw(cls, raw: bytes) -> "AccountAuthenticationToken":
+    def from_raw(cls, raw: bytes) -> AccountAuthenticationToken:
         try:
             header_and_payload, raw_signature = raw.rsplit(b".", 1)
             header, raw_auth_method_id, raw_timestamp_us = header_and_payload.split(b".")

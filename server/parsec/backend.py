@@ -67,7 +67,7 @@ logger = get_logger()
 
 
 @asynccontextmanager
-async def backend_factory(config: BackendConfig) -> AsyncGenerator[Backend, None]:
+async def backend_factory(config: BackendConfig) -> AsyncGenerator[Backend]:
     if config.db_config.is_mocked():
         components_factory = mocked_components_factory
     else:

@@ -67,7 +67,6 @@ import re
 import struct
 import sys
 import textwrap
-
 from compression import zstd
 
 try:

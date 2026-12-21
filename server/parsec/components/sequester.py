@@ -92,7 +92,7 @@ def sequester_create_service_validate(
         raw = sequester_authority_verify_key_der.verify(service_certificate)
         certif = SequesterServiceCertificate.load(raw)
 
-    except (ValueError, CryptoError):
+    except ValueError, CryptoError:
         return SequesterCreateServiceValidateBadOutcome.INVALID_CERTIFICATE
 
     # Note that unlike for other signed data, we don't ensure the certificate's
@@ -116,7 +116,7 @@ def sequester_revoke_service_validate(
         raw = sequester_authority_verify_key_der.verify(revoked_service_certificate)
         certif = SequesterRevokedServiceCertificate.load(raw)
 
-    except (ValueError, CryptoError):
+    except ValueError, CryptoError:
         return SequesterRevokeServiceValidateBadOutcome.INVALID_CERTIFICATE
 
     # Note that unlike for other signed data, we don't ensure the certificate's

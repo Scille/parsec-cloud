@@ -36,7 +36,7 @@ SSL_CONTEXT = ssl.create_default_context()
 
 
 @asynccontextmanager
-async def components_factory(config: BackendConfig) -> AsyncGenerator[dict[str, Any], None]:
+async def components_factory(config: BackendConfig) -> AsyncGenerator[dict[str, Any]]:
     data = MemoryDatamodel({} if config.backend_mocked_data is None else config.backend_mocked_data)
 
     async with event_bus_factory() as event_bus:

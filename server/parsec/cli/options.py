@@ -249,13 +249,13 @@ def _get_db_min_max_connections_from_raw(opts: Any) -> tuple[int, int] | None:
     raw_db_min_connections = opts.get("db_min_connections", DEFAULT_DB_MIN_CONNECTIONS)
     try:
         db_min_connections = int(raw_db_min_connections)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
     raw_db_max_connections = opts.get("db_max_connections", DEFAULT_DB_MAX_CONNECTIONS)
     try:
         db_max_connections = int(raw_db_max_connections)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
     return db_min_connections, db_max_connections

@@ -322,7 +322,7 @@ class RealmExporter:
         output_db_path: Path,
         input_pool: AsyncpgPool,
         input_blockstore: BaseBlockStoreComponent,
-    ) -> AsyncGenerator[RealmExporter, None]:
+    ) -> AsyncGenerator[RealmExporter]:
         async with input_pool.acquire() as input_conn:
             input_conn = cast(AsyncpgConnection, input_conn)
             await _init_output_db(

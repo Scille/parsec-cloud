@@ -243,7 +243,7 @@ class ParticipantSession:
                 device=self.device_id,
             )
             self.sse_channel_sender.close()
-        except (BrokenResourceError, ClosedResourceError):
+        except BrokenResourceError, ClosedResourceError:
             # The channel is already closed (e.g. it was full and closed by a
             # previous event, or the SSE connection teardown is in progress).
             pass

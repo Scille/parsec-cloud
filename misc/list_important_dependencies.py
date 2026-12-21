@@ -218,7 +218,7 @@ class NpmPackages(Dependencies):
 
     model_config = ConfigDict(extra="allow")
 
-    def dependencies(self) -> Generator[Dependency, None, None]:
+    def dependencies(self) -> Generator[Dependency]:
         yield Dependency(self.main.name, self.main.version, DependencyType.Javascript)
         if self.__pydantic_extra__:
             for k, v in self.__pydantic_extra__.items():
@@ -334,7 +334,7 @@ class CargoLock(Dependencies):
     version: int
     package: list[CargoPackage]
 
-    def dependencies(self) -> Generator[Dependency, None, None]:
+    def dependencies(self) -> Generator[Dependency]:
         for pkg in self.package:
             yield Dependency(pkg.name, pkg.version, DependencyType.Rust)
 
@@ -387,7 +387,7 @@ class UvLock(Dependencies):
     requires_python: str = Field(alias="requires-python")
     package: list[UvPackage]
 
-    def dependencies(self) -> Generator[Dependency, None, None]:
+    def dependencies(self) -> Generator[Dependency]:
         for pkg in self.package:
             yield Dependency(pkg.name, pkg.version, DependencyType.Python)
 

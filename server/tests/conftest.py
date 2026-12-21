@@ -211,7 +211,7 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
 
 
 @pytest.fixture(autouse=True)
-def no_logs_gte_error(caplog: LogCaptureFixture) -> Generator[None, None, None]:
+def no_logs_gte_error(caplog: LogCaptureFixture) -> Generator[None]:
     yield
 
     # The test should use `caplog.assert_occurred_once` to indicate a log was expected,

@@ -4,7 +4,7 @@ exclude = [
     "misc/bench.py", # 3rd party
 ]
 
-target-version = "py312"
+target-version = "py314"
 
 [lint]
 # Rule selection: https://docs.astral.sh/ruff/linter/#rule-selection
