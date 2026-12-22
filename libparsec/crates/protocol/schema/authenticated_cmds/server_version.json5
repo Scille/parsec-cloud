@@ -1,0 +1,20 @@
+[
+    {
+        "major_versions": [
+            5
+        ],
+        "cmd": "server_version",
+        "req": {},
+        "reps": [
+            {
+                "status": "ok",
+                "fields": [
+                    {
+                        "name": "version",
+                        "type": "String"
+                    }
+                ]
+            }
+        ]
+    }
+]

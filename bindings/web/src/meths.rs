@@ -12991,6 +12991,36 @@ fn variant_client_self_promote_to_workspace_owner_error_rs_to_js(
     Ok(js_obj)
 }
 
+// ClientServerVersionError
+
+#[allow(dead_code)]
+fn variant_client_server_version_error_rs_to_js(
+    rs_obj: libparsec::ClientServerVersionError,
+) -> Result<JsValue, JsValue> {
+    let js_obj = Object::new().into();
+    let js_display = &rs_obj.to_string();
+    Reflect::set(&js_obj, &"error".into(), &js_display.into())?;
+    match rs_obj {
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::ClientServerVersionError::Internal { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"ClientServerVersionErrorInternal".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::ClientServerVersionError::Offline { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"ClientServerVersionErrorOffline".into(),
+            )?;
+        }
+    }
+    Ok(js_obj)
+}
+
 // ClientSetupShamirRecoveryError
 
 #[allow(dead_code)]
@@ -29389,6 +29419,34 @@ pub fn clientSelfPromoteToWorkspaceOwner(client: u32, realm_id: String) -> Promi
                 let js_obj = Object::new().into();
                 Reflect::set(&js_obj, &"ok".into(), &false.into())?;
                 let js_err = variant_client_self_promote_to_workspace_owner_error_rs_to_js(err)?;
+                Reflect::set(&js_obj, &"error".into(), &js_err)?;
+                js_obj
+            }
+        })
+    }))
+}
+
+// client_server_version
+#[allow(non_snake_case)]
+#[wasm_bindgen]
+pub fn clientServerVersion(client_handle: u32) -> Promise {
+    future_to_promise(libparsec::WithTaskIDFuture::from(async move {
+        let ret = libparsec::client_server_version(client_handle).await;
+        Ok(match ret {
+            Ok(value) => {
+                let js_obj = Object::new().into();
+                Reflect::set(&js_obj, &"ok".into(), &true.into())?;
+                let js_value = {
+                    #[allow(clippy::useless_asref)]
+                    JsValue::from_str(value.as_ref())
+                };
+                Reflect::set(&js_obj, &"value".into(), &js_value)?;
+                js_obj
+            }
+            Err(err) => {
+                let js_obj = Object::new().into();
+                Reflect::set(&js_obj, &"ok".into(), &false.into())?;
+                let js_err = variant_client_server_version_error_rs_to_js(err)?;
                 Reflect::set(&js_obj, &"error".into(), &js_err)?;
                 js_obj
             }

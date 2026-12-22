@@ -6,6 +6,7 @@ mod list_frozen_users;
 mod organization_info;
 mod pki_get_addr;
 mod recovery_device;
+mod server_version;
 mod shamir_recovery_delete;
 mod shamir_recovery_list;
 mod shamir_recovery_setup;
@@ -109,6 +110,7 @@ pub use crate::invite::{
     UserGreetInitialCtx,
 };
 pub use crate::workspace::WorkspaceOps;
+pub use server_version::ClientServerVersionError;
 pub use shamir_recovery_delete::ClientDeleteShamirRecoveryError;
 pub use shamir_recovery_list::{
     ClientGetSelfShamirRecoveryError, ClientListShamirRecoveriesForOthersError,
@@ -782,6 +784,10 @@ impl Client {
 
     pub async fn pki_get_addr(&self) -> ParsecPkiEnrollmentAddr {
         pki_get_addr::get_addr(self).await
+    }
+
+    pub async fn server_version(&self) -> Result<String, ClientServerVersionError> {
+        server_version::server_version(self).await
     }
 
     pub fn get_async_enrollment_addr(&self) -> ParsecAsyncEnrollmentAddr {

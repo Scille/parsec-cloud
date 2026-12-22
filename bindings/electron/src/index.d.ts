@@ -2588,6 +2588,20 @@ export type ClientSelfPromoteToWorkspaceOwnerError =
   | ClientSelfPromoteToWorkspaceOwnerErrorWorkspaceNotFound
 
 
+// ClientServerVersionError
+export interface ClientServerVersionErrorInternal {
+    tag: "ClientServerVersionErrorInternal"
+    error: string
+}
+export interface ClientServerVersionErrorOffline {
+    tag: "ClientServerVersionErrorOffline"
+    error: string
+}
+export type ClientServerVersionError =
+  | ClientServerVersionErrorInternal
+  | ClientServerVersionErrorOffline
+
+
 // ClientSetupShamirRecoveryError
 export interface ClientSetupShamirRecoveryErrorAuthorAmongRecipients {
     tag: "ClientSetupShamirRecoveryErrorAuthorAmongRecipients"
@@ -6337,6 +6351,9 @@ export function clientSelfPromoteToWorkspaceOwner(
     client: number,
     realm_id: string
 ): Promise<Result<null, ClientSelfPromoteToWorkspaceOwnerError>>
+export function clientServerVersion(
+    client_handle: number
+): Promise<Result<string, ClientServerVersionError>>
 export function clientSetupShamirRecovery(
     client_handle: number,
     per_recipient_shares: Map<string, number>,
