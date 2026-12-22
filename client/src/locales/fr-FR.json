@@ -3050,6 +3050,10 @@
             "loadDocumentError": "Impossible de charger ce document.",
             "imagePlaceholder": "Les images ne peuvent pas être chargées."
         },
+        "zip": {
+            "loadDocumentError": "Impossible de charger cette archive.",
+            "previewInfo": "Aperçu du contenu de l'archive. Impossible d'ouvrir ni de modifier les fichiers."
+        },
         "players": {
             "playback": {
                 "title": "Vitesse de lecture",

@@ -23,8 +23,13 @@
         >
           <ion-icon
             class="main-icon"
-            v-if="node.icon"
+            v-if="node.icon && isIonIcon(node.icon)"
             :icon="node.icon"
+          />
+          <ms-image
+            class="main-image"
+            v-else-if="node.icon"
+            :image="node.icon"
           />
           <div
             class="breadcrumb-text"
@@ -74,7 +79,7 @@ export interface BreadcrumbNode<T = unknown> {
 import HeaderBreadcrumbPopover from '@/components/header/HeaderBreadcrumbPopover.vue';
 import { IonBreadcrumb, IonBreadcrumbs, IonIcon, IonText, popoverController } from '@ionic/vue';
 import { checkmark, chevronDown, closeCircle, copy } from 'ionicons/icons';
-import { MsFeedbackButton, Translatable, useWindowSize } from 'megashark-lib';
+import { MsFeedbackButton, MsImage, Translatable, useWindowSize } from 'megashark-lib';
 import { computed, ComputedRef, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue';
 
 const props = withDefaults(
@@ -145,6 +150,10 @@ async function onCopyClicked(): Promise<boolean | undefined> {
     return false;
   }
   return await props.onCopy(lastNode);
+}
+
+function isIonIcon(content: string): boolean {
+  return content.startsWith('data:image/svg+xml;utf-8,');
 }
 
 function setBreadcrumbWidth(): void {
@@ -261,6 +270,11 @@ async function openPopover(event: Event): Promise<void> {
 
     .main-icon {
       font-size: 1.125rem;
+    }
+
+    .main-image {
+      width: 1.125rem;
+      height: 1.125rem;
     }
 
     &::part(native) {

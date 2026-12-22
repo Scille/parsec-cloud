@@ -3,14 +3,13 @@
 <template>
   <div class="back-button-container">
     <ion-button
-      :fill="isSmallDisplay ? 'outline' : 'clear'"
+      fill="clear"
       @click="goBack()"
       class="back-button"
       :slot="short || isSmallDisplay ? 'icon-only' : ''"
     >
       <ion-icon
         :icon="chevronBack"
-        class="back-button__icon"
         :class="{ 'button-icon-left': !short && isLargeDisplay }"
       />
       <ion-label
@@ -59,18 +58,6 @@ async function goBack(): Promise<void> {
   min-height: 0;
   flex-shrink: 0;
   --background: none;
-
-  @include ms.responsive-breakpoint('sm') {
-    box-shadow: ms.shadow('light');
-  }
-
-  &::part(native) {
-    padding: ms.spacing('padding-lg');
-  }
-
-  &__icon {
-    font-size: 1.375rem;
-  }
 }
 
 .vertical-spacer {
