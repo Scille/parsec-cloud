@@ -13,7 +13,45 @@ Migration 3.11 → 3.12
 Infrastructure/Runtime changes
 ==============================
 
-No infrastructure or runtime changes are required to upgrade to this version.
+Blockstore
+----------
+
+Support for multi-blockstore RAID configurations (``RAID0``, ``RAID1``, and ``RAID5``) has been
+removed in this release:
+
+.. note::
+
+   If you use a single blockstore (``MOCKED``, ``POSTGRESQL``, ``s3:...``, or ``swift:...``),
+   your existing ``--blockstore`` (``PARSEC_BLOCKSTORE``) configuration remains unchanged and
+   requires no updates.
+
+- **Removed syntax:**
+
+  - Specifying multiple ``--blockstore`` (``-b``) flags is no longer supported.
+  - The ``<raid_type>:<node>:<config>`` syntax (e.g., ``RAID1:0:s3:...``) has been removed
+    and will now fail at startup with an ``Invalid blockstore type`` error.
+
+- **Supported single-blockstore backends:**
+
+  - ``MOCKED`` (in-memory)
+  - ``POSTGRESQL``
+  - ``s3:[<endpoint_url>]:<region>:<bucket>:<key>:<secret>``
+  - ``swift:<auth_url>:<tenant>:<container>:<user>:<password>``
+
+.. warning::
+
+   If your v3.11 deployment used a ``RAID1`` or ``RAID0`` blockstore setup, follow the migration
+   strategy matching your RAID mode **before upgrading to v3.12** (migration from ``RAID5`` is
+   not supported):
+
+   - **Migrating from ``RAID1`` (mirrored):** Each node already holds a complete replica of all
+     blocks. You can switch directly to a single backend by keeping the configuration of one healthy
+     node (for example, replacing ``RAID1:0:<config0>`` and ``RAID1:1:<config1>`` with ``<config0>``).
+   - **Migrating from ``RAID0`` (striped):** Blocks are split across nodes and cannot be read by
+     v3.12 directly. Before upgrading to **v3.12** (with the server stopped to prevent concurrent
+     writes), copy all blocks from the ``RAID0`` blockstore into a new single target backend (such
+     as S3, Swift, or PostgreSQL), then update ``PARSEC_BLOCKSTORE`` to point to that single backend
+     before upgrading.
 
 Feature/Configuration changes
 =============================
