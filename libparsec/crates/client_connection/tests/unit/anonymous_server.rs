@@ -75,27 +75,6 @@ async fn ok(env: &TestbedEnv, mocked: bool) {
     );
 }
 
-#[parsec_test(testbed = "minimal", with_server)]
-async fn ok_send_verbose(env: &TestbedEnv) {
-    let addr = env.server_addr.clone();
-    let cmds =
-        AnonymousServerCmds::new(&env.discriminant_dir, addr, ProxyConfig::default()).unwrap();
-    let (rep, version) = cmds
-        .send_verbose(anonymous_server_cmds::ping::Req {
-            ping: "foo".to_owned(),
-        })
-        .await
-        .unwrap();
-    p_assert_eq!(
-        rep,
-        anonymous_server_cmds::ping::Rep::Ok {
-            pong: "foo".to_owned()
-        }
-    );
-
-    assert!(version.unwrap().starts_with("parsec/3"))
-}
-
 // Must use a macro to generate the parametrized tests here given `test_register_low_level_send_hook`
 // only accept a static closure (i.e. `fn`, not `FnMut`).
 macro_rules! register_rpc_http_hook {

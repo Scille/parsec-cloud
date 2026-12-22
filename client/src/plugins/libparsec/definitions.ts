@@ -413,7 +413,6 @@ export interface ServerConfig {
     organizationBootstrap: OrganizationBootstrapConfig
     openbao: OpenBaoConfig | null
     advisoryDeviceFileProtection: Array<AdvisoryDeviceFileProtection>
-    serverVersion: string | null
 }
 
 export interface ServerOrganizationConfig {
@@ -3065,6 +3064,24 @@ export type ClientSelfPromoteToWorkspaceOwnerError =
   | ClientSelfPromoteToWorkspaceOwnerErrorStopped
   | ClientSelfPromoteToWorkspaceOwnerErrorTimestampOutOfBallpark
   | ClientSelfPromoteToWorkspaceOwnerErrorWorkspaceNotFound
+
+// ClientServerVersionError
+export enum ClientServerVersionErrorTag {
+    Internal = 'ClientServerVersionErrorInternal',
+    Offline = 'ClientServerVersionErrorOffline',
+}
+
+export interface ClientServerVersionErrorInternal {
+    tag: ClientServerVersionErrorTag.Internal
+    error: string
+}
+export interface ClientServerVersionErrorOffline {
+    tag: ClientServerVersionErrorTag.Offline
+    error: string
+}
+export type ClientServerVersionError =
+  | ClientServerVersionErrorInternal
+  | ClientServerVersionErrorOffline
 
 // ClientSetupShamirRecoveryError
 export enum ClientSetupShamirRecoveryErrorTag {
@@ -7587,6 +7604,9 @@ export interface LibParsecPlugin {
         client: Handle,
         realm_id: VlobID
     ): Promise<Result<null, ClientSelfPromoteToWorkspaceOwnerError>>
+    clientServerVersion(
+        client_handle: Handle
+    ): Promise<Result<string, ClientServerVersionError>>
     clientSetupShamirRecovery(
         client_handle: Handle,
         per_recipient_shares: Map<UserID, NonZeroU8>,
