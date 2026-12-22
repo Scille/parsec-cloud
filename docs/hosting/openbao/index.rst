@@ -139,7 +139,7 @@ Enable and configure the OIDC auth method
 -----------------------------------------
 
 The path ``$OIDC_PATH`` is used below for the OIDC auth method. If you want you can
-specify a different mount path.
+specify a different mount path (just make sure it matches ``mount_path`` in ``PARSEC_OPENBAO_AUTHS``).
 
 Use your client credentials (``client_id`` and ``client_secret``) to replace ``$OIDC_CLIENT_ID`` and load the secret from a
 ``client-secret.txt`` file so it is not displayed in the command line and to prevent it
@@ -147,7 +147,7 @@ to show up in the shell history.
 
 .. code-block:: bash
 
-   OIDC_PATH=parsec
+   OIDC_PATH=pro_connect
 
    # Enable the OIDC auth method at path "$OIDC_PATH"
    bao auth enable -path="$OIDC_PATH" oidc
@@ -239,7 +239,7 @@ Parsec Server configuration
 Once OpenBao server is set up, you will need to configure your Parsec Server.
 
 Following the same approach used during deployment, create a file to store the
-required environment variables (enter the ``OPENBAO_SERVER_URL`` from before):
+required environment variables (enter the ``PARSEC_OPENBAO_SERVER_URL`` from before):
 
 .. admonition:: parsec-openbao.env
    :collapsible: open

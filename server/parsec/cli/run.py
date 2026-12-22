@@ -333,7 +333,7 @@ Should be provided as a JSON array of objects with the following fields:
 \b
 - id: Opaque identifier of the provider (e.g. `PRO_CONNECT`). It is stored in the
   user's device file, so it should not be changed once in use.
-- mount_path: Mount path of the OpenBao auth module (e.g. `auth/pro_connect`).
+- mount_path: Mount path of the OpenBao auth module (e.g. `pro_connect`).
 - name: Name of the provider displayed to the user (e.g. `ProConnect`).
 - help_link (optional): HTTP(S) URL to a documentation/help page about the provider.
 - icon (optional): HTTP(S) URL to an image representing the provider.
@@ -341,7 +341,7 @@ Should be provided as a JSON array of objects with the following fields:
 For instance:
 
 \b
-    [{"id": "PRO_CONNECT", "mount_path": "auth/pro_connect", "name": "ProConnect",
+    [{"id": "PRO_CONNECT", "mount_path": "pro_connect", "name": "ProConnect",
       "icon": "https://example.com/pro_connect.svg"}]
 
 (see: https://openbao.org/api-docs/auth/jwt/)

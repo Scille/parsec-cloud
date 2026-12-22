@@ -23,35 +23,31 @@ Editics (Document editor)
 
 Document editing is now fully integrated within Parsec in the ``editics`` service.
 
-- The option to enable ``editics`` service has been replaced allowing to specify multiple servers
-  acting as Editics domains.
+- The option to enable the ``editics`` service has been replaced to allow specifying multiple servers
+  acting as Editics domains:
 
-  - Old option: ``PARSEC_EDITICS_SERVER_ADDR``  (or ``--editics-server-addr``)
-  - New option: ``PARSEC_EDITICS_SERVER_ADDRS`` (or ``--editics-server-addrs``)
+  - **Old:** ``PARSEC_EDITICS_SERVER_ADDR`` (``--editics-server-addr``)
+  - **New:** ``PARSEC_EDITICS_SERVER_ADDRS`` (``--editics-server-addrs``)
 
   If you enabled Editics support in v3.11, **simply update the option to the new name**
   (it still supports specifying a single server address).
 
   .. note::
 
-    If you want to set up multiple server for Editics domains, see
-    :ref:`Editics Horizontal scaling <doc_hosting_deployment_editics_horizontal_scaling>`
+     If you want to set up multiple servers for Editics domains, see
+     :ref:`Editics Horizontal scaling <doc_hosting_deployment_editics_horizontal_scaling>`.
 
-Webhook
--------
+Webhooks
+--------
 
-Webhook events were revamped this version:
+Webhook events were revamped in this version:
 
-- The option to configure webhook has been renamed:
+- The option to configure webhooks has been renamed:
 
-  ============ ========================================= ======================
-  Mode         Old                                       New
-  ============ ========================================= ======================
-  Env variable ``PARSEC_ORGANIZATION_BOOTSTRAP_WEBHOOK`` ``PARSEC_WEBHOOK_URL``
-  Option       ``--organization-bootstrap-webhook``      ``--webhook-url``
-  ============ ========================================= ======================
+  - **Old:** ``PARSEC_ORGANIZATION_BOOTSTRAP_WEBHOOK`` (``--organization-bootstrap-webhook``)
+  - **New:** ``PARSEC_WEBHOOK_URL`` (``--webhook-url``)
 
-- If you used webhook, you are now required to provide the configuration ``PARSEC_WEBHOOK_HMAC_KEY`` alongside it:
+- If you use webhooks, you are now required to provide ``PARSEC_WEBHOOK_HMAC_KEY`` alongside it:
 
   .. code-block:: bash
 
@@ -59,10 +55,61 @@ Webhook events were revamped this version:
 
   .. important::
 
-     As the name suggest, it's a secret, make sure to store it securely.
+     As the name suggests, this is a secret so **make sure to store it securely**.
 
   .. note::
 
-     The server uses that key to :ref:`authenticate the events <doc_hosting_webhook_auth_events>` (excluding sequester webhook events).
+     The server uses this key to :ref:`authenticate the events <doc_hosting_webhook_auth_events>`
+     (excluding sequester webhook events).
 
-- The events now provide the ``type`` field to help distinguish between webhook events (more events where added during this release, refer to the changelog or OpenAPI documentation).
+- Webhook payloads now include a ``type`` field to distinguish between event types (additional
+  events were added in this release; refer to the changelog or OpenAPI documentation).
+
+OpenBao (SSO)
+-------------
+
+OpenBao SSO authentication now supports any OIDC provider via a custom list instead of hardcoded options:
+
+.. note::
+
+   Your existing ``--openbao-server-url`` (``PARSEC_OPENBAO_SERVER_URL``),
+   ``--openbao-secret-mount-path`` (``PARSEC_OPENBAO_SECRET_MOUNT_PATH``), and
+   ``--openbao-transit-mount-path`` (``PARSEC_OPENBAO_TRANSIT_MOUNT_PATH``) settings remain unchanged and require no updates.
+
+- The hardcoded provider options have been removed:
+
+  - ``--openbao-auth-pro-connect`` (``PARSEC_OPENBAO_AUTH_PRO_CONNECT_MOUNT_PATH``)
+  - ``--openbao-auth-hexagone`` (``PARSEC_OPENBAO_AUTH_HEXAGONE_MOUNT_PATH``)
+
+- Use ``--openbao-auths`` (``PARSEC_OPENBAO_AUTHS``) to configure your SSO providers as a JSON array of objects with the following fields:
+
+  - ``id``: Opaque identifier of the provider (e.g., ``PRO_CONNECT``).
+  - ``mount_path``: Mount path of the OpenBao auth module (reuse the value previously set in your v3.11 configuration, e.g., ``parsec_oidc``).
+  - ``name``: Display name of the provider shown to users (e.g., ``ProConnect``).
+  - ``help_link`` *(optional)*: HTTP(S) URL to a documentation or help page about the provider.
+  - ``icon`` *(optional)*: HTTP(S) URL to an image representing the provider.
+
+  .. important::
+
+     - The ``id`` field is stored client side and must not be changed once in use.
+     - When configuring via ``parsec-openbao.env``, keep the JSON value on a **single line** wrapped in single quotes.
+
+  .. warning::
+
+     When migrating an existing v3.11 setup, **keep your existing OpenBao mount path**
+     (e.g., ``parsec_oidc``) in ``mount_path``. Do not delete and recreate the auth mount
+     in OpenBao under a new name, as this changes the mount accessor and prevents existing
+     users from decrypting their stored device keys.
+
+**Before (v3.11 in ``parsec-openbao.env``):**
+
+.. code-block:: bash
+
+   PARSEC_OPENBAO_AUTH_PRO_CONNECT_MOUNT_PATH=parsec_oidc
+   PARSEC_OPENBAO_AUTH_HEXAGONE_MOUNT_PATH=hexagone
+
+**After (v3.12 in ``parsec-openbao.env``):**
+
+.. code-block:: bash
+
+   PARSEC_OPENBAO_AUTHS='[{"id": "PRO_CONNECT", "mount_path": "parsec_oidc", "name": "ProConnect", "help_link": "https://example.com", "icon": "https://example.com"}, {"id": "HEXAGONE", "mount_path": "hexagone", "name": "Hexagone", "help_link": "https://example.com", "icon": "https://example.com"}]'
