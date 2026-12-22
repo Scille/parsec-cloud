@@ -5,7 +5,7 @@ import { EntryName, EntryStat, FsPath, WorkspaceHandle } from '@/parsec/types';
 import { getWorkspaceName } from '@/parsec/workspace';
 import * as FastFuzzy from 'fast-fuzzy';
 
-export interface SearchResult {
+export interface FileSearchResult {
   workspaceHandle: WorkspaceHandle;
   workspaceName: EntryName;
   stats: EntryStat;

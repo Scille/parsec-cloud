@@ -138,6 +138,8 @@
           slot="primary"
           class="topbar-right"
         >
+          <global-search-input />
+
           <template v-if="!currentRouteIsOneOf([Routes.History, Routes.MyProfile, Routes.Invitations])">
             <div
               v-if="showInvitationsButton || (isSmallDisplay && !currentRouteIsWorkspaceManagementRoute())"
@@ -247,6 +249,7 @@ import InvitationsButton from '@/components/header/InvitationsButton.vue';
 import SmallDisplaySecurityRecommendations from '@/components/header/SmallDisplaySecurityRecommendations.vue';
 import { RecommendationAction, SecurityWarnings, getSecurityWarnings } from '@/components/misc';
 import RecommendationChecklistPopoverModal from '@/components/misc/RecommendationChecklistPopoverModal.vue';
+import GlobalSearchInput from '@/views/search/GlobalSearchInput.vue';
 import {
   ClientInfo,
   Path,

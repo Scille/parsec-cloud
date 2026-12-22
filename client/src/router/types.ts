@@ -39,6 +39,7 @@ export enum Routes {
   FileHandler = 'fileHandler',
   Invitations = 'invitations',
   WebRedirect = 'webRedirect',
+  Search = 'search',
 }
 
 const routes: Array<RouteRecordRaw> = [
@@ -164,6 +165,11 @@ const routes: Array<RouteRecordRaw> = [
                         component: () => import('@/views/workspaces/WorkspaceHistoryPage.vue'),
                       },
                     ],
+                  },
+                  {
+                    path: `/:handle(\\d+)/${Routes.Search}`,
+                    name: Routes.Search,
+                    component: () => import('@/views/search/SearchPage.vue'),
                   },
                   {
                     path: `/:handle(\\d+)/${Routes.FileHandler}/:mode(${FileHandlerMode.View}|${FileHandlerMode.Edit})?`,
@@ -334,6 +340,33 @@ export enum ProfilePages {
   About = 'about',
 }
 
+export enum SearchResourceType {
+  All = 'all',
+  Files = 'files',
+  Users = 'users',
+}
+
+export interface QuerySearchParams {
+  pattern: string;
+  resource: { type: SearchResourceType.Files, workspace?: WorkspaceHandle } | { type: SearchResourceType.All } | { type: SearchResourceType.Users };
+}
+
+export function toQuerySearchParams(search: string): QuerySearchParams | undefined {
+  try {
+    return JSON.parse(search) as QuerySearchParams;
+  } catch {
+    return undefined;
+  }
+}
+
+export function fromQuerySearchParams(params: QuerySearchParams): string | undefined {
+  try {
+    return JSON.stringify(params);
+  } catch {
+    return undefined;
+  }
+}
+
 export interface Query {
   documentPath?: FsPath;
   deviceId?: DeviceID;
@@ -358,6 +391,7 @@ export interface Query {
   readOnly?: boolean;
   webRedirectUrl?: string;
   workspaceMenu?: WorkspaceMenu;
+  search?: string;
 }
 
 export interface ClientAreaQuery {
