@@ -121,7 +121,6 @@ class ServerConfig(Structure):
     organization_bootstrap: OrganizationBootstrapConfig
     openbao: OpenBaoConfig | None
     advisory_device_file_protection: list[AdvisoryDeviceFileProtection]
-    server_version: str | None
 
 
 class GetServerConfigError(ErrorVariant):

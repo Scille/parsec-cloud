@@ -112,7 +112,6 @@ pub struct ServerConfig {
     pub openbao: Option<OpenBaoConfig>,
     pub cryptpad: Option<CryptPadConfig>,
     pub advisory_device_file_protection: Vec<AdvisoryDeviceFileProtection>,
-    pub server_version: Option<String>,
 }
 
 pub async fn get_server_config(
@@ -125,9 +124,9 @@ pub async fn get_server_config(
         Rep, Req,
     };
 
-    let (rep, server_version) = cmds.send_verbose(Req).await?;
+    let rep = cmds.send(Req).await?;
 
-    match  rep{
+    match rep {
         Rep::Ok {
             account,
             organization_bootstrap,
@@ -194,7 +193,6 @@ pub async fn get_server_config(
                     }
                 ),
             },
-            server_version
         }),
         bad_rep @ Rep::UnknownStatus { .. } => {
             Err(anyhow::anyhow!("Unexpected server response: {:?}", bad_rep).into())
