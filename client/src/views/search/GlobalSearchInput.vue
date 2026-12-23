@@ -33,7 +33,7 @@ import {
   watchRoute,
 } from '@/router';
 import { MsSearchInput, Translatable } from 'megashark-lib';
-import { computed, ComputedRef, ref } from 'vue';
+import { computed, ComputedRef, onMounted, ref } from 'vue';
 
 const pattern = ref('');
 const resourceType = ref<SearchResourceType>(SearchResourceType.All);
@@ -46,8 +46,23 @@ const placeholder: ComputedRef<Translatable> = computed(() => {
     return 'SEARCH FILES';
   } else if (resourceType.value === SearchResourceType.Users) {
     return 'SEARCH USERS';
+  } else if (resourceType.value === SearchResourceType.Workspaces) {
+    return 'FILTER WORKSPACES';
   } else {
     return 'SEARCH ALL';
+  }
+});
+
+onMounted(() => {
+  const currentRoute = getCurrentRouteName();
+  if (currentRoute === Routes.Users) {
+    resourceType.value = SearchResourceType.Users;
+  } else if (currentRoute === Routes.Documents) {
+    resourceType.value = SearchResourceType.Files;
+  } else if (currentRoute === Routes.Workspaces) {
+    resourceType.value = SearchResourceType.Workspaces;
+  } else {
+    resourceType.value = SearchResourceType.All;
   }
 });
 
@@ -67,6 +82,8 @@ watchRoute(async (newRoute) => {
     resourceType.value = SearchResourceType.Users;
   } else if (currentRoute === Routes.Documents) {
     resourceType.value = SearchResourceType.Files;
+  } else if (currentRoute === Routes.Workspaces) {
+    resourceType.value = SearchResourceType.Workspaces;
   } else {
     resourceType.value = SearchResourceType.All;
   }

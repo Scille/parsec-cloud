@@ -26,7 +26,7 @@ const emits = defineEmits<{
 }>();
 
 const options = new MsOptions(
-  [SearchResourceType.All, SearchResourceType.Users, SearchResourceType.Files].map((resourceType) => {
+  [SearchResourceType.All, SearchResourceType.Users, SearchResourceType.Files, SearchResourceType.Workspaces].map((resourceType) => {
     return { key: resourceType, label: getSearchResourceTypeDisplay(resourceType).label };
   }),
 );

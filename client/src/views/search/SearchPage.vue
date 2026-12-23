@@ -4,6 +4,14 @@
   <ion-page>
     <ion-content>
       <div>
+        <div v-if="workspacesSearch">
+          <h1>WORKSPACES</h1>
+          <workspace-search-results
+            :search-results="workspacesSearch.results"
+            :pattern="workspacesSearch.pattern"
+            :active="workspacesSearch.active"
+          />
+        </div>
         <div v-if="usersSearch">
           <h1>USERS</h1>
           <user-search-results
@@ -28,7 +36,7 @@
 
 <script setup lang="ts">
 import { Search } from '@/components/search/types';
-import { fileSearch, FileSearchResult, listUsers, listWorkspaces, UserInfo, WorkspaceHandle } from '@/parsec';
+import { fileSearch, FileSearchResult, listUsers, listWorkspaces, UserInfo, WorkspaceHandle, WorkspaceInfo } from '@/parsec';
 import {
   getCurrentRouteQuery,
   Query,
@@ -41,14 +49,17 @@ import {
 } from '@/router';
 import FileSearchResults from '@/views/search/FileSearchResults.vue';
 import UserSearchResults from '@/views/search/UserSearchResults.vue';
+import WorkspaceSearchResults from '@/views/search/WorkspaceSearchResults.vue';
 import { IonContent, IonPage } from '@ionic/vue';
 import { nextTick, onMounted, ref } from 'vue';
 
 const searchQuery = ref<QuerySearchParams | undefined>(undefined);
 const filesSearch = ref<Search<FileSearchResult> | undefined>(undefined);
 const usersSearch = ref<Search<UserInfo> | undefined>(undefined);
+const workspacesSearch = ref<Search<WorkspaceInfo> | undefined>(undefined);
 let searchUsersAborter: AbortController | undefined = undefined;
 let searchFilesAborter: AbortController | undefined = undefined;
+let searchWorkspacesAborter: AbortController | undefined = undefined;
 
 watchRoute(async (newRoute) => {
   if (newRoute.name === Routes.Search) {
@@ -76,8 +87,12 @@ async function cancelSearch(): Promise<void> {
   if (searchFilesAborter) {
     searchFilesAborter.abort();
   }
+  if (searchWorkspacesAborter) {
+    searchWorkspacesAborter.abort();
+  }
   searchUsersAborter = undefined;
   searchFilesAborter = undefined;
+  searchWorkspacesAborter = undefined;
 }
 
 async function searchUsers(pattern: string): Promise<void> {
@@ -100,6 +115,29 @@ async function searchUsers(pattern: string): Promise<void> {
     usersSearch.value.active = false;
   }
   searchUsersAborter = undefined;
+}
+
+async function searchWorkspaces(pattern: string): Promise<void> {
+  workspacesSearch.value = {
+    results: [],
+    pattern: pattern,
+    active: true,
+  };
+  pattern = pattern.toLocaleLowerCase();
+  searchWorkspacesAborter = new AbortController();
+  const workspacesResult = await listWorkspaces();
+  if (workspacesResult.ok) {
+    for (const workspace of workspacesResult.value) {
+      if (workspacesSearch.value && workspace.name.toLocaleLowerCase().indexOf(pattern) !== -1) {
+        workspacesSearch.value.results.push(workspace);
+        await nextTick();
+      }
+    }
+  }
+  if (workspacesSearch.value) {
+    workspacesSearch.value.active = false;
+  }
+  searchWorkspacesAborter = undefined;
 }
 
 async function searchFiles(pattern: string, workspaceHandle?: WorkspaceHandle): Promise<void> {
@@ -144,13 +182,17 @@ async function startSearch(): Promise<void> {
 
   filesSearch.value = undefined;
   usersSearch.value = undefined;
+  workspacesSearch.value = undefined;
   if (searchQuery.value.resource.type === SearchResourceType.Users) {
     searchUsers(searchQuery.value.pattern);
   } else if (searchQuery.value.resource.type === SearchResourceType.Files) {
     searchFiles(searchQuery.value.pattern, searchQuery.value.resource?.workspace);
+  } else if (searchQuery.value.resource.type === SearchResourceType.Workspaces) {
+    searchWorkspaces(searchQuery.value.pattern);
   } else if (searchQuery.value.resource.type === SearchResourceType.All) {
     searchUsers(searchQuery.value.pattern);
     searchFiles(searchQuery.value.pattern);
+    searchWorkspaces(searchQuery.value.pattern);
   }
 }
 

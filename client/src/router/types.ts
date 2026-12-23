@@ -344,6 +344,7 @@ export enum SearchResourceType {
   All = 'all',
   Files = 'files',
   Users = 'users',
+  Workspaces = 'workspaces',
 }
 
 export interface QuerySearchParams {

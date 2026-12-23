@@ -1144,7 +1144,8 @@
         "resourceTypes": {
             "all": "All",
             "files": "Files",
-            "users": "Users"
+            "users": "Users",
+            "workspaces": "Workspaces"
         }
     },
     "FileDetails": {

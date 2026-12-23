@@ -1144,7 +1144,8 @@
         "resourceTypes": {
             "all": "Tout",
             "files": "Fichiers",
-            "users": "Utilisateurs"
+            "users": "Utilisateurs",
+            "workspaces": "Espaces de travail"
         }
     },
     "FileDetails": {
