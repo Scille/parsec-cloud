@@ -9,13 +9,10 @@
       <ms-action-bar
         id="workspaces-ms-action-bar"
         v-if="isLargeDisplay"
-        :buttons="search ? [] : actionBarOptionsWorkspacesPage"
+        :buttons="actionBarOptionsWorkspacesPage"
       >
         <div class="right-side">
-          <div
-            class="counter"
-            v-show="!search"
-          >
+          <div class="counter">
             <ion-text>
               {{
                 $msTranslate({
@@ -26,21 +23,11 @@
               }}
             </ion-text>
           </div>
-          <ms-search-input
-            placeholder="WorkspacesPage.filterPlaceholder"
-            id="search-input-workspace"
-            ref="searchInputRef"
-            :debounce="300"
-            @change="onSearchValueChange"
-            v-model="searchPattern"
-          />
           <workspace-filter
-            v-show="!search"
             v-model:filters="workspaceFilters"
             class="mobile-filters__filter"
           />
           <ms-sorter
-            v-show="!search"
             id="workspace-filter-select"
             :options="msSorterOptions"
             default-option="name"
@@ -48,7 +35,6 @@
             @change="onMsSorterChange($event)"
           />
           <ms-grid-list-toggle
-            v-show="!search"
             v-model="displayView"
             @update:model-value="onDisplayStateChange"
           />
@@ -57,7 +43,7 @@
 
       <div
         class="workspace-filters-menu"
-        v-if="isLargeDisplay && !search"
+        v-if="isLargeDisplay"
       >
         <workspace-categories-menu
           :active-menu="workspaceMenuState"
@@ -77,13 +63,11 @@
         >
           <div class="mobile-filters-buttons">
             <workspace-filter
-              v-show="!search"
               v-model:filters="workspaceFilters"
               class="mobile-filters-buttons__filter"
             />
             <ms-sorter
               id="workspace-filter-select"
-              v-show="!search"
               :options="msSorterOptions"
               default-option="name"
               :sorter-labels="msSorterLabels"
@@ -92,18 +76,9 @@
             />
           </div>
           <workspace-categories-menu
-            v-show="!search"
             :active-menu="workspaceMenuState"
             :show-hidden="someHiddenWorkspaces"
             @update-menu="onMenuUpdate"
-          />
-          <ms-search-input
-            placeholder="WorkspacesPage.filterPlaceholder"
-            id="search-input-workspace"
-            class="mobile-filters__search"
-            :debounce="300"
-            @change="onSearchValueChange"
-            v-model="searchPattern"
           />
         </div>
         <div
@@ -197,7 +172,7 @@
             </ion-text>
           </div>
         </div>
-        <template v-if="filteredWorkspaces.length > 0 && !search">
+        <template v-if="filteredWorkspaces.length > 0">
           <div v-if="displayView === DisplayState.List">
             <ion-list
               class="list-container workspaces-container-list"
@@ -237,25 +212,12 @@
             />
           </div>
         </template>
-        <template v-if="search">
-          <file-search-results
-            :pattern="search.pattern"
-            :search-results="search.results"
-            :active="search.active"
-            :multiple-workspaces="true"
-            @item-click="onSearchResultClick"
-            @menu-item-click="onSearchResultContextMenu"
-            @update-pattern="search.pattern = $event"
-          />
-        </template>
       </div>
     </ion-content>
   </ion-page>
 </template>
 
 <script setup lang="ts">
-import { FileSearchResults } from '@/components/files';
-import { FileSearch } from '@/components/files/handler/viewer/types';
 import {
   WORKSPACES_PAGE_DATA_KEY,
   WorkspaceDefaultData,
@@ -272,15 +234,12 @@ import {
   EntryName,
   ParsecWorkspacePathAddr,
   Path,
-  SearchResult,
   UserProfile,
   WorkspaceInfo,
   WorkspaceRole,
   decryptFileLink,
   entryStat,
-  fileSearch,
   getClientProfile,
-  getWorkspaceInfo,
   isDesktop,
   parseFileLink,
   getClientInfo as parsecGetClientInfo,
@@ -289,14 +248,13 @@ import {
   mountWorkspace as parsecMountWorkspace,
 } from '@/parsec';
 import { Routes, currentRouteIs, getCurrentRouteQuery, navigateTo, navigateToWorkspace, watchRoute } from '@/router';
-import { useFileContextMenu, useWorkspaceActions, useWorkspaceContextMenu } from '@/services/contextMenu';
+import { useWorkspaceActions, useWorkspaceContextMenu } from '@/services/contextMenu';
 import { EventData, EventDistributor, EventDistributorKey, Events, MenuActionData } from '@/services/eventDistributor';
 import { HotkeyGroup, HotkeyManager, HotkeyManagerKey, Modifiers, Platforms } from '@/services/hotkeyManager';
 import { Information, InformationLevel, InformationManager, InformationManagerKey, PresentationMode } from '@/services/informationManager';
 import { recentDocumentManager } from '@/services/recentDocuments';
 import { StorageManager, StorageManagerKey } from '@/services/storageManager';
 import { useWorkspaceAttributes } from '@/services/workspaceAttributes';
-import { FileAction } from '@/views/files';
 import { WorkspaceAction, WorkspaceMenu, isWorkspaceAction } from '@/views/workspaces/types';
 import { IonButton, IonContent, IonIcon, IonList, IonPage, IonText } from '@ionic/vue';
 import { addCircle } from 'ionicons/icons';
@@ -307,7 +265,6 @@ import {
   MsImage,
   MsOptions,
   MsRichText,
-  MsSearchInput,
   MsSorter,
   MsSorterChangeEvent,
   MsSpinner,
@@ -323,7 +280,7 @@ import {
   useTheme,
   useWindowSize,
 } from 'megashark-lib';
-import { Ref, computed, inject, nextTick, onMounted, onUnmounted, ref } from 'vue';
+import { Ref, computed, inject, onMounted, onUnmounted, ref } from 'vue';
 
 enum SortWorkspaceBy {
   Name = 'name',
@@ -332,7 +289,6 @@ enum SortWorkspaceBy {
   LastUpdate = 'lastUpdate',
 }
 
-const fileContextMenu = useFileContextMenu();
 const contextMenu = useWorkspaceContextMenu(false);
 const workspaceAttributes = useWorkspaceAttributes();
 const actions = useWorkspaceActions();
@@ -346,16 +302,11 @@ const workspaceList: Ref<Array<WorkspaceInfo>> = ref([]);
 const displayView = ref(DisplayState.Grid);
 const workspaceFilters = ref<WorkspacesPageFilters>({ owner: true, manager: true, contributor: true, reader: true });
 const querying = ref(true);
-const searchInputRef = ref();
 
 const informationManager: Ref<InformationManager> = inject(InformationManagerKey)!;
 const storageManager: StorageManager = inject(StorageManagerKey)!;
 const hotkeyManager: HotkeyManager = inject(HotkeyManagerKey)!;
 const eventDistributor: Ref<EventDistributor> = inject(EventDistributorKey)!;
-const search = ref<FileSearch | undefined>(undefined);
-let searchAborter: AbortController | undefined = undefined;
-const searchPattern = ref('');
-const searchInputValue = ref('');
 const someHiddenWorkspaces = computed(() => workspaceList.value.some((wk) => workspaceAttributes.isHidden(wk.id)));
 
 let eventCbId: string | null = null;
@@ -408,10 +359,6 @@ onMounted(async (): Promise<void> => {
     async () => {
       displayView.value = displayView.value === DisplayState.Grid ? DisplayState.List : DisplayState.Grid;
     },
-  );
-  hotkeys.add(
-    { key: 'f', modifiers: Modifiers.Ctrl, platforms: Platforms.Web | Platforms.Desktop, disableIfModal: true, route: Routes.Workspaces },
-    async () => await searchInputRef.value?.setFocus(),
   );
 
   eventCbId = await eventDistributor.value.registerCallback(
@@ -738,80 +685,6 @@ async function onMenuUpdate(menu: WorkspaceMenu): Promise<void> {
     menu = WorkspaceMenu.All;
   }
   await navigateTo(Routes.Workspaces, { query: { workspaceMenu: menu } });
-}
-
-function onSearchValueChange(pattern: string): void {
-  searchInputValue.value = pattern;
-  startSearch(pattern);
-}
-
-async function cancelSearch(): Promise<void> {
-  if (searchAborter) {
-    searchAborter.abort();
-  }
-  search.value = undefined;
-}
-
-async function startSearch(pattern: string): Promise<void> {
-  await cancelSearch();
-  if (pattern.length < 3) {
-    return;
-  }
-  search.value = {
-    results: [],
-    pattern: pattern,
-    active: true,
-  };
-  searchAborter = new AbortController();
-  for (const wkInfo of filteredWorkspaces.value) {
-    for await (const result of fileSearch(wkInfo.handle, '/', pattern, searchAborter.signal)) {
-      if (search.value) {
-        search.value.results.push(result);
-      }
-      await nextTick();
-    }
-  }
-  if (search.value) {
-    search.value.active = false;
-  }
-  searchAborter = undefined;
-}
-
-async function onSearchResultClick(entry: SearchResult): Promise<void> {
-  searchPattern.value = '';
-  await cancelSearch();
-  navigateTo(Routes.Documents, {
-    query: { documentPath: entry.parent, selectFile: entry.stats.name, workspaceHandle: entry.workspaceHandle },
-  });
-}
-
-async function onSearchResultContextMenu(event: Event, entry: SearchResult, onFinished?: () => void): Promise<void> {
-  if (!userInfo.value) {
-    return;
-  }
-  const wkInfoResult = await getWorkspaceInfo(entry.workspaceHandle);
-  if (!wkInfoResult.ok) {
-    return;
-  }
-
-  const action = await fileContextMenu.openEntryContextMenu(
-    event,
-    [entry.stats],
-    wkInfoResult.value.selfRole === WorkspaceRole.Reader,
-    true,
-  );
-
-  if (action) {
-    await fileContextMenu.dispatchContextMenuAction(action, [entry.stats], wkInfoResult.value, userInfo.value.currentProfile);
-    if ([FileAction.Delete, FileAction.Rename, FileAction.MoveTo, FileAction.MakeACopy].includes(action)) {
-      if (search.value) {
-        await startSearch(searchPattern.value);
-      }
-    }
-  }
-  if (onFinished) {
-    onFinished();
-  }
 }
 </script>
 
