@@ -27,24 +27,22 @@
 </template>
 
 <script setup lang="ts">
-import { IonContent, IonPage } from '@ionic/vue';
-import {
-  chevronBack,
-} from 'ionicons/icons';
-import { nextTick, onMounted, ref } from 'vue';
-import {
-  FileSearchResult,
-  UserInfo,
-  WorkspaceHandle,
-  fileSearch,
-  listUsers,
-  listWorkspaces,
-} from '@/parsec';
-import { getCurrentRouteQuery, Query, QuerySearchParams, routerGoBack, Routes, SearchResourceType,
-  toQuerySearchParams, watchRoute } from '@/router';
 import { Search } from '@/components/search/types';
+import { fileSearch, FileSearchResult, listUsers, listWorkspaces, UserInfo, WorkspaceHandle } from '@/parsec';
+import {
+  getCurrentRouteQuery,
+  Query,
+  QuerySearchParams,
+  routerGoBack,
+  Routes,
+  SearchResourceType,
+  toQuerySearchParams,
+  watchRoute,
+} from '@/router';
 import FileSearchResults from '@/views/search/FileSearchResults.vue';
 import UserSearchResults from '@/views/search/UserSearchResults.vue';
+import { IonContent, IonPage } from '@ionic/vue';
+import { nextTick, onMounted, ref } from 'vue';
 
 const searchQuery = ref<QuerySearchParams | undefined>(undefined);
 const filesSearch = ref<Search<FileSearchResult> | undefined>(undefined);
@@ -194,6 +192,4 @@ async function startSearch(): Promise<void> {
 // }
 </script>
 
-<style scoped lang="scss">
-
-</style>
+<style scoped lang="scss"></style>

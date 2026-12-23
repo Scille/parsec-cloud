@@ -12,9 +12,7 @@
         :buttons="actionBarOptionsWorkspacesPage"
       >
         <div class="right-side">
-          <div
-            class="counter"
-          >
+          <div class="counter">
             <ion-text>
               {{
                 $msTranslate({

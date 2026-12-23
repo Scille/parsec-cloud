@@ -1140,6 +1140,13 @@
             }
         }
     },
+    "SearchPage": {
+        "resourceTypes": {
+            "all": "All",
+            "files": "Files",
+            "users": "Users"
+        }
+    },
     "FileDetails": {
         "fileTitle": "Details on the file",
         "folderTitle": "Details on the folder",

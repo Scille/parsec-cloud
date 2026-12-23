@@ -5,45 +5,89 @@
     <ms-search-input
       :placeholder="placeholder"
       :debounce="300"
-      @change="onSearchValueChange"
       v-model="pattern"
+      @change="onSearchValueChange"
+      @clear="onClear"
+    />
+    <search-resource-type-select
+      v-model="resourceType"
+      @update:model-value="onResourceSelected"
     />
   </div>
 </template>
 
 <script setup lang="ts">
-import { fromQuerySearchParams, getCurrentRouteName, getCurrentRouteQuery, getWorkspaceHandle, navigateTo, Query, QuerySearchParams, Routes, SearchResourceType, toQuerySearchParams, watchRoute } from '@/router';
+import { SearchResourceTypeSelect } from '@/components/search';
+import {
+  fromQuerySearchParams,
+  getCurrentRouteName,
+  getCurrentRouteQuery,
+  getWorkspaceHandle,
+  navigateTo,
+  Query,
+  QuerySearchParams,
+  routerGoBack,
+  Routes,
+  SearchResourceType,
+  toQuerySearchParams,
+  watchRoute,
+} from '@/router';
 import { MsSearchInput, Translatable } from 'megashark-lib';
-import { computed, ComputedRef, onMounted, ref } from 'vue';
+import { computed, ComputedRef, ref } from 'vue';
 
 const pattern = ref('');
+const resourceType = ref<SearchResourceType>(SearchResourceType.All);
+
 const placeholder: ComputedRef<Translatable> = computed(() => {
-  if (currentRoute.value === Routes.Workspaces) {
-    return 'SEARCH IN ALL WORKSPACES';
-  } else if (currentRoute.value === Routes.Documents) {
-    return 'SEARCH IN THIS WORKSPACE';
+  if (resourceType.value === SearchResourceType.Files) {
+    if (getWorkspaceHandle() !== undefined) {
+      return 'SEARCH THIS WORKSPACES';
+    }
+    return 'SEARCH FILES';
+  } else if (resourceType.value === SearchResourceType.Users) {
+    return 'SEARCH USERS';
+  } else {
+    return 'SEARCH ALL';
   }
-  return 'SEARCH';
 });
-const currentRoute = ref<Routes>(getCurrentRouteName() ?? Routes.Workspaces);
 
 watchRoute(async (newRoute) => {
-  currentRoute.value = newRoute.name as Routes;
-  if (!(newRoute.query as Query).search) {
-    pattern.value = '';
+  const currentRoute = newRoute.name as Routes;
+  const query = newRoute.query as Query;
+  if (query.search) {
+    const params = toQuerySearchParams(query.search);
+    if (params) {
+      resourceType.value = params.resource.type;
+      pattern.value = params.pattern;
+      return;
+    }
+  }
+  pattern.value = '';
+  if (currentRoute === Routes.Users) {
+    resourceType.value = SearchResourceType.Users;
+  } else if (currentRoute === Routes.Documents) {
+    resourceType.value = SearchResourceType.Files;
+  } else {
+    resourceType.value = SearchResourceType.All;
   }
 });
 
-onMounted(() => {
-  currentRoute.value = getCurrentRouteName() ?? Routes.Workspaces;
-});
+async function onResourceSelected(): Promise<void> {
+  if (getCurrentRouteName() === Routes.Search) {
+    onSearchValueChange();
+  }
+}
+
+async function onClear(): Promise<void> {
+  await routerGoBack();
+}
 
 async function onSearchValueChange(): Promise<void> {
   if (pattern.value.length < 3) {
     return;
   }
 
-  if (currentRoute.value === Routes.Search) {
+  if (getCurrentRouteName() === Routes.Search) {
     // Refresh
     const query = getCurrentRouteQuery();
     if (!query.search) {
@@ -54,22 +98,20 @@ async function onSearchValueChange(): Promise<void> {
       return;
     }
     params.pattern = pattern.value;
+    params.resource.type = resourceType.value;
+    if (params.resource.workspace && params.resource.type !== SearchResourceType.Files) {
+      params.resource.workspace = undefined;
+    }
     await navigateTo(Routes.Search, { query: { search: fromQuerySearchParams(params) }, replace: true });
   } else {
     // Navigate to search page
-    let searchParams!: QuerySearchParams;
-    if (currentRoute.value === Routes.Workspaces) {
-      searchParams = { pattern: pattern.value, resource: { type: SearchResourceType.All }};
-    } else if (currentRoute.value === Routes.Documents) {
-      searchParams = { pattern: pattern.value, resource: { type: SearchResourceType.Files, workspace: getWorkspaceHandle() } };
-    } else if (currentRoute.value === Routes.Users) {
-      searchParams = { pattern: pattern.value, resource: { type: SearchResourceType.Users } };
-    }
+    const searchParams: QuerySearchParams = {
+      pattern: pattern.value,
+      resource: { type: resourceType.value, workspace: getWorkspaceHandle() },
+    };
     await navigateTo(Routes.Search, { query: { search: fromQuerySearchParams(searchParams) } });
   }
 }
 </script>
 
-<style scoped lang="scss">
-
-</style>
+<style scoped lang="scss"></style>

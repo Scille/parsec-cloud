@@ -58,9 +58,9 @@
 
 <script setup lang="ts">
 import NoSearchResults from '@/assets/images/no-element-file.svg?raw';
+import { UserInfo } from '@/parsec';
 import { IonList, IonListHeader, IonText } from '@ionic/vue';
 import { MsImage, useWindowSize } from 'megashark-lib';
-import { UserInfo } from '@/parsec';
 
 defineProps<{
   pattern: string;

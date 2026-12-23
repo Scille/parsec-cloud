@@ -31,9 +31,7 @@
             class="workspace-role-tag"
           />
 
-          <div
-            class="counter"
-          >
+          <div class="counter">
             <ion-text
               class="counter-text"
               v-if="selectedFilesCount === 0"

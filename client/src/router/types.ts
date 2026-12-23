@@ -348,7 +348,7 @@ export enum SearchResourceType {
 
 export interface QuerySearchParams {
   pattern: string;
-  resource: { type: SearchResourceType.Files, workspace?: WorkspaceHandle } | { type: SearchResourceType.All } | { type: SearchResourceType.Users };
+  resource: { type: SearchResourceType; workspace?: WorkspaceHandle };
 }
 
 export function toQuerySearchParams(search: string): QuerySearchParams | undefined {

@@ -249,7 +249,6 @@ import InvitationsButton from '@/components/header/InvitationsButton.vue';
 import SmallDisplaySecurityRecommendations from '@/components/header/SmallDisplaySecurityRecommendations.vue';
 import { RecommendationAction, SecurityWarnings, getSecurityWarnings } from '@/components/misc';
 import RecommendationChecklistPopoverModal from '@/components/misc/RecommendationChecklistPopoverModal.vue';
-import GlobalSearchInput from '@/views/search/GlobalSearchInput.vue';
 import {
   ClientInfo,
   Path,
@@ -294,6 +293,7 @@ import { Information, InformationLevel, InformationManager, InformationManagerKe
 import useSidebarMenu from '@/services/sidebarMenu';
 import ProfileHeaderOrganization from '@/views/header/ProfileHeaderOrganization.vue';
 import WorkspaceSwitchModal from '@/views/header/WorkspaceSwitchModal.vue';
+import GlobalSearchInput from '@/views/search/GlobalSearchInput.vue';
 import { openSettingsModal } from '@/views/settings';
 import {
   IonButton,

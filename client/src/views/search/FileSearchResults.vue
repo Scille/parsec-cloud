@@ -99,8 +99,8 @@
 import NoSearchResults from '@/assets/images/no-element-file.svg?raw';
 import { detectFileContentType, FileContentType } from '@/common/fileTypes';
 import DocumentFilter from '@/components/files/explorer/DocumentFilter.vue';
-import FileSearchResultItem from '@/components/search/FileSearchResultItem.vue';
 import { DocumentFilters, DocumentFiltersIncludeAll, DocumentFiltersIncludeNone } from '@/components/files/types';
+import FileSearchResultItem from '@/components/search/FileSearchResultItem.vue';
 import { FileSearchResult } from '@/parsec';
 import { IonButton, IonIcon, IonList, IonListHeader, IonText } from '@ionic/vue';
 import { checkmark, text } from 'ionicons/icons';

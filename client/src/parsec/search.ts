@@ -76,7 +76,7 @@ export async function* fileSearch(
   root: FsPath,
   pattern: string,
   signal: AbortSignal,
-): AsyncGenerator<SearchResult> {
+): AsyncGenerator<FileSearchResult> {
   const rootResult = match(pattern, root);
   const stack: Array<{ path: FsPath; highlightedParent?: Array<HighlightSegment> }> = [
     {
