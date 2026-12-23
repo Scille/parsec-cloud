@@ -9,5 +9,17 @@ import PdfjsViewer from '@/views/files/handler/viewer/PdfjsViewer.vue';
 import PdfViewer from '@/views/files/handler/viewer/PdfViewer.vue';
 import TextViewer from '@/views/files/handler/viewer/TextViewer.vue';
 import VideoViewer from '@/views/files/handler/viewer/VideoViewer.vue';
+import ZipViewer from '@/views/files/handler/viewer/ZipViewer.vue';
 
-export { AudioViewer, FileViewer, FileViewerWrapper, ImageViewer, NativePdfViewer, PdfViewer, PdfjsViewer, TextViewer, VideoViewer };
+export {
+  AudioViewer,
+  FileViewer,
+  FileViewerWrapper,
+  ImageViewer,
+  NativePdfViewer,
+  PdfViewer,
+  PdfjsViewer,
+  TextViewer,
+  VideoViewer,
+  ZipViewer,
+};

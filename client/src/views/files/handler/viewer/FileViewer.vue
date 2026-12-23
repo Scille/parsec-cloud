@@ -13,11 +13,11 @@
 import { FileContentType } from '@/common/fileTypes';
 import { Information, InformationLevel, InformationManager, InformationManagerKey, PresentationMode } from '@/services/informationManager';
 import { SaveState } from '@/views/files/handler/types';
-import { AudioViewer, ImageViewer, PdfViewer, TextViewer, VideoViewer } from '@/views/files/handler/viewer';
+import { AudioViewer, ImageViewer, PdfViewer, TextViewer, VideoViewer, ZipViewer } from '@/views/files/handler/viewer';
 import { FileContentInfo } from '@/views/files/handler/viewer/utils';
 import { inject, onMounted, onUnmounted, Ref, shallowRef } from 'vue';
 
-type ViewerType = typeof AudioViewer | typeof ImageViewer | typeof PdfViewer | typeof TextViewer | typeof VideoViewer;
+type ViewerType = typeof AudioViewer | typeof ImageViewer | typeof PdfViewer | typeof TextViewer | typeof VideoViewer | typeof ZipViewer;
 
 const informationManager: Ref<InformationManager> = inject(InformationManagerKey)!;
 const viewerComponent: Ref<ViewerType | undefined> = shallowRef(undefined);
@@ -68,6 +68,8 @@ async function getComponent(): Promise<ViewerType | undefined> {
       return PdfViewer;
     case FileContentType.Text:
       return TextViewer;
+    case FileContentType.Archive:
+      return ZipViewer;
   }
 }
 

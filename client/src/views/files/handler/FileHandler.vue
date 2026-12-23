@@ -905,13 +905,11 @@ async function openActionMenu(event: Event): Promise<void> {
           position: relative;
           margin-left: ms.spacing('padding-lg');
           --background: none;
-          color: ms.color('text-base-label');
+          --background-hover: none;
+          --background-activated: none;
+          --color: #{ms.color('text-base-label')};
+          --color-hover: #{ms.color('text-base-label')};
           opacity: ms.opacity('7');
-
-          &::part(native) {
-            --background: none;
-            --background-hover: none;
-          }
 
           ion-icon {
             font-size: 1rem;
