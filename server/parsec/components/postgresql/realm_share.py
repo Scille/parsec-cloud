@@ -88,14 +88,16 @@ SELECT
 _q_share = Q(
     """
 WITH new_realm_user_role AS (
-    INSERT INTO realm_user_role (
-        realm,
-        user_,
-        role,
-        certificate,
-        certified_by,
-        certified_on
-    ) VALUES (
+    INSERT INTO
+        realm_user_role (
+            realm,
+            user_,
+            role,
+            certificate,
+            certified_by,
+            certified_on
+        )
+    VALUES (
         $realm_internal_id,
         $recipient_internal_id,
         $role,
@@ -107,13 +109,15 @@ WITH new_realm_user_role AS (
 ),
 
 new_realm_keys_bundle_access AS (
-    INSERT INTO realm_keys_bundle_access (
-        realm,
-        user_,
-        realm_keys_bundle,
-        access,
-        from_sharing
-    ) VALUES (
+    INSERT INTO
+        realm_keys_bundle_access (
+            realm,
+            user_,
+            realm_keys_bundle,
+            access,
+            from_sharing
+        )
+    VALUES (
         $realm_internal_id,
         $recipient_internal_id,
         $keys_bundle_internal_id,

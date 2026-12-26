@@ -67,17 +67,18 @@ WITH new_human AS (
 ),
 
 new_user AS (
-    INSERT INTO user_ (
-        organization,
-        user_id,
-        initial_profile,
-        current_profile,
-        user_certificate,
-        redacted_user_certificate,
-        user_certifier,
-        created_on,
-        human
-    )
+    INSERT INTO
+        user_ (
+            organization,
+            user_id,
+            initial_profile,
+            current_profile,
+            user_certificate,
+            redacted_user_certificate,
+            user_certifier,
+            created_on,
+            human
+        )
     VALUES (
         $organization_internal_id,
         $user_id,
@@ -93,17 +94,18 @@ new_user AS (
 ),
 
 new_device AS (
-    INSERT INTO device (
-        organization,
-        user_,
-        device_id,
-        device_label,
-        verify_key,
-        device_certificate,
-        redacted_device_certificate,
-        device_certifier,
-        created_on
-    )
+    INSERT INTO
+        device (
+            organization,
+            user_,
+            device_id,
+            device_label,
+            verify_key,
+            device_certificate,
+            redacted_device_certificate,
+            device_certifier,
+            created_on
+        )
     (
         SELECT
             $organization_internal_id AS organization,

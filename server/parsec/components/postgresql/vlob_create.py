@@ -128,16 +128,17 @@ SELECT
 _q_insert_vlob = Q(
     """
 WITH new_vlob AS (
-    INSERT INTO vlob_atom (
-        realm,
-        key_index,
-        vlob_id,
-        version,
-        blob,
-        size,
-        author,
-        created_on
-    )
+    INSERT INTO
+        vlob_atom (
+            realm,
+            key_index,
+            vlob_id,
+            version,
+            blob,
+            size,
+            author,
+            created_on
+        )
     SELECT
         $realm_internal_id AS realm,
         $key_index AS key_index,

@@ -34,11 +34,13 @@ FOR UPDATE
 
 
 _q_insert_validation_code = Q("""
-INSERT INTO account_delete_validation_code (
-    account,
-    validation_code,
-    created_at
-) VALUES (
+INSERT INTO
+    account_delete_validation_code (
+        account,
+        validation_code,
+        created_at
+    )
+VALUES (
     $account_internal_id,
     $validation_code,
     $created_at

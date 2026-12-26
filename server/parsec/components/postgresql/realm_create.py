@@ -48,12 +48,14 @@ from parsec.events import EventRealmCertificate
 
 _q_lock_realm_creation = Q(
     """
-INSERT INTO realm (
-    organization,
-    realm_id,
-    created_on,
-    key_index
-) VALUES (
+INSERT INTO
+    realm (
+        organization,
+        realm_id,
+        created_on,
+        key_index
+    )
+VALUES (
     $organization_internal_id,
     $realm_id,
     $timestamp,
@@ -78,14 +80,16 @@ WHERE
 _q_create_realm = Q(
     f"""
 WITH new_realm_user_role AS (
-    INSERT INTO realm_user_role (
-        realm,
-        user_,
-        role,
-        certificate,
-        certified_by,
-        certified_on
-    ) VALUES (
+    INSERT INTO
+        realm_user_role (
+            realm,
+            user_,
+            role,
+            certificate,
+            certified_by,
+            certified_on
+        )
+    VALUES (
         $realm_internal_id,
         {q_user_internal_id(organization="$organization_internal_id", user_id="$user_id")},  -- noqa: LT14
         'OWNER',
@@ -97,11 +101,13 @@ WITH new_realm_user_role AS (
 ),
 
 new_realm_topic AS (
-    INSERT INTO realm_topic (
-        organization,
-        realm,
-        last_timestamp
-    ) VALUES (
+    INSERT INTO
+        realm_topic (
+            organization,
+            realm,
+            last_timestamp
+        )
+    VALUES (
         $organization_internal_id,
         $realm_internal_id,
         $timestamp

@@ -104,15 +104,17 @@ FROM my_active_sequester_services
 
 _q_insert_keys_bundle = Q("""
 WITH new_realm_keys_bundle AS (
-    INSERT INTO realm_keys_bundle (
-        realm,
-        key_index,
-        realm_key_rotation_certificate,
-        certified_by,
-        certified_on,
-        key_canary,
-        keys_bundle
-    ) VALUES (
+    INSERT INTO
+        realm_keys_bundle (
+            realm,
+            key_index,
+            realm_key_rotation_certificate,
+            certified_by,
+            certified_on,
+            key_canary,
+            keys_bundle
+        )
+    VALUES (
         $realm_internal_id,
         $key_index,
         $realm_key_rotation_certificate,
@@ -146,13 +148,15 @@ SELECT
 """)
 
 _q_insert_participants_keys_bundle_access = Q(f"""
-INSERT INTO realm_keys_bundle_access (
-    realm,
-    user_,
-    realm_keys_bundle,
-    access,
-    from_sharing
-) VALUES (
+INSERT INTO
+    realm_keys_bundle_access (
+        realm,
+        user_,
+        realm_keys_bundle,
+        access,
+        from_sharing
+    )
+VALUES (
     $realm_internal_id,
     {q_user_internal_id(organization="$organization_internal_id", user_id="$user_id")},  -- noqa: LT14
     $realm_keys_bundle_internal_id,
@@ -162,12 +166,14 @@ INSERT INTO realm_keys_bundle_access (
 """)
 
 _q_insert_sequester_services_keys_bundle_access = Q(f"""
-INSERT INTO realm_sequester_keys_bundle_access (
-    realm,
-    sequester_service,
-    realm_keys_bundle,
-    access
-) VALUES (
+INSERT INTO
+    realm_sequester_keys_bundle_access (
+        realm,
+        sequester_service,
+        realm_keys_bundle,
+        access
+    )
+VALUES (
     $realm_internal_id,
     {q_sequester_service_internal_id(organization="$organization_internal_id", service_id="$service_id")},  -- noqa: LT05,LT14
     $realm_keys_bundle_internal_id,

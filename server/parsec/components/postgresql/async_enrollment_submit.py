@@ -96,11 +96,13 @@ SELECT
 
 
 _q_insert_pki_x509_certificate = Q("""
-INSERT INTO pki_x509_certificate (
-    sha256_fingerprint,
-    parent,
-    der_content
-) VALUES (
+INSERT INTO
+    pki_x509_certificate (
+        sha256_fingerprint,
+        parent,
+        der_content
+    )
+VALUES (
     $sha256_fingerprint,
     $parent,
     $der_content
@@ -123,20 +125,21 @@ WITH my_cancelled_enrollments AS (
 ),
 
 my_inserted_enrollment AS (
-    INSERT INTO async_enrollment (
-        organization,
-        enrollment_id,
-        submitted_on,
-        submit_payload,
-        submit_payload_requested_human_handle_email,
-        submit_payload_signature_type,
-        submit_payload_signature_pki_signature,
-        submit_payload_signature_pki_algorithm,
-        submit_payload_signature_pki_author_x509_certificate,
-        submit_payload_signature_openbao_signature,
-        submit_payload_signature_openbao_author_entity_id,
-        state
-    )
+    INSERT INTO
+        async_enrollment (
+            organization,
+            enrollment_id,
+            submitted_on,
+            submit_payload,
+            submit_payload_requested_human_handle_email,
+            submit_payload_signature_type,
+            submit_payload_signature_pki_signature,
+            submit_payload_signature_pki_algorithm,
+            submit_payload_signature_pki_author_x509_certificate,
+            submit_payload_signature_openbao_signature,
+            submit_payload_signature_openbao_author_entity_id,
+            state
+        )
     VALUES (
         $organization_internal_id,
         $enrollment_id,

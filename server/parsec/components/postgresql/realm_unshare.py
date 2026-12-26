@@ -70,14 +70,16 @@ SELECT
 _q_unshare = Q(
     """
 WITH new_realm_user_role AS (
-    INSERT INTO realm_user_role (
-        realm,
-        user_,
-        role,
-        certificate,
-        certified_by,
-        certified_on
-    ) VALUES (
+    INSERT INTO
+        realm_user_role (
+            realm,
+            user_,
+            role,
+            certificate,
+            certified_by,
+            certified_on
+        )
+    VALUES (
         $realm_internal_id,
         $recipient_internal_id,
         NULL,

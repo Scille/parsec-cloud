@@ -49,19 +49,20 @@ SELECT (SELECT COUNT(*) FROM disabled_auth_methods) AS disabled_count
 """)
 
 _q_insert_auth_method = Q("""
-INSERT INTO vault_authentication_method (
-    auth_method_id,
-    vault,
-    created_on,
-    created_by_ip,
-    created_by_user_agent,
-    mac_key,
-    vault_key_access,
-    password_algorithm,
-    password_algorithm_argon2id_opslimit,
-    password_algorithm_argon2id_memlimit_kb,
-    password_algorithm_argon2id_parallelism
-)
+INSERT INTO
+    vault_authentication_method (
+        auth_method_id,
+        vault,
+        created_on,
+        created_by_ip,
+        created_by_user_agent,
+        mac_key,
+        vault_key_access,
+        password_algorithm,
+        password_algorithm_argon2id_opslimit,
+        password_algorithm_argon2id_memlimit_kb,
+        password_algorithm_argon2id_parallelism
+    )
 VALUES (
     $auth_method_id,
     $vault_internal_id,

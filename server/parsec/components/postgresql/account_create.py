@@ -67,11 +67,13 @@ FOR UPDATE
 """)
 
 _q_insert_validation_code = Q("""
-INSERT INTO account_create_validation_code (
-    email,
-    validation_code,
-    created_at
-) VALUES (
+INSERT INTO
+    account_create_validation_code (
+        email,
+        validation_code,
+        created_at
+    )
+VALUES (
     $email,
     $validation_code,
     $created_at
@@ -150,10 +152,11 @@ WITH removed_validation_code AS (
 ),
 
 new_account AS (
-    INSERT INTO account (
-        email,
-        human_handle_label
-    )
+    INSERT INTO
+        account (
+            email,
+            human_handle_label
+        )
     VALUES (
         $email,
         $human_handle_label
@@ -169,9 +172,10 @@ new_account AS (
 ),
 
 new_vault AS (
-    INSERT INTO vault (
-        account
-    )
+    INSERT INTO
+        vault (
+            account
+        )
     VALUES (
         -- Note this code will crash if the account already exists and is not deleted
         -- (since in this case the value here will be `NULL`).
@@ -184,19 +188,20 @@ new_vault AS (
 ),
 
 new_vault_authentication_method AS (
-    INSERT INTO vault_authentication_method (
-        auth_method_id,
-        vault,
-        created_on,
-        created_by_ip,
-        created_by_user_agent,
-        mac_key,
-        vault_key_access,
-        password_algorithm,
-        password_algorithm_argon2id_opslimit,
-        password_algorithm_argon2id_memlimit_kb,
-        password_algorithm_argon2id_parallelism
-    )
+    INSERT INTO
+        vault_authentication_method (
+            auth_method_id,
+            vault,
+            created_on,
+            created_by_ip,
+            created_by_user_agent,
+            mac_key,
+            vault_key_access,
+            password_algorithm,
+            password_algorithm_argon2id_opslimit,
+            password_algorithm_argon2id_memlimit_kb,
+            password_algorithm_argon2id_parallelism
+        )
     VALUES (
         $auth_method_id,
         (SELECT _id FROM new_vault),

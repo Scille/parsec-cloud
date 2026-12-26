@@ -52,15 +52,17 @@ SELECT
 
 _q_create_service = Q("""
 WITH new_sequester_service AS (
-    INSERT INTO sequester_service (
-        organization,
-        service_id,
-        service_certificate,
-        service_label,
-        created_on,
-        service_type,
-        webhook_url
-    ) VALUES (
+    INSERT INTO
+        sequester_service (
+            organization,
+            service_id,
+            service_certificate,
+            service_label,
+            created_on,
+            service_type,
+            webhook_url
+        )
+    VALUES (
         $organization_internal_id,
         $service_id,
         $service_certificate,

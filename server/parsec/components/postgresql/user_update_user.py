@@ -48,13 +48,14 @@ _q_update_user = Q(
     """
 WITH
 new_profile AS (
-    INSERT INTO profile (
-        user_,
-        profile,
-        profile_certificate,
-        certified_by,
-        certified_on
-    )
+    INSERT INTO
+        profile (
+            user_,
+            profile,
+            profile_certificate,
+            certified_by,
+            certified_on
+        )
     VALUES (
         $user_internal_id,
         $profile,

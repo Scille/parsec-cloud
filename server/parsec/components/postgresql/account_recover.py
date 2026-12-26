@@ -36,11 +36,13 @@ FOR UPDATE
 
 
 _q_insert_validation_code = Q("""
-INSERT INTO account_recover_validation_code (
-    account,
-    validation_code,
-    created_at
-) VALUES (
+INSERT INTO
+    account_recover_validation_code (
+        account,
+        validation_code,
+        created_at
+    )
+VALUES (
     $account_internal_id,
     $validation_code,
     $created_at
@@ -148,9 +150,10 @@ WITH removed_validation_code AS (
 ),
 
 new_vault AS (
-    INSERT INTO vault (
-        account
-    )
+    INSERT INTO
+        vault (
+            account
+        )
     VALUES (
         $account_internal_id
     )
@@ -158,19 +161,20 @@ new_vault AS (
 ),
 
 new_auth_method AS (
-    INSERT INTO vault_authentication_method (
-        auth_method_id,
-        vault,
-        created_on,
-        created_by_ip,
-        created_by_user_agent,
-        mac_key,
-        vault_key_access,
-        password_algorithm,
-        password_algorithm_argon2id_opslimit,
-        password_algorithm_argon2id_memlimit_kb,
-        password_algorithm_argon2id_parallelism
-    )
+    INSERT INTO
+        vault_authentication_method (
+            auth_method_id,
+            vault,
+            created_on,
+            created_by_ip,
+            created_by_user_agent,
+            mac_key,
+            vault_key_access,
+            password_algorithm,
+            password_algorithm_argon2id_opslimit,
+            password_algorithm_argon2id_memlimit_kb,
+            password_algorithm_argon2id_parallelism
+        )
     VALUES (
         $new_auth_method_id,
         (SELECT _id FROM new_vault),
