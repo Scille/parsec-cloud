@@ -48,10 +48,12 @@ LIMIT 1
 _q_insert_shamir_recovery_setup = Q(
     """
 WITH shamir_recovery_topic_update AS (
-    INSERT INTO shamir_recovery_topic (
-        organization,
-        last_timestamp
-    ) VALUES (
+    INSERT INTO
+        shamir_recovery_topic (
+            organization,
+            last_timestamp
+        )
+    VALUES (
         $organization_internal_id,
         $created_on
     )
@@ -63,16 +65,18 @@ WITH shamir_recovery_topic_update AS (
     RETURNING TRUE
 )
 
-INSERT INTO shamir_recovery_setup (
-    organization,
-    user_,
-    created_on,
-    brief_certificate,
-    reveal_token,
-    threshold,
-    shares,
-    ciphered_data
-) VALUES (
+INSERT INTO
+    shamir_recovery_setup (
+        organization,
+        user_,
+        created_on,
+        brief_certificate,
+        reveal_token,
+        threshold,
+        shares,
+        ciphered_data
+    )
+VALUES (
     $organization_internal_id,
     $author_user_internal_id,
     $created_on,
@@ -89,13 +93,15 @@ RETURNING _id AS shamir_recovery_setup_internal_id
 
 _q_insert_shamir_recovery_share = Q(
     """
-INSERT INTO shamir_recovery_share (
-    organization,
-    shamir_recovery,
-    recipient,
-    share_certificate,
-    shares
-) VALUES (
+INSERT INTO
+    shamir_recovery_share (
+        organization,
+        shamir_recovery,
+        recipient,
+        share_certificate,
+        shares
+    )
+VALUES (
     $organization_internal_id,
     $shamir_recovery_setup_internal_id,
     $recipient_internal_id,

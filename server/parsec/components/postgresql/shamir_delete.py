@@ -46,10 +46,12 @@ _q_mark_shamir_recovery_setup_as_deleted = Q(
     """
 WITH
 shamir_recovery_topic_update AS (
-    INSERT INTO shamir_recovery_topic (
-        organization,
-        last_timestamp
-    ) VALUES (
+    INSERT INTO
+        shamir_recovery_topic (
+            organization,
+            last_timestamp
+        )
+    VALUES (
         $organization_internal_id,
         $deleted_on
     )

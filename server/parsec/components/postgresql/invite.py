@@ -487,16 +487,17 @@ WHERE
 
 _q_insert_invitation = Q(
     f"""
-INSERT INTO invitation (
-    organization,
-    token,
-    type,
-    user_invitation_claimer_email,
-    device_invitation_claimer,
-    shamir_recovery,
-    created_by_device,
-    created_on
-)
+INSERT INTO
+    invitation (
+        organization,
+        token,
+        type,
+        user_invitation_claimer_email,
+        device_invitation_claimer,
+        shamir_recovery,
+        created_by_device,
+        created_on
+    )
 VALUES (
     {q_organization_internal_id("$organization_id")},  -- noqa: LT14
     $token,
@@ -777,11 +778,12 @@ LIMIT 1
 _q_get_or_create_active_attempt = Q(
     f"""
 WITH result AS (
-    INSERT INTO greeting_attempt (
-        organization,
-        greeting_attempt_id,
-        greeting_session
-    )
+    INSERT INTO
+        greeting_attempt (
+            organization,
+            greeting_attempt_id,
+            greeting_session
+        )
     VALUES (
         {q_organization_internal_id("$organization_id")},  -- noqa: LT14
         $new_greeting_attempt_id,
@@ -919,11 +921,12 @@ SELECT COALESCE(
 
 _q_greeter_step = Q(
     """
-INSERT INTO greeting_step (
-    greeting_attempt,
-    step,
-    greeter_data
-)
+INSERT INTO
+    greeting_step (
+        greeting_attempt,
+        step,
+        greeter_data
+    )
 VALUES (
     $greeting_attempt_internal_id,
     $step,
@@ -938,11 +941,12 @@ RETURNING claimer_data
 
 _q_claimer_step = Q(
     """
-INSERT INTO greeting_step (
-    greeting_attempt,
-    step,
-    claimer_data
-)
+INSERT INTO
+    greeting_step (
+        greeting_attempt,
+        step,
+        claimer_data
+    )
 VALUES (
     $greeting_attempt_internal_id,
     $step,

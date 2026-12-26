@@ -21,18 +21,19 @@ from parsec.types import (
 _q_insert_organization = Q(
     """
 WITH new_organization AS (
-    INSERT INTO organization (
-        organization_id,
-        bootstrap_token,
-        active_users_limit,
-        user_profile_outsider_allowed,
-        _created_on,
-        _bootstrapped_on,
-        _expired_on,
-        realm_minimum_archiving_period_before_deletion,
-        tos_updated_on,
-        tos_per_locale_urls
-    )
+    INSERT INTO
+        organization (
+            organization_id,
+            bootstrap_token,
+            active_users_limit,
+            user_profile_outsider_allowed,
+            _created_on,
+            _bootstrapped_on,
+            _expired_on,
+            realm_minimum_archiving_period_before_deletion,
+            tos_updated_on,
+            tos_per_locale_urls
+        )
     VALUES (
         $organization_id,
         $bootstrap_token,
@@ -68,10 +69,11 @@ WITH new_organization AS (
 new_common_topic AS (
     -- New organization's `common` topic must be added in the database since it is locked
     -- during organization bootstrap to handle concurrency.
-    INSERT INTO common_topic (
-        organization,
-        last_timestamp
-    )
+    INSERT INTO
+        common_topic (
+            organization,
+            last_timestamp
+        )
     -- Note the EPOCH (i.e. 1970-01-01T00:00:00Z) here!
     -- This is because the `common` topic currently has no certificates
     -- Notes:

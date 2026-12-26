@@ -25,19 +25,20 @@ q_test_duplicate_organization = Q(
     f"""
 WITH
 new_organization_ids AS (
-    INSERT INTO organization (
-        organization_id,
-        bootstrap_token,
-        root_verify_key,
-        _expired_on,
-        user_profile_outsider_allowed,
-        active_users_limit,
-        _bootstrapped_on,
-        _created_on,
-        sequester_authority_certificate,
-        sequester_authority_verify_key_der,
-        realm_minimum_archiving_period_before_deletion
-    )
+    INSERT INTO
+        organization (
+            organization_id,
+            bootstrap_token,
+            root_verify_key,
+            _expired_on,
+            user_profile_outsider_allowed,
+            active_users_limit,
+            _bootstrapped_on,
+            _created_on,
+            sequester_authority_certificate,
+            sequester_authority_verify_key_der,
+            realm_minimum_archiving_period_before_deletion
+        )
     SELECT
         $target_id AS organization_id,
         bootstrap_token,
@@ -56,18 +57,19 @@ new_organization_ids AS (
 ),
 
 new_sequester_services AS (
-    INSERT INTO sequester_service (
-        organization,
-        service_id,
-        service_certificate,
-        service_label,
-        created_on,
-        disabled_on,
-        webhook_url,
-        service_type,
-        revoked_on,
-        sequester_revoked_service_certificate
-    )
+    INSERT INTO
+        sequester_service (
+            organization,
+            service_id,
+            service_certificate,
+            service_label,
+            created_on,
+            disabled_on,
+            webhook_url,
+            service_type,
+            revoked_on,
+            sequester_revoked_service_certificate
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         service_id,
@@ -91,11 +93,12 @@ new_sequester_services AS (
 ),
 
 new_human_ids AS (
-    INSERT INTO human (
-        organization,
-        email,
-        label
-    )
+    INSERT INTO
+        human (
+            organization,
+            email,
+            label
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         email,
@@ -107,20 +110,21 @@ new_human_ids AS (
 ),
 
 new_users AS (
-    INSERT INTO user_ (
-        organization,
-        user_id,
-        user_certificate,
-        user_certifier,
-        created_on,
-        revoked_on,
-        revoked_user_certificate,
-        revoked_user_certifier,
-        human,
-        redacted_user_certificate,
-        current_profile,
-        initial_profile
-    )
+    INSERT INTO
+        user_ (
+            organization,
+            user_id,
+            user_certificate,
+            user_certifier,
+            created_on,
+            revoked_on,
+            revoked_user_certificate,
+            revoked_user_certifier,
+            human,
+            redacted_user_certificate,
+            current_profile,
+            initial_profile
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         user_id,
@@ -144,17 +148,18 @@ new_users AS (
 ),
 
 new_devices AS (
-    INSERT INTO device (
-        organization,
-        user_,
-        device_id,
-        verify_key,
-        device_certificate,
-        device_certifier,
-        created_on,
-        redacted_device_certificate,
-        device_label
-    )
+    INSERT INTO
+        device (
+            organization,
+            user_,
+            device_id,
+            verify_key,
+            device_certificate,
+            device_certifier,
+            created_on,
+            redacted_device_certificate,
+            device_label
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         (
@@ -217,13 +222,14 @@ patched_device_certifiers AS (
 ),
 
 new_profiles AS (
-    INSERT INTO profile (
-        user_,
-        profile,
-        profile_certificate,
-        certified_by,
-        certified_on
-    )
+    INSERT INTO
+        profile (
+            user_,
+            profile,
+            profile_certificate,
+            certified_by,
+            certified_on
+        )
     SELECT
         (
             SELECT new_users._id
@@ -246,18 +252,19 @@ new_profiles AS (
 ),
 
 new_shamir_recovery_setups AS (
-    INSERT INTO shamir_recovery_setup (
-        organization,
-        user_,
-        brief_certificate,
-        reveal_token,
-        threshold,
-        shares,
-        ciphered_data,
-        created_on,
-        deleted_on,
-        deletion_certificate
-    )
+    INSERT INTO
+        shamir_recovery_setup (
+            organization,
+            user_,
+            brief_certificate,
+            reveal_token,
+            threshold,
+            shares,
+            ciphered_data,
+            created_on,
+            deleted_on,
+            deletion_certificate
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         (
@@ -279,13 +286,14 @@ new_shamir_recovery_setups AS (
 ),
 
 new_shamir_recovery_shares AS (
-    INSERT INTO shamir_recovery_share (
-        organization,
-        shamir_recovery,
-        recipient,
-        share_certificate,
-        shares
-    )
+    INSERT INTO
+        shamir_recovery_share (
+            organization,
+            shamir_recovery,
+            recipient,
+            share_certificate,
+            shares
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         (
@@ -311,19 +319,20 @@ new_shamir_recovery_shares AS (
 ),
 
 new_invitations AS (
-    INSERT INTO invitation (
-        organization,
-        token,
-        type,
-        created_by_device,
-        created_by_service_label,
-        user_invitation_claimer_email,
-        device_invitation_claimer,
-        created_on,
-        deleted_on,
-        deleted_reason,
-        shamir_recovery
-    )
+    INSERT INTO
+        invitation (
+            organization,
+            token,
+            type,
+            created_by_device,
+            created_by_service_label,
+            user_invitation_claimer_email,
+            device_invitation_claimer,
+            created_on,
+            deleted_on,
+            deleted_reason,
+            shamir_recovery
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         token,
@@ -359,13 +368,14 @@ new_invitations AS (
 ),
 
 new_realms AS (
-    INSERT INTO realm (
-        organization,
-        realm_id,
-        key_index,
-        created_on,
-        status
-    )
+    INSERT INTO
+        realm (
+            organization,
+            realm_id,
+            key_index,
+            created_on,
+            status
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         realm_id,
@@ -379,14 +389,15 @@ new_realms AS (
 ),
 
 new_realm_user_roles AS (
-    INSERT INTO realm_user_role (
-        realm,
-        user_,
-        role,
-        certificate,
-        certified_by,
-        certified_on
-    )
+    INSERT INTO
+        realm_user_role (
+            realm,
+            user_,
+            role,
+            certificate,
+            certified_by,
+            certified_on
+        )
     SELECT
         (
             SELECT new_realms._id
@@ -414,14 +425,15 @@ new_realm_user_roles AS (
 ),
 
 new_realm_archivings AS (
-    INSERT INTO realm_archiving (
-        realm,
-        configuration,
-        deletion_date,
-        certificate,
-        certified_by,
-        certified_on
-    )
+    INSERT INTO
+        realm_archiving (
+            realm,
+            configuration,
+            deletion_date,
+            certificate,
+            certified_by,
+            certified_on
+        )
     SELECT
         (
             SELECT new_realms._id
@@ -445,16 +457,17 @@ new_realm_archivings AS (
 ),
 
 new_vlob_atoms AS (
-    INSERT INTO vlob_atom (
-        realm,
-        key_index,
-        vlob_id,
-        version,
-        blob,
-        size,
-        author,
-        created_on
-    )
+    INSERT INTO
+        vlob_atom (
+            realm,
+            key_index,
+            vlob_id,
+            version,
+            blob,
+            size,
+            author,
+            created_on
+        )
     SELECT
         (
             SELECT new_realms._id
@@ -480,15 +493,16 @@ new_vlob_atoms AS (
 ),
 
 new_blocks AS (
-    INSERT INTO block (
-        block_id,
-        realm,
-        author,
-        size,
-        created_on,
-        deleted_on,
-        key_index
-    )
+    INSERT INTO
+        block (
+            block_id,
+            realm,
+            author,
+            size,
+            created_on,
+            deleted_on,
+            key_index
+        )
     SELECT
         block.block_id,
         (
@@ -513,15 +527,16 @@ new_blocks AS (
 ),
 
 new_realm_keys_bundle AS (
-    INSERT INTO realm_keys_bundle (
-        realm,
-        key_index,
-        realm_key_rotation_certificate,
-        certified_by,
-        certified_on,
-        key_canary,
-        keys_bundle
-    )
+    INSERT INTO
+        realm_keys_bundle (
+            realm,
+            key_index,
+            realm_key_rotation_certificate,
+            certified_by,
+            certified_on,
+            key_canary,
+            keys_bundle
+        )
     SELECT
         (
             SELECT new_realms._id
@@ -546,13 +561,14 @@ new_realm_keys_bundle AS (
 ),
 
 new_realm_keys_bundle_access AS (
-    INSERT INTO realm_keys_bundle_access (
-        realm,
-        user_,
-        realm_keys_bundle,
-        access,
-        from_sharing
-    )
+    INSERT INTO
+        realm_keys_bundle_access (
+            realm,
+            user_,
+            realm_keys_bundle,
+            access,
+            from_sharing
+        )
     SELECT
         (
             SELECT new_realms._id
@@ -599,12 +615,13 @@ new_realm_keys_bundle_access AS (
 ),
 
 new_realm_sequester_keys_bundle_access AS (
-    INSERT INTO realm_sequester_keys_bundle_access (
-        realm,
-        sequester_service,
-        realm_keys_bundle,
-        access
-    )
+    INSERT INTO
+        realm_sequester_keys_bundle_access (
+            realm,
+            sequester_service,
+            realm_keys_bundle,
+            access
+        )
     SELECT
         (
             SELECT new_realms._id
@@ -639,12 +656,13 @@ new_realm_sequester_keys_bundle_access AS (
 ),
 
 new_realm_names AS (
-    INSERT INTO realm_name (
-        realm,
-        realm_name_certificate,
-        certified_by,
-        certified_on
-    )
+    INSERT INTO
+        realm_name (
+            realm,
+            realm_name_certificate,
+            certified_by,
+            certified_on
+        )
     SELECT
         (
             SELECT new_realms._id
@@ -666,11 +684,12 @@ new_realm_names AS (
 ),
 
 new_realm_vlob_updates AS (
-    INSERT INTO realm_vlob_update (
-        realm,
-        index,
-        vlob_atom
-    )
+    INSERT INTO
+        realm_vlob_update (
+            realm,
+            index,
+            vlob_atom
+        )
     SELECT
         (
             SELECT new_realms._id FROM new_realms
@@ -700,11 +719,12 @@ new_realm_vlob_updates AS (
 ),
 
 new_block_data AS (
-    INSERT INTO block_data (
-        organization_id,
-        block_id,
-        data
-    )
+    INSERT INTO
+        block_data (
+            organization_id,
+            block_id,
+            data
+        )
     SELECT
         $target_id AS organization_id,
         block_id,
@@ -716,10 +736,11 @@ new_block_data AS (
 ),
 
 new_topics_common AS (
-    INSERT INTO common_topic (
-        organization,
-        last_timestamp
-    )
+    INSERT INTO
+        common_topic (
+            organization,
+            last_timestamp
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         last_timestamp
@@ -730,10 +751,11 @@ new_topics_common AS (
 ),
 
 new_topics_sequester AS (
-    INSERT INTO sequester_topic (
-        organization,
-        last_timestamp
-    )
+    INSERT INTO
+        sequester_topic (
+            organization,
+            last_timestamp
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         last_timestamp
@@ -744,10 +766,11 @@ new_topics_sequester AS (
 ),
 
 new_topics_shamir_recovery AS (
-    INSERT INTO shamir_recovery_topic (
-        organization,
-        last_timestamp
-    )
+    INSERT INTO
+        shamir_recovery_topic (
+            organization,
+            last_timestamp
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         last_timestamp
@@ -758,11 +781,12 @@ new_topics_shamir_recovery AS (
 ),
 
 new_topics_realm AS (
-    INSERT INTO realm_topic (
-        organization,
-        realm,
-        last_timestamp
-    )
+    INSERT INTO
+        realm_topic (
+            organization,
+            realm,
+            last_timestamp
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         (
@@ -778,10 +802,11 @@ new_topics_realm AS (
 ),
 
 new_greeting_sessions AS (
-    INSERT INTO greeting_session (
-        invitation,
-        greeter
-    )
+    INSERT INTO
+        greeting_session (
+            invitation,
+            greeter
+        )
     SELECT
         (
             SELECT new_invitations._id
@@ -801,16 +826,17 @@ new_greeting_sessions AS (
 ),
 
 new_greeting_attempts AS (
-    INSERT INTO greeting_attempt (
-        organization,
-        greeting_attempt_id,
-        greeting_session,
-        claimer_joined,
-        greeter_joined,
-        cancelled_reason,
-        cancelled_on,
-        cancelled_by
-    )
+    INSERT INTO
+        greeting_attempt (
+            organization,
+            greeting_attempt_id,
+            greeting_session,
+            claimer_joined,
+            greeter_joined,
+            cancelled_reason,
+            cancelled_on,
+            cancelled_by
+        )
     SELECT
         (SELECT new_organization_ids._id FROM new_organization_ids) AS organization,
         greeting_attempt.greeting_attempt_id,
@@ -836,12 +862,13 @@ new_greeting_attempts AS (
 ),
 
 new_greeting_steps AS (
-    INSERT INTO greeting_step (
-        greeting_attempt,
-        step,
-        greeter_data,
-        claimer_data
-    )
+    INSERT INTO
+        greeting_step (
+            greeting_attempt,
+            step,
+            greeter_data,
+            claimer_data
+        )
     SELECT
         (
             SELECT new_greeting_attempts._id

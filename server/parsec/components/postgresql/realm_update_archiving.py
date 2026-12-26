@@ -41,14 +41,16 @@ WHERE organization._id = $organization_internal_id
 
 _q_insert_realm_archiving = Q("""
 WITH new_archiving AS (
-    INSERT INTO realm_archiving (
-        realm,
-        configuration,
-        deletion_date,
-        certificate,
-        certified_by,
-        certified_on
-    ) VALUES (
+    INSERT INTO
+        realm_archiving (
+            realm,
+            configuration,
+            deletion_date,
+            certificate,
+            certified_by,
+            certified_on
+        )
+    VALUES (
         $realm_internal_id,
         $configuration,
         $deletion_date,

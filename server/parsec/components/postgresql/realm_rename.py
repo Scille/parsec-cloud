@@ -49,12 +49,14 @@ SELECT COALESCE(
 
 _q_rename_realm = Q("""
 WITH new_realm_name AS (
-    INSERT INTO realm_name (
-        realm,
-        realm_name_certificate,
-        certified_by,
-        certified_on
-    ) VALUES (
+    INSERT INTO
+        realm_name (
+            realm,
+            realm_name_certificate,
+            certified_by,
+            certified_on
+        )
+    VALUES (
         $realm_internal_id,
         $realm_name_certificate,
         $author_internal_id,

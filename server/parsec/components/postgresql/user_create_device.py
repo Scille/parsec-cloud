@@ -29,17 +29,18 @@ from parsec.events import (
 
 _q_insert_device = Q("""
 WITH new_device AS (
-    INSERT INTO device (
-        organization,
-        user_,
-        device_id,
-        device_label,
-        verify_key,
-        device_certificate,
-        redacted_device_certificate,
-        device_certifier,
-        created_on
-    )
+    INSERT INTO
+        device (
+            organization,
+            user_,
+            device_id,
+            device_label,
+            verify_key,
+            device_certificate,
+            redacted_device_certificate,
+            device_certifier,
+            created_on
+        )
     VALUES (
         $organization_internal_id,
         $user_internal_id,

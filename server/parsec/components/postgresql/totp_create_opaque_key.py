@@ -13,11 +13,12 @@ from parsec.components.postgresql.utils import Q
 from parsec.components.totp import TOTPCreateOpaqueKeyBadOutcome
 
 _q_insert_opaque_key = Q("""
-INSERT INTO totp_opaque_key (
-    user_,
-    opaque_key_id,
-    opaque_key
-)
+INSERT INTO
+    totp_opaque_key (
+        user_,
+        opaque_key_id,
+        opaque_key
+    )
 VALUES (
     $user_internal_id,
     $opaque_key_id,
