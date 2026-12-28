@@ -4,7 +4,6 @@ import { TestInfo } from '@playwright/test';
 import {
   DisplaySize,
   expect,
-  expectMedia,
   expectSameContent,
   importDefaultFiles,
   ImportDocuments,
@@ -245,95 +244,104 @@ msTest.describe(() => {
     await expect(documents.locator('.file-handler').locator('.file-handler-topbar').locator('ion-text')).toHaveText('audio.mp3');
 
     const bottomBar = documents.locator('.file-viewer-bottombar');
-    const volume = bottomBar.locator('.volume');
+    const volumeButton = bottomBar.locator('.volume').locator('.file-controls-button').nth(0);
     const playPause = documents.locator('.file-controls-playback');
     const wrapper = documents.locator('.file-viewer-wrapper');
     const audio = wrapper.locator('audio');
     const fluxBar = bottomBar.locator('.slider').nth(0);
     const volumeSlider = bottomBar.locator('.slider').nth(1);
-
-    // check if illustration is displayed
-    const fileViewerBackground = wrapper.locator('.file-viewer-background');
-    await expect(fileViewerBackground).toBeVisible();
-    await expect(fileViewerBackground.locator('.file-viewer-background-icon')).toBeVisible();
-
-    expect((await Media.getDuration(audio)).toString()).toMatch(/^7.9\d+$/);
-    await expectMedia(audio).toHaveCurrentTime(0.0);
-
-    // Volume control
-    const volumeButton = volume.locator('.file-controls-button').nth(0);
-    await expectMedia(audio).toHaveVolume(1);
-    await sliderClick(documents, volumeSlider, 70);
-    const volumeValue = await Media.getVolume(audio);
-    expect(volumeValue).toBeGreaterThan(0.65);
-    expect(volumeValue).toBeLessThan(0.75);
-    await volumeButton.click();
-    await expectMedia(audio).toHaveVolume(0);
-    await volumeButton.click();
-    await expectMedia(audio).toHaveVolume(volumeValue);
-
-    // Stream control
-    await playPause.click();
-    await documents.waitForTimeout(500);
-    await playPause.click();
-    expect(await Media.getCurrentTime(audio)).toBeGreaterThan(0.0);
-
-    await sliderClick(documents, fluxBar, 90);
-    expect(await Media.getCurrentTime(audio)).toBeGreaterThan(5);
-    expect(await Media.getCurrentTime(audio)).toBeLessThan(8);
-
-    // Dropdown menu
     const dropdownButton = documents.locator('.file-controls-dropdown');
-    await dropdownButton.click();
     const popover = documents.locator('.file-controls-dropdown-popover');
-    await expect(popover).toBeVisible();
-    const backdrop = popover.locator('..').locator('..').locator('ion-backdrop');
     const popoverButtons = popover.locator('.file-controls-dropdown-item');
-    await expect(popoverButtons).toHaveCount(2);
+    const backdrop = popover.locator('..').locator('..').locator('ion-backdrop');
+    const activeClass = /file-controls-dropdown-item-active/;
 
-    // Loop
-    await expect(popoverButtons.nth(1)).not.toHaveClass('file-controls-dropdown-item file-controls-dropdown-item-active');
-    await popoverButtons.nth(1).click();
-    await expect(popoverButtons.nth(1)).toHaveClass('file-controls-dropdown-item file-controls-dropdown-item-active');
-    await backdrop.click();
+    const pollTime = () => expect.poll(() => Media.getCurrentTime(audio), { timeout: 10_000 });
+    const pollVolume = () => expect.poll(() => Media.getVolume(audio));
+    const expectPaused = (paused: boolean) => expect.poll(() => Media.getPausedState(audio), { timeout: 15_000 }).toBe(paused);
+    const expectRate = (rate: number) => expect.poll(() => audio.evaluate((el) => (el as HTMLAudioElement).playbackRate)).toBe(rate);
 
+    async function openMenu(): Promise<void> {
+      await dropdownButton.click();
+      await expect(popover).toBeVisible();
+      await expect(popoverButtons).toHaveCount(2);
+    }
+
+    async function closeMenu(): Promise<void> {
+      await backdrop.click();
+      await expect(popover).toBeHidden();
+    }
+
+    // Illustration
+    const background = wrapper.locator('.file-viewer-background');
+    await expect(background).toBeVisible();
+    await expect(background.locator('.file-viewer-background-icon')).toBeVisible();
+
+    // Metadata loaded: duration between 7.9 and 8.0
+    await expect.poll(() => Media.getDuration(audio), { timeout: 10_000 }).toBeCloseTo(7.95, 1);
+    await pollTime().toBe(0);
+
+    // Volume
+    await pollVolume().toBe(1);
+    await sliderClick(documents, volumeSlider, 70);
+    await pollVolume().toBeCloseTo(0.7, 1);
+    const volumeValue = await Media.getVolume(audio);
+    await volumeButton.click();
+    await pollVolume().toBe(0);
+    await volumeButton.click();
+    await pollVolume().toBe(volumeValue);
+
+    // Play, pause, seek
     await playPause.click();
-    expect(await Media.getPausedState(audio)).toBe(false);
-    await documents.waitForTimeout(2000);
-    expect(await Media.getPausedState(audio)).toBe(false);
-
-    await dropdownButton.click();
-    await popoverButtons.nth(1).click();
-    await backdrop.click();
+    await pollTime().toBeGreaterThan(0);
+    await playPause.click();
+    await expectPaused(true);
     await sliderClick(documents, fluxBar, 90);
-    await documents.waitForTimeout(1000);
-    expect((await Media.getDuration(audio)).toString()).toMatch(/^7.9\d+$/);
-    await expectMedia(audio).toBePaused();
+    await pollTime().toBeGreaterThan(6);
 
-    // Playback speed
-    await dropdownButton.click();
+    // Loop on: playback wraps to the start and keeps playing
+    await openMenu();
+    await expect(popoverButtons.nth(1)).not.toHaveClass(activeClass);
+    await popoverButtons.nth(1).click();
+    await expect(popoverButtons.nth(1)).toHaveClass(activeClass);
+    await closeMenu();
+    await playPause.click();
+    await pollTime().toBeLessThan(5);
+    await expectPaused(false);
+
+    // Loop off: playback stops at the end
+    await openMenu();
+    await popoverButtons.nth(1).click();
+    await expect(popoverButtons.nth(1)).not.toHaveClass(activeClass);
+    await closeMenu();
+    await sliderClick(documents, fluxBar, 90);
+    await expectPaused(true);
+
+    // Slowest speed, from a known position
+    await sliderClick(documents, fluxBar, 10);
+    await pollTime().toBeLessThan(2);
+    await openMenu();
     await popoverButtons.nth(0).click();
     await expect(popoverButtons).toHaveCount(5);
-    await expect(popoverButtons.nth(2)).toHaveClass('file-controls-dropdown-item file-controls-dropdown-item-active');
-    // x0.25
+    await expect(popoverButtons.nth(2)).toHaveClass(activeClass);
     await popoverButtons.nth(0).click();
-    await expect(popoverButtons.nth(2)).not.toHaveClass('file-controls-dropdown-item file-controls-dropdown-item-active');
-    await expect(popoverButtons.nth(0)).toHaveClass('file-controls-dropdown-item file-controls-dropdown-item-active');
-    await backdrop.click();
-    await playPause.click();
-    await documents.waitForTimeout(2000);
-    await playPause.click();
-    expect(await Media.getCurrentTime(audio)).toBeLessThan(6);
-    await dropdownButton.click();
+    await expect(popoverButtons.nth(2)).not.toHaveClass(activeClass);
+    await expect(popoverButtons.nth(0)).toHaveClass(activeClass);
+    await closeMenu();
+    await expectRate(0.25);
+
+    // Fastest speed: plays through to the end
+    await openMenu();
     await popoverButtons.nth(0).click();
+    await expect(popoverButtons).toHaveCount(5);
     await popoverButtons.nth(4).click();
-    await expect(popoverButtons.nth(0)).not.toHaveClass('file-controls-dropdown-item file-controls-dropdown-item-active');
-    await expect(popoverButtons.nth(4)).toHaveClass('file-controls-dropdown-item file-controls-dropdown-item-active');
-    await backdrop.click();
+    await expect(popoverButtons.nth(0)).not.toHaveClass(activeClass);
+    await expect(popoverButtons.nth(4)).toHaveClass(activeClass);
+    await closeMenu();
+    await expectRate(2);
     await playPause.click();
-    await documents.waitForTimeout(4000);
-    expect((await Media.getDuration(audio)).toString()).toMatch(/^7.9\d+$/);
-    await expectMedia(audio).toBePaused();
+    await expectPaused(false);
+    await expectPaused(true);
   });
 
   msTest('Video viewer', async ({ documents }, testInfo: TestInfo) => {
@@ -345,116 +353,118 @@ msTest.describe(() => {
     await expect(documents.locator('.file-handler').locator('.file-handler-topbar').locator('ion-text')).toHaveText('video.mp4');
 
     const bottomBar = documents.locator('.file-viewer-bottombar');
-    const volume = bottomBar.locator('.volume');
-    const volumeButton = volume.locator('.file-controls-button').nth(0);
+    const volumeButton = bottomBar.locator('.volume').locator('.file-controls-button').nth(0);
     const buttons = bottomBar.locator('.file-controls-group');
-    const wrapper = documents.locator('.file-viewer-wrapper');
-    const video = wrapper.locator('video');
+    const playPause = buttons.nth(0);
+    const dropdownButton = buttons.nth(3);
+    const video = documents.locator('.file-viewer-wrapper').locator('video');
     const fluxBar = bottomBar.locator('.slider').nth(0);
     const volumeSlider = bottomBar.locator('.slider').nth(1);
+    const popover = documents.locator('.file-controls-dropdown-popover');
+    const popoverButtons = popover.locator('.file-controls-dropdown-item');
+    const backdrop = popover.locator('..').locator('..').locator('ion-backdrop');
+    const activeClass = /file-controls-dropdown-item-active/;
+
+    const pollTime = () => expect.poll(() => Media.getCurrentTime(video), { timeout: 10_000 });
+    const pollVolume = () => expect.poll(() => Media.getVolume(video));
+    const expectPaused = (paused: boolean) => expect.poll(() => Media.getPausedState(video), { timeout: 15_000 }).toBe(paused);
+    const expectRate = (rate: number) => expect.poll(() => video.evaluate((el) => (el as HTMLVideoElement).playbackRate)).toBe(rate);
+
+    async function openMenu(): Promise<void> {
+      await dropdownButton.click();
+      await expect(popover).toBeVisible();
+      await expect(popoverButtons).toHaveCount(3);
+    }
+
+    async function closeMenu(): Promise<void> {
+      await backdrop.click();
+      await expect(popover).toBeHidden();
+    }
 
     await expect(buttons).toHaveCount(5);
-    await documents.waitForTimeout(1000);
 
-    const readyState = await video.evaluate((videoEl) => {
-      return (videoEl as HTMLMediaElement).readyState;
-    });
-    expect(readyState).toBe(4);
-
-    const videoWidth = await video.evaluate((el) => {
-      return (el as HTMLVideoElement).videoWidth;
-    });
-    const videoHeight = await video.evaluate((el) => {
-      return (el as HTMLVideoElement).videoHeight;
-    });
-    expect(videoWidth).toBe(870);
-    expect(videoHeight).toBe(692);
-
+    // Video ready (HAVE_ENOUGH_DATA)
+    await expect.poll(() => video.evaluate((el) => (el as HTMLVideoElement).readyState), { timeout: 10_000 }).toBe(4);
+    expect(await video.evaluate((el) => (el as HTMLVideoElement).videoWidth)).toBe(870);
+    expect(await video.evaluate((el) => (el as HTMLVideoElement).videoHeight)).toBe(692);
     expect(await Media.getDuration(video)).toBeGreaterThan(3.5);
-    expect(await Media.getCurrentTime(video)).toBe(0.0);
-    await expectMedia(video).toHaveVolume(1);
+    await pollTime().toBe(0);
 
-    await buttons.nth(0).click();
-    await documents.waitForTimeout(500);
-    await buttons.nth(0).click();
-    expect(await Media.getCurrentTime(video)).toBeGreaterThan(0.0);
+    // Play, pause
+    await playPause.click();
+    await expectPaused(false);
+    await pollTime().toBeGreaterThan(0);
+    await playPause.click();
+    await expectPaused(true);
 
-    await buttons.nth(0).click();
-    expect(await Media.getPausedState(video)).toBe(false);
-    await documents.waitForTimeout(4000);
-    expect(await Media.getCurrentTime(video)).toBeGreaterThan(3.5);
-    expect(await Media.getPausedState(video)).toBe(true);
+    // Resume and play through to the end
+    await playPause.click();
+    await expectPaused(false);
+    await expectPaused(true);
+    await pollTime().toBeGreaterThan(3.5);
 
-    // Volume control
-    await expectMedia(video).toHaveVolume(1);
+    // Volume
+    await pollVolume().toBe(1);
     await sliderClick(documents, volumeSlider, 40);
+    await pollVolume().toBeCloseTo(0.4, 1);
     const volumeValue = await Media.getVolume(video);
-    expect(volumeValue).toBeGreaterThan(0.35);
-    expect(volumeValue).toBeLessThan(0.45);
     await volumeButton.click();
-    await expectMedia(video).toHaveVolume(0);
+    await pollVolume().toBe(0);
     await volumeButton.click();
-    await expectMedia(video).toHaveVolume(volumeValue);
+    await pollVolume().toBe(volumeValue);
 
-    // Stream control
+    // Seek: go to the start first, so the 90% check can't pass on the old position
+    await sliderClick(documents, fluxBar, 10);
+    await pollTime().toBeLessThan(1);
     await sliderClick(documents, fluxBar, 90);
-    expect(await Media.getCurrentTime(video)).toBeGreaterThan(2);
+    await pollTime().toBeGreaterThan(2);
     expect(await Media.getCurrentTime(video)).toBeLessThan(3.5);
 
-    // Dropdown menu
-    const dropdownButton = buttons.nth(3);
-    await dropdownButton.click();
-    const popover = documents.locator('.file-controls-dropdown-popover');
-    await expect(popover).toBeVisible();
-    const backdrop = popover.locator('..').locator('..').locator('ion-backdrop');
-    const popoverButtons = popover.locator('.file-controls-dropdown-item');
-    await expect(popoverButtons).toHaveCount(3);
-
-    // Loop
-    await expect(popoverButtons.nth(2)).not.toHaveTheClass('file-controls-dropdown-item-active');
+    // Loop on: playback wraps to the start and keeps playing
+    await openMenu();
+    await expect(popoverButtons.nth(2)).not.toHaveClass(activeClass);
     await popoverButtons.nth(2).click();
-    await expect(popoverButtons.nth(2)).toHaveTheClass('file-controls-dropdown-item-active');
-    await backdrop.click();
-    await buttons.nth(0).click();
-    expect(await Media.getPausedState(video)).toBe(false);
-    await documents.waitForTimeout(500);
-    expect(await Media.getPausedState(video)).toBe(false);
+    await expect(popoverButtons.nth(2)).toHaveClass(activeClass);
+    await closeMenu();
+    await playPause.click();
+    await pollTime().toBeLessThan(2);
+    await expectPaused(false);
 
-    // Unloop
-    await dropdownButton.click();
+    // Loop off: playback stops at the end
+    await openMenu();
     await popoverButtons.nth(2).click();
-    await backdrop.click();
+    await expect(popoverButtons.nth(2)).not.toHaveClass(activeClass);
+    await closeMenu();
     await sliderClick(documents, fluxBar, 90);
-    await documents.waitForTimeout(3000);
-    expect(await Media.getCurrentTime(video)).toBeGreaterThan(1);
-    expect(await Media.getCurrentTime(video)).toBeLessThan(4);
-    expect(await Media.getPausedState(video)).toBe(true);
+    await expectPaused(true);
+    await pollTime().toBeGreaterThan(3);
 
-    // Playback speed
-    await dropdownButton.click();
+    // Slowest speed, from a known position
+    await sliderClick(documents, fluxBar, 10);
+    await pollTime().toBeLessThan(1);
+    await openMenu();
     await popoverButtons.nth(0).click();
     await expect(popoverButtons).toHaveCount(5);
-    await expect(popoverButtons.nth(2)).toHaveTheClass('file-controls-dropdown-item-active');
-    // x0.25
+    await expect(popoverButtons.nth(2)).toHaveClass(activeClass);
     await popoverButtons.nth(0).click();
-    await expect(popoverButtons.nth(2)).not.toHaveTheClass('file-controls-dropdown-item-active');
-    await expect(popoverButtons.nth(0)).toHaveTheClass('file-controls-dropdown-item-active');
-    await backdrop.click();
-    await buttons.nth(0).click();
-    await documents.waitForTimeout(2000);
-    await buttons.nth(0).click();
-    expect(await Media.getCurrentTime(video)).toBeLessThan(2);
+    await expect(popoverButtons.nth(2)).not.toHaveClass(activeClass);
+    await expect(popoverButtons.nth(0)).toHaveClass(activeClass);
+    await closeMenu();
+    await expectRate(0.25);
 
-    await dropdownButton.click();
+    // Fastest speed: plays through to the end
+    await openMenu();
     await popoverButtons.nth(0).click();
+    await expect(popoverButtons).toHaveCount(5);
     await popoverButtons.nth(4).click();
-    await expect(popoverButtons.nth(0)).not.toHaveTheClass('file-controls-dropdown-item-active');
-    await expect(popoverButtons.nth(4)).toHaveTheClass('file-controls-dropdown-item-active');
-    await backdrop.click();
-    await buttons.nth(0).click();
-    await documents.waitForTimeout(2000);
-    expect(await Media.getCurrentTime(video)).toBeGreaterThan(3.5);
-    expect(await Media.getPausedState(video)).toBe(true);
+    await expect(popoverButtons.nth(0)).not.toHaveClass(activeClass);
+    await expect(popoverButtons.nth(4)).toHaveClass(activeClass);
+    await closeMenu();
+    await expectRate(2);
+    await playPause.click();
+    await expectPaused(false);
+    await expectPaused(true);
+    await pollTime().toBeGreaterThan(3.5);
   });
 
   msTest('File viewer auto-hides sidebar on entry', async ({ documents }, testInfo: TestInfo) => {
