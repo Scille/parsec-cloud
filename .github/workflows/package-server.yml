@@ -96,7 +96,7 @@ jobs:
         run: git apply --allow-empty ${{ runner.temp }}/version.patch/version.patch
 
       - name: Install tools
-        uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: syft@0.84.0, yq
         timeout-minutes: 1
@@ -123,7 +123,7 @@ jobs:
       # Ensure rust toolchain is correctly installed on MacOS
       # Previously, with some bad luck on the runner, `cibuildwheel` would fail when `maturin` invoking `cargo`
       # fail to install the effective toolchain
-      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2.0.2
         if: matrix.platform == 'macos' || matrix.platform == 'windows'
         with:
           # We setup the cache by hand, see below
@@ -131,7 +131,7 @@ jobs:
         timeout-minutes: 10
 
       - name: Build wheel
-        uses: pypa/cibuildwheel@f9b966cfadf4109556cadc5bb39ddb72d0ce664e # v4.3.5
+        uses: pypa/cibuildwheel@c00fd09edf27d24e38c7ca523f71e198115bee93 # v4.4.0
         with:
           package-dir: server
           output-dir: dist
