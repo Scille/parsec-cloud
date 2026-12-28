@@ -47,7 +47,7 @@
         "commander": "^15.1.0",
         "electron": "^45.7.0",
         "electron-builder": "~26.18.0",
-        "typescript": "~7.0.2"
+        "typescript": "~7.1.2"
     },
     "keywords": [
         "capacitor",
