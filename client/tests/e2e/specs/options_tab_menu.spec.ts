@@ -15,8 +15,7 @@ async function toggleViewMode(page: Page): Promise<void> {
   }
 }
 
-// Too unstable
-msTest.skip('Files options tab menu display', async ({ documents }) => {
+msTest('Files options tab menu display', async ({ documents }) => {
   await toggleViewMode(documents);
   await documents.setDisplaySize(DisplaySize.Small);
   const optionsTab = documents.locator('#tab-bar-options');
@@ -32,34 +31,42 @@ msTest.skip('Files options tab menu display', async ({ documents }) => {
   await expect(entryFolder.locator('.ms-checkbox')).toBeChecked();
   await expect(optionsTab).toBeVisible();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'More']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move to', 'Make a copy', 'More']);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'Less']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move to', 'Make a copy', 'Less']);
   await expect(optionsTabModal).toBeVisible();
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText(['Copy', 'Copy link', 'History', 'Details']);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(6);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText([
+    'Delete',
+    'Download',
+    'History',
+    'Copy link',
+    'Activity',
+    'Details',
+  ]);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
   await expect(optionsTabModal).not.toBeVisible();
 
   // With file + folder selected
   await entryFile.locator('.ms-checkbox').check();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Copy', 'Move', 'Delete', 'Download']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Move to', 'Make a copy', 'Delete', 'Download']);
 
   // With 1 file selected
   await entryFolder.locator('.ms-checkbox').uncheck();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'More']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Preview', 'Rename', 'Move to', 'More']);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'Less']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Preview', 'Rename', 'Move to', 'Less']);
   await expect(optionsTabModal).toBeVisible();
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(6);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(7);
   await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText([
-    'Preview',
+    'Make a copy',
+    'Delete',
     'Download',
-    'Copy',
-    'Copy link',
     'History',
+    'Copy link',
+    'Activity',
     'Details',
   ]);
 
@@ -68,8 +75,7 @@ msTest.skip('Files options tab menu display', async ({ documents }) => {
   await expect(optionsTabModal).not.toBeVisible();
 });
 
-// Too unstable
-msTest.skip('Files options tab menu display with editics', async ({ documents }) => {
+msTest('Files options tab menu display with editics', async ({ documents }) => {
   await toggleViewMode(documents);
   await documents.setDisplaySize(DisplaySize.Small);
   const optionsTab = documents.locator('#tab-bar-options');
@@ -84,35 +90,43 @@ msTest.skip('Files options tab menu display with editics', async ({ documents })
   await entryFolder.locator('.ms-checkbox').check();
   await expect(optionsTab).toBeVisible();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'More']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move to', 'Make a copy', 'More']);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'Less']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move to', 'Make a copy', 'Less']);
   await expect(optionsTabModal).toBeVisible();
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText(['Copy', 'Copy link', 'History', 'Details']);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(6);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText([
+    'Delete',
+    'Download',
+    'History',
+    'Copy link',
+    'Activity',
+    'Details',
+  ]);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
   await expect(optionsTabModal).not.toBeVisible();
 
   // With file + folder selected
   await entryFile.locator('.ms-checkbox').check();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Copy', 'Move', 'Delete', 'Download']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Move to', 'Make a copy', 'Delete', 'Download']);
 
   // With 1 file selected
   await entryFolder.locator('.ms-checkbox').uncheck();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'More']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Preview', 'Edit', 'Rename', 'More']);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'Less']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Preview', 'Edit', 'Rename', 'Less']);
   await expect(optionsTabModal).toBeVisible();
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(7);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(8);
   await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText([
-    'Preview',
-    'Edit',
+    'Move to',
+    'Make a copy',
+    'Delete',
     'Download',
-    'Copy',
-    'Copy link',
     'History',
+    'Copy link',
+    'Activity',
     'Details',
   ]);
 
@@ -121,8 +135,7 @@ msTest.skip('Files options tab menu display with editics', async ({ documents })
   await expect(optionsTabModal).not.toBeVisible();
 });
 
-// Too unstable
-msTest.skip('Files options tab menu display with editics on non-editable file', async ({ documents }) => {
+msTest('Files options tab menu display with editics on non-editable file', async ({ documents }) => {
   await toggleViewMode(documents);
   await documents.setDisplaySize(DisplaySize.Small);
   const optionsTab = documents.locator('#tab-bar-options');
@@ -137,34 +150,42 @@ msTest.skip('Files options tab menu display with editics on non-editable file', 
   await entryFolder.locator('.ms-checkbox').check();
   await expect(optionsTab).toBeVisible();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'More']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move to', 'Make a copy', 'More']);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'Less']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move to', 'Make a copy', 'Less']);
   await expect(optionsTabModal).toBeVisible();
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText(['Copy', 'Copy link', 'History', 'Details']);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(6);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText([
+    'Delete',
+    'Download',
+    'History',
+    'Copy link',
+    'Activity',
+    'Details',
+  ]);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
   await expect(optionsTabModal).not.toBeVisible();
 
   // With file + folder selected
   await entryFile.locator('.ms-checkbox').check();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Copy', 'Move', 'Delete', 'Download']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Move to', 'Make a copy', 'Delete', 'Download']);
 
   // With 1 file selected
   await entryFolder.locator('.ms-checkbox').uncheck();
   await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveCount(4);
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'More']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Preview', 'Rename', 'Move to', 'More']);
   await optionsTab.locator('.tab-bar-menu-button').nth(3).click();
-  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Rename', 'Move', 'Delete', 'Less']);
+  await expect(optionsTab.locator('.tab-bar-menu-button')).toHaveText(['Preview', 'Rename', 'Move to', 'Less']);
   await expect(optionsTabModal).toBeVisible();
-  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(6);
+  await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveCount(7);
   await expect(optionsTabModal.locator('.tab-bar-menu-button')).toHaveText([
-    'Preview',
+    'Make a copy',
+    'Delete',
     'Download',
-    'Copy',
-    'Copy link',
     'History',
+    'Copy link',
+    'Activity',
     'Details',
   ]);
 
@@ -173,8 +194,7 @@ msTest.skip('Files options tab menu display with editics on non-editable file', 
   await expect(optionsTabModal).not.toBeVisible();
 });
 
-// Too unstable
-msTest.skip('Test files options tab menu', async ({ documents, context }) => {
+msTest('Test files options tab menu', async ({ documents, context }) => {
   msTest.setTimeout(45_000);
 
   await toggleViewMode(documents);
@@ -184,15 +204,30 @@ msTest.skip('Test files options tab menu', async ({ documents, context }) => {
   const optionsTab = documents.locator('#tab-bar-options');
   const optionsTabModal = documents.locator('#tab-bar-options-modal');
   const entryFile = documents.locator('.folder-container').locator('.folder-grid-item').nth(1);
-  await entryFile.hover();
-  await entryFile.locator('.ms-checkbox').check();
-  await expect(optionsTab).toBeVisible();
+
+  async function selectFile(): Promise<void> {
+    await entryFile.hover();
+    await entryFile.locator('.ms-checkbox').check();
+    await expect(optionsTab).toBeVisible();
+  }
+
+  await selectFile();
   const tabItem = optionsTab.locator('.tab-bar-menu-button');
   await expect(tabItem).toHaveCount(4);
-  await expect(tabItem).toHaveText(['Rename', 'Move', 'Delete', 'More']);
+  await expect(tabItem).toHaveText(['Preview', 'Rename', 'Move to', 'More']);
+
+  // `Preview` button
+  await tabItem.nth(0).click();
+  await documents.waitForTimeout(1000);
+  await expect(documents).toBeViewerPage();
+  await expect(documents.locator('.file-handler-topbar')).toBeVisible();
+  await expect(documents.locator('.file-handler-topbar').locator('.file-handler-topbar__title')).toHaveText('audio.mp3');
+  await documents.locator('.file-handler-topbar').locator('.topbar-left-content').locator('.back-button').click();
+  await expect(documents).toBeDocumentPage();
 
   // `Rename` button
-  await tabItem.nth(0).click();
+  await selectFile();
+  await tabItem.nth(1).click();
   await expect(documents.locator('.text-input-modal')).toBeVisible();
   await expect(documents.locator('.text-input-modal').locator('ion-text')).toHaveText('Rename a file');
   await documents.locator('.text-input-modal').locator('.closeBtn').click();
@@ -200,60 +235,41 @@ msTest.skip('Test files options tab menu', async ({ documents, context }) => {
   await expect(documents).toBeDocumentPage();
 
   // `Move` button
-  await tabItem.nth(1).click();
+  await selectFile();
+  await tabItem.nth(2).click();
   await expect(documents.locator('.folder-selection-modal')).toBeVisible();
   await expect(documents.locator('.folder-selection-modal').locator('.ms-modal-header__title')).toHaveText('Move one item');
   await documents.locator('.folder-selection-modal').locator('.closeBtn').click();
   await expect(documents.locator('.folder-selection-modal')).toBeHidden();
 
-  // `Delete` button
-  await tabItem.nth(2).click();
-  await answerQuestion(documents, false, { expectedTitleText: 'Delete one file' });
-
   // `More` button
+  await selectFile();
   await tabItem.nth(3).click();
   await expect(optionsTabModal).toBeVisible();
   const tabModalItem = optionsTabModal.locator('.tab-bar-menu-button');
-  await expect(tabModalItem).toHaveCount(6);
-  await expect(tabModalItem).toHaveText(['Preview', 'Download', 'Copy', 'Copy link', 'History', 'Details']);
-
-  // `Preview` button
-  await tabModalItem.nth(0).click();
-  await expect(optionsTabModal).toBeHidden();
-  await documents.waitForTimeout(1000);
-  await expect(documents).toBeViewerPage();
-  await expect(documents.locator('.file-handler-topbar')).toBeVisible();
-  await expect(documents.locator('.file-handler-topbar').locator('.file-handler-topbar__title')).toHaveText('audio.mp3');
-
-  // Ensure the main header is visible
-  await documents.locator('.file-handler-topbar').locator('.topbar-left-content').locator('.back-button').click();
-  await expect(documents).toBeDocumentPage();
+  await expect(tabModalItem).toHaveCount(7);
+  await expect(tabModalItem).toHaveText(['Make a copy', 'Delete', 'Download', 'History', 'Copy link', 'Activity', 'Details']);
 
   // `Copy` button
-  await entryFile.hover();
-  await entryFile.locator('.ms-checkbox').check();
-  await tabItem.nth(3).click();
-  await expect(optionsTabModal).toBeVisible();
-  await tabModalItem.nth(2).click();
+  await tabModalItem.nth(0).click();
   await expect(optionsTabModal).toBeHidden();
   await expect(documents.locator('.folder-selection-modal')).toBeVisible();
   await expect(documents.locator('.folder-selection-modal').locator('.ms-modal-header__title')).toHaveText('Copy one item');
   await documents.locator('.folder-selection-modal').locator('.closeBtn').click();
   await expect(documents.locator('.folder-selection-modal')).toBeHidden();
 
-  // `Copy link` button
+  // `Delete` button
+  await selectFile();
+  await tabItem.nth(3).click();
+  await expect(optionsTabModal).toBeVisible();
+  await tabModalItem.nth(1).click();
+  await answerQuestion(documents, false, { expectedTitleText: 'Delete one file' });
+
+  // `History` button
+  await selectFile();
   await tabItem.nth(3).click();
   await expect(optionsTabModal).toBeVisible();
   await tabModalItem.nth(3).click();
-  await expect(optionsTabModal).toBeHidden();
-  await expect(documents).toShowToast('Link has been copied to clipboard.', 'Info');
-  const filePath = await documents.evaluate(() => navigator.clipboard.readText());
-  expect(filePath).toMatch(/^https?:\/\/.+\/redirect\/.+a=path&p=.+$/);
-
-  // `History` button
-  await tabItem.nth(3).click();
-  await expect(optionsTabModal).toBeVisible();
-  await tabModalItem.nth(4).click();
   await expect(optionsTabModal).toBeVisible();
   await expect(documents).toBeWorkspaceHistoryPage();
   await expect(documents.locator('.history-container')).toBeVisible();
@@ -261,15 +277,34 @@ msTest.skip('Test files options tab menu', async ({ documents, context }) => {
   await documents.locator('#connected-header').locator('.topbar-left').locator('.back-button-container').click();
   await expect(documents).toBeDocumentPage();
 
-  // `Details` button
-  await entryFile.hover();
-  await entryFile.locator('.ms-checkbox').check();
+  // `Copy link` button
+  await selectFile();
+  await tabItem.nth(3).click();
+  await expect(optionsTabModal).toBeVisible();
+  await tabModalItem.nth(4).click();
+  await expect(optionsTabModal).toBeHidden();
+  await expect(documents).toShowToast('Link has been copied to clipboard.', 'Info');
+  const filePath = await documents.evaluate(() => navigator.clipboard.readText());
+  expect(filePath).toMatch(/^https?:\/\/.+\/redirect\/.+a=path&p=.+$/);
+
+  // `Activity` button
+  await selectFile();
+  const timeline = documents.locator('.file-activity');
+  await expect(timeline).toBeHidden();
   await tabItem.nth(3).click();
   await expect(optionsTabModal).toBeVisible();
   await tabModalItem.nth(5).click();
+  await expect(timeline).toBeVisible();
+  await timeline.locator('.file-activity-header__close').click();
+
+  // `Details` button
+  await selectFile();
+  await tabItem.nth(3).click();
+  await expect(optionsTabModal).toBeVisible();
+  await tabModalItem.nth(6).click();
   await expect(optionsTabModal).toBeHidden();
   await expect(documents.locator('.file-details-modal')).toBeVisible();
-  await expect(documents.locator('.file-details-modal').locator('.ms-modal-header__title')).toHaveText('Details on audio.mp3');
+  await expect(documents.locator('.file-details-modal').locator('.ms-modal-header__title')).toHaveText('Details on the file');
   await documents.locator('.file-details-modal').locator('.closeBtn').click();
   await expect(documents.locator('.file-details-modal')).toBeHidden();
 });

@@ -344,7 +344,7 @@ msTest.describe(() => {
     await expect(documents).toBeViewerPage();
   });
 
-  msTest.skip('Check in FoldersPage if action bar updates after resized', async ({ documents }, testInfo: TestInfo) => {
+  msTest('Check in FoldersPage if action bar updates after resized', async ({ documents }, testInfo: TestInfo) => {
     await importDefaultFiles(documents, testInfo, ImportDocuments.Png, true);
 
     const actionBar = documents.locator('#folders-ms-action-bar');
@@ -372,7 +372,16 @@ msTest.describe(() => {
     const firstFileEntry = documents.locator('.folder-container').locator('.file-list-item').nth(1);
     await firstFileEntry.hover();
     await firstFileEntry.locator('.ms-checkbox').check();
-    await expect(actionsBarButtons).toHaveText(['Preview', 'Rename', 'Move to', 'Make a copy', 'Delete', 'Download', 'History']);
+    await expect(actionsBarButtons).toHaveText([
+      'Preview',
+      'Rename',
+      'Move to',
+      'Make a copy',
+      'Delete',
+      'Download',
+      'History',
+      'Copy link',
+    ]);
     await expect(actionBarMoreButton).toBeVisible();
 
     // Resize to 1500px
@@ -385,6 +394,7 @@ msTest.describe(() => {
       'Download',
       'History',
       'Copy link',
+      'Activity',
       'Details',
     ]);
     await documents.keyboard.press('Escape');
@@ -402,6 +412,7 @@ msTest.describe(() => {
       'Download',
       'History',
       'Copy link',
+      'Activity',
       'Details',
     ]);
     await documents.keyboard.press('Escape');
@@ -413,7 +424,7 @@ msTest.describe(() => {
     await expect(actionsBarButtons).toHaveText(['Preview', 'Rename', 'Move to', 'Make a copy']);
     await expect(actionBarMoreButton).toBeVisible();
     await actionBarMoreButton.click();
-    await expect(popover.getByRole('listitem')).toHaveText(['Delete', 'Download', 'History', 'Copy link', 'Details']);
+    await expect(popover.getByRole('listitem')).toHaveText(['Delete', 'Download', 'History', 'Copy link', 'Activity', 'Details']);
   });
 
   for (const gridMode of [false, true]) {
