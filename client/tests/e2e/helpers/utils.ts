@@ -233,11 +233,14 @@ export function expectSameContent(actual: Uint8Array, expected: Uint8Array): voi
   expect(Buffer.compare(Buffer.from(actual), Buffer.from(expected))).toEqual(0);
 }
 
-export async function sliderClick(page: Page, slider: Locator, progressPercent: number): Promise<void> {
+export async function sliderClick(_page: Page, slider: Locator, progressPercent: number): Promise<void> {
+  await expect(slider).toBeVisible();
   const box = await slider.boundingBox();
-  if (box) {
-    await page.mouse.click(box.x + (box.width * progressPercent) / 100, box.y);
+  if (!box) {
+    throw new Error('sliderClick: slider has no bounding box');
   }
+  const x = Math.min(Math.max((box.width * progressPercent) / 100, 1), box.width - 1);
+  await slider.click({ position: { x, y: box.height / 2 } });
 }
 
 export async function expandSheetModal(page: Page, modal: Locator): Promise<void> {
