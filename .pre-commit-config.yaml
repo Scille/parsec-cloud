@@ -143,7 +143,7 @@ repos:
   # [0] https://github.com/koalaman/shellcheck-precommit
   # [1] https://github.com/koalaman/shellcheck/issues/2495
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: 745eface02aef23e168a8afb6b5737818efbea95 # v0.11.0.1
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # v0.12.0.1
     hooks:
       - id: shellcheck
         args: [
