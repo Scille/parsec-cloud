@@ -42,6 +42,7 @@ jobs:
           ''
         }}
       commit_sha: ${{ needs.scheduled-nightly-build.outputs.commit_sha || github.sha }}
+      nightly: ${{ needs.scheduled-nightly-build.outputs.nightly == 'true' }}
 
   package-parsec-server:
     needs: version
