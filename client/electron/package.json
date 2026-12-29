@@ -22,7 +22,7 @@
         "electron:release": "npm run build && node package.cjs --mode prod",
         "electron:hardened": "npm run build && node package.cjs --mode prod --hardened",
         "electron:sign": "node package.cjs --mode prod --sign",
-        "sentry:sourcemaps": "sentry-cli sourcemaps inject --org scille --project parsec3-frontend ./build && sentry-cli sourcemaps upload --org scille --project parsec3-frontend ./build"
+        "sentry:sourcemap": "sentry sourcemap inject --org scille --project parsec3-frontend ./build && sentry sourcemap upload --org scille --project parsec3-frontend ./build"
     },
     "dependencies": {
         "@sentry/electron": "^8.5.0",
@@ -40,13 +40,13 @@
     "//": "⚠️ Updating Electron requires to also update `build.target` config in `client/vite.config.ts`",
     "devDependencies": {
         "@electron/notarize": "^3.1.2",
-        "@sentry/cli": "^4.8.0",
         "@types/mime-types": "^3.0.1",
         "@types/node": "^26.6.12",
         "@types/semver": "^7.8.0",
         "commander": "^15.1.0",
         "electron": "^45.8.1",
         "electron-builder": "~26.18.0",
+        "sentry": "^4.9.0",
         "typescript": "~7.1.2"
     },
     "keywords": [

@@ -135,7 +135,7 @@ parts:
       npx tsc
 
       if [ "${SENTRY_AUTH_TOKEN}" != "__TOKEN__" ]; then
-        npm run sentry:sourcemaps
+        npm run sentry:sourcemap
       else
         echo "SENTRY_AUTH_TOKEN is not set, skipping source maps upload." >&2
       fi

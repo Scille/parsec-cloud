@@ -172,7 +172,7 @@ const options = {
   },
 
   // Source maps are not shipped: they are uploaded to Sentry instead (see `sentryVitePlugin` in
-  // `client/vite.config.ts` for the web app, and the `sentry:sourcemaps` script for `build`).
+  // `client/vite.config.ts` for the web app, and the `sentry:sourcemap` script for `build`).
   files: [
     'assets/**/*',
     '!assets/installer.nsh',
