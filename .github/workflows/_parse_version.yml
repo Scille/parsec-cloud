@@ -17,6 +17,10 @@ on:
         description: The commit SHA to use when checkout'ing the repository
         required: false
         type: string
+      nightly:
+        description: Is the version we are build a nightly one?
+        required: false
+        type: boolean
   workflow_call:
     inputs:
       version:
@@ -28,6 +32,10 @@ on:
         type: string
         description: The commit SHA to use when checkout'ing the repository
         default: ${{ github.sha }}
+      nightly:
+        description: Is the version we are build a nightly one?
+        required: false
+        type: boolean
     outputs:
       full:
         description: The full version
@@ -62,6 +70,9 @@ on:
       type:
         description: The type of version
         value: ${{ jobs.parse.outputs.type }}
+      nightly:
+        description: Boolean indicating if the version is a nightly build
+        value: ${{ jobs.parse.outputs.nightly }}
 
 jobs:
   parse:
@@ -94,7 +105,9 @@ jobs:
         id: version
         shell: bash
         run: >-
-          python misc/releaser.py version "${{ inputs.version || '--uniq-dev' }}"
+          python misc/releaser.py version \
+            "${{ inputs.version || '--uniq-dev' }}" \
+            ${{ inputs.nightly == 'true' && '--nightly' || '' }} \
           | tee ${{ runner.temp }}/version.ini "$GITHUB_OUTPUT"
         timeout-minutes: 2
 
