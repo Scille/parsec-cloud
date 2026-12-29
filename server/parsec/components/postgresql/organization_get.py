@@ -27,6 +27,7 @@ def _make_q_get_organization(for_update: bool = False) -> Q:
 SELECT
     bootstrap_token,
     root_verify_key,
+    is_expired,
     _expired_on AS expired_on,
     _bootstrapped_on AS bootstrapped_on,
     _created_on AS created_on,
@@ -134,6 +135,7 @@ async def organization_get(
         organization_id=id,
         bootstrap_token=bootstrap_token,
         root_verify_key=rvk,
+        is_expired=row["is_expired"],
         expired_on=row["expired_on"],
         created_on=row["created_on"],
         bootstrapped_on=row["bootstrapped_on"],

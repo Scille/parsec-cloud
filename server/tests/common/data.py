@@ -620,7 +620,7 @@ async def authenticated_http_common_errors_tester(
                 outcome = await backend.organization.update(
                     now=DateTime.now(),
                     id=coolorg.organization_id,
-                    expired_on=DateTime.now(),
+                    is_expired=True,
                 )
                 assert isinstance(outcome, Organization)
 
@@ -667,7 +667,6 @@ async def authenticated_http_common_errors_tester(
 
             case "author_frozen":
                 outcome = await backend.user.freeze_user(
-                    now=DateTime.now(),
                     organization_id=coolorg.organization_id,
                     user_id=coolorg.alice.user_id,
                     user_email=None,
@@ -747,7 +746,7 @@ async def tos_http_common_errors_tester(
                 outcome = await backend.organization.update(
                     now=DateTime.now(),
                     id=coolorg.organization_id,
-                    expired_on=DateTime.now(),
+                    is_expired=True,
                 )
                 assert isinstance(outcome, Organization)
 
@@ -794,7 +793,6 @@ async def tos_http_common_errors_tester(
 
             case "author_frozen":
                 outcome = await backend.user.freeze_user(
-                    now=DateTime.now(),
                     organization_id=coolorg.organization_id,
                     user_id=coolorg.alice.user_id,
                     user_email=None,
@@ -839,7 +837,7 @@ async def invited_http_common_errors_tester(
                 outcome = await backend.organization.update(
                     now=DateTime.now(),
                     id=coolorg.organization_id,
-                    expired_on=DateTime.now(),
+                    is_expired=True,
                 )
                 assert isinstance(outcome, Organization)
 
@@ -884,7 +882,7 @@ async def anonymous_http_common_errors_tester(
         match request.param:
             case "organization_expired":
                 outcome = await backend.organization.update(
-                    now=DateTime.now(), id=coolorg.organization_id, expired_on=DateTime.now()
+                    now=DateTime.now(), id=coolorg.organization_id, is_expired=True
                 )
                 assert isinstance(outcome, Organization)
 

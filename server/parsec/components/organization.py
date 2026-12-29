@@ -65,13 +65,11 @@ class OrganizationDump:
     bootstrapped_on: DateTime | None
     is_bootstrapped: bool
     expired_on: DateTime | None
+    is_expired: bool
     active_users_limit: ActiveUsersLimit
     user_profile_outsider_allowed: bool
     realm_minimum_archiving_period_before_deletion: int
     tos: TermsOfService | None
-
-    def is_expired(self, now: DateTime) -> bool:
-        return self.expired_on is not None and self.expired_on <= now
 
 
 class OrganizationBootstrapValidateBadOutcome(BadOutcomeEnum):
@@ -268,7 +266,6 @@ class BaseOrganizationComponent:
     # TODO: This is intended for organization admins but is not currently exposed/used
     async def stats(
         self,
-        now: DateTime,
         organization_id: OrganizationID,
         author: DeviceID,
         at: DateTime | None = None,
@@ -292,8 +289,7 @@ class BaseOrganizationComponent:
         id: OrganizationID,
         # `None` is a valid value for some of those params, hence it cannot be used
         # as "param not set" marker and we use a custom `Unset` singleton instead.
-        # `None` stands for "not expired" (i.e. cancel expiration / unschedule)
-        expired_on: UnsetType | DateTime | None = Unset,
+        is_expired: UnsetType | bool = Unset,
         # `None` stands for "no limit"
         active_users_limit: UnsetType | ActiveUsersLimit = Unset,
         user_profile_outsider_allowed: UnsetType | bool = Unset,
@@ -303,7 +299,7 @@ class BaseOrganizationComponent:
         raise NotImplementedError
 
     async def get_tos(
-        self, now: DateTime, id: OrganizationID
+        self, id: OrganizationID
     ) -> TermsOfService | OrganizationGetTosBadOutcome | None:
         raise NotImplementedError
 
@@ -388,9 +384,7 @@ class BaseOrganizationComponent:
     async def api_tos_get(
         self, client_ctx: AuthenticatedClientContext, req: tos_cmds.latest.tos_get.Req
     ) -> tos_cmds.latest.tos_get.Rep:
-        now = DateTime.now()
         outcome = await self.get_tos(
-            now=now,
             id=client_ctx.organization_id,
         )
         match outcome:

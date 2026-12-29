@@ -68,11 +68,7 @@ async def test_authenticated_account_organization_self_list_ok(
 
     # Frozen should have no effect (but it is a common mistake to confuse it with revoked)
     await backend.user.freeze_user(
-        DateTime.now(),
-        minimalorg.organization_id,
-        user_id=minimalorg.alice.user_id,
-        user_email=None,
-        frozen=True,
+        minimalorg.organization_id, user_id=minimalorg.alice.user_id, user_email=None, frozen=True
     )
 
     # Revoke Alice from Coolorg
@@ -85,7 +81,7 @@ async def test_authenticated_account_organization_self_list_ok(
     outcome = await backend.organization.update(
         now=DateTime.now(),
         id=minimalorg.organization_id,
-        expired_on=DateTime.now(),
+        is_expired=True,
         active_users_limit=ActiveUsersLimit.limited_to(1),
         user_profile_outsider_allowed=False,
     )
