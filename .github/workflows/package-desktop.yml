@@ -460,13 +460,13 @@ jobs:
         timeout-minutes: 15
 
       # Do not upload sourcemaps if it's a PR from dependabot because it does not have access to secrets.
-      - name: Upload client electron sourcemaps
+      - name: Upload client electron sourcemap
         if: (!(github.event_name == 'pull_request' && github.actor == 'dependabot[bot]'))
-        run: npm run sentry:sourcemaps
+        run: npm run sentry:sourcemap
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
         working-directory: client/electron
-        timeout-minutes: 2
+        timeout-minutes: 3
 
       - name: Generate SBOM
         run: syft packages --config=.syft.yaml --output=spdx-json=client/electron/dist/Parsec-SBOM-Electron-${{ matrix.artifact_tag }}${{ matrix.hardened && '-hardened' || '' }}-${{ runner.arch }}.spdx.json .
