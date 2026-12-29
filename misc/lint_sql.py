@@ -215,6 +215,9 @@ if __name__ == "__main__":
             lint_sql_mod = ModuleType("__parsec_lint_sql")
             lint_sql_mod.lint_sql = lint_sql  # type: ignore
             sys.modules["__parsec_lint_sql"] = lint_sql_mod
+            # `server/pyproject.toml`'s `package = false` prevents uv from
+            # automatically installing the `parsec` package.
+            sys.path.insert(0, str(PROJECT_DIR / "server"))
             importlib.import_module("parsec.components.postgresql")
 
     if not all_good:
