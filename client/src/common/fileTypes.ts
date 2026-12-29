@@ -13,6 +13,7 @@ enum FileContentType {
   Text = 'text',
   PdfDocument = 'pdf-document',
   Presentation = 'presentation',
+  Archive = 'archive',
   Unknown = 'unknown',
 }
 
@@ -29,6 +30,7 @@ const OPENABLE_FILES = {
   AUDIOS: ['wav', 'mp3', 'ogg', 'flac', 'aac', 'm4a', 'opus', 'oga'],
   VIDEOS: ['mp4', 'mpeg', 'webm', 'mov', 'mkv'],
   PRESENTATIONS: ['pptx', 'odp'],
+  ARCHIVES: ['zip'],
   // For generic text/plain
   TEXTS: [
     'xml',
@@ -108,6 +110,7 @@ const DETECTABLE_FILES = {
   VIDEOS: [...OPENABLE_FILES.VIDEOS, 'avi', 'ts', 'm2ts', 'mts', 'flv', 'wmv', '3gp', 'mpg'],
   PRESENTATIONS: [...OPENABLE_FILES.PRESENTATIONS, 'ppt'],
   TEXTS: [...OPENABLE_FILES.TEXTS],
+  ARCHIVES: [...OPENABLE_FILES.ARCHIVES],
 };
 
 async function getMimeTypeFromBuffer(data: Uint8Array): Promise<string | undefined> {
@@ -149,6 +152,9 @@ function detectFile(name: EntryName, matcher: any): DetectedFileType {
   }
   if (matcher.PRESENTATIONS.includes(ext)) {
     return { type: FileContentType.Presentation, extension: ext };
+  }
+  if (matcher.ARCHIVES.includes(ext)) {
+    return { type: FileContentType.Archive, extension: ext };
   }
   return { type: FileContentType.Unknown, extension: ext };
 }
