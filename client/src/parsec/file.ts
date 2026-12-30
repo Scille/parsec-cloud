@@ -38,7 +38,14 @@ import {
   WorkspaceStatFolderChildrenError,
 } from '@/parsec/types';
 import { getUserInfoFromDeviceID } from '@/parsec/user';
-import { FileTimelineEntryTag, MoveEntryModeTag, UserProfile, WorkspaceFdReadErrorTag, libparsec } from '@/plugins/libparsec';
+import {
+  FileTimelineEntryTag,
+  MoveEntryModeTag,
+  EntryStat as ParsecEntryStat,
+  UserProfile,
+  WorkspaceFdReadErrorTag,
+  libparsec,
+} from '@/plugins/libparsec';
 import { DateTime } from 'luxon';
 
 export const DEFAULT_READ_SIZE = 1_024_000;
@@ -130,6 +137,25 @@ export async function entryStatById(
   return result as Result<EntryStatById, WorkspaceStatEntryError>;
 }
 
+// Converts in place the stat of a folder child, as returned by libparsec, to an `EntryStat`
+export function cookEntryStat(stat: ParsecEntryStat, name: EntryName, path: FsPath, lastUpdater?: UserInfo): EntryStat {
+  const isFile = stat.tag === FileType.File;
+  const isConfined = stat.confinementPoint !== null;
+  const cooked = stat as unknown as EntryStat;
+
+  cooked.created = DateTime.fromSeconds(stat.created as any as number);
+  cooked.updated = DateTime.fromSeconds(stat.updated as any as number);
+  if (stat.tag === FileType.File) {
+    (cooked as EntryStatFile).size = Number(stat.size);
+  }
+  cooked.isFile = (): boolean => isFile;
+  cooked.isConfined = (): boolean => isConfined;
+  cooked.name = name;
+  cooked.path = path;
+  cooked.lastUpdater = lastUpdater;
+  return cooked;
+}
+
 export async function statFolderChildren(
   workspaceHandle: WorkspaceHandle,
   path: FsPath,
@@ -160,23 +186,7 @@ export async function statFolderChildren(
     }
     if (!stat.confinementPoint || !excludeConfined) {
       const userInfoResult = await getUserInfoFromDeviceID(stat.lastUpdater);
-      stat.created = DateTime.fromSeconds(stat.created as any as number);
-      stat.updated = DateTime.fromSeconds(stat.updated as any as number);
-      if (stat.tag === FileType.File) {
-        (stat as unknown as EntryStatFile).size = Number(stat.size);
-        (stat as unknown as EntryStatFile).isFile = (): boolean => true;
-        (stat as unknown as EntryStatFile).name = name;
-        (stat as unknown as EntryStatFile).path = await Path.join(path, name);
-        (stat as unknown as EntryStatFile).isConfined = (): boolean => stat.confinementPoint !== null;
-        (stat as unknown as EntryStatFile).lastUpdater = userInfoResult.ok ? userInfoResult.value : undefined;
-      } else {
-        (stat as unknown as EntryStatFolder).isFile = (): boolean => false;
-        (stat as unknown as EntryStatFolder).name = name;
-        (stat as unknown as EntryStatFolder).path = await Path.join(path, name);
-        (stat as unknown as EntryStatFolder).isConfined = (): boolean => stat.confinementPoint !== null;
-        (stat as unknown as EntryStatFolder).lastUpdater = userInfoResult.ok ? userInfoResult.value : undefined;
-      }
-      cooked.push(stat as unknown as EntryStat);
+      cooked.push(cookEntryStat(stat, name, await Path.join(path, name), userInfoResult.ok ? userInfoResult.value : undefined));
     }
   }
 
