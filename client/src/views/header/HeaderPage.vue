@@ -138,6 +138,8 @@
           slot="primary"
           class="topbar-right"
         >
+          <global-search-input />
+
           <template v-if="!currentRouteIsOneOf([Routes.History, Routes.MyProfile, Routes.Invitations])">
             <div
               v-if="showInvitationsButton || (isSmallDisplay && !currentRouteIsWorkspaceManagementRoute())"
@@ -291,6 +293,7 @@ import { Information, InformationLevel, InformationManager, InformationManagerKe
 import useSidebarMenu from '@/services/sidebarMenu';
 import ProfileHeaderOrganization from '@/views/header/ProfileHeaderOrganization.vue';
 import WorkspaceSwitchModal from '@/views/header/WorkspaceSwitchModal.vue';
+import GlobalSearchInput from '@/views/search/GlobalSearchInput.vue';
 import { openSettingsModal } from '@/views/settings';
 import {
   IonButton,

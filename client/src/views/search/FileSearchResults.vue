@@ -99,9 +99,9 @@
 import NoSearchResults from '@/assets/images/no-element-file.svg?raw';
 import { detectFileContentType, FileContentType } from '@/common/fileTypes';
 import DocumentFilter from '@/components/files/explorer/DocumentFilter.vue';
-import FileSearchResultItem from '@/components/files/explorer/FileSearchResultItem.vue';
 import { DocumentFilters, DocumentFiltersIncludeAll, DocumentFiltersIncludeNone } from '@/components/files/types';
-import { SearchResult } from '@/parsec';
+import FileSearchResultItem from '@/components/search/FileSearchResultItem.vue';
+import { FileSearchResult } from '@/parsec';
 import { IonButton, IonIcon, IonList, IonListHeader, IonText } from '@ionic/vue';
 import { checkmark, text } from 'ionicons/icons';
 import { MsImage, MsReportText, MsReportTheme, MsSpinner, useWindowSize } from 'megashark-lib';
@@ -109,14 +109,14 @@ import { computed, ref } from 'vue';
 
 const props = defineProps<{
   pattern: string;
-  searchResults: Array<SearchResult>;
+  searchResults: Array<FileSearchResult>;
   active: boolean;
   multipleWorkspaces: boolean;
 }>();
 
 defineEmits<{
-  (e: 'itemClick', entry: SearchResult): void;
-  (e: 'menuItemClick', event: Event, entry: SearchResult, onFinished: () => void): void;
+  (e: 'itemClick', entry: FileSearchResult): void;
+  (e: 'menuItemClick', event: Event, entry: FileSearchResult, onFinished: () => void): void;
 }>();
 
 const { isLargeDisplay } = useWindowSize();

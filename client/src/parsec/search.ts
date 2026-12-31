@@ -5,7 +5,7 @@ import { EntryName, EntryStat, FsPath, WorkspaceHandle } from '@/parsec/types';
 import { getWorkspaceName } from '@/parsec/workspace';
 import * as FastFuzzy from 'fast-fuzzy';
 
-export interface SearchResult {
+export interface FileSearchResult {
   workspaceHandle: WorkspaceHandle;
   workspaceName: EntryName;
   stats: EntryStat;
@@ -76,7 +76,7 @@ export async function* fileSearch(
   root: FsPath,
   pattern: string,
   signal: AbortSignal,
-): AsyncGenerator<SearchResult> {
+): AsyncGenerator<FileSearchResult> {
   const rootResult = match(pattern, root);
   const stack: Array<{ path: FsPath; highlightedParent?: Array<HighlightSegment> }> = [
     {

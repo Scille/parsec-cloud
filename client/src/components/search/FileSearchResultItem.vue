@@ -127,7 +127,7 @@
 
 <script setup lang="ts">
 import { formatFileSize, getFileIcon } from '@/common/file';
-import { EntryStatFile, SearchResult } from '@/parsec';
+import { EntryStatFile, FileSearchResult } from '@/parsec';
 import { IonButton, IonIcon, IonItem, IonText } from '@ionic/vue';
 import { cloudDone, cloudOffline, ellipsisHorizontal } from 'ionicons/icons';
 import { Folder, formatTimeSince, MsImage, useWindowSize } from 'megashark-lib';
@@ -138,13 +138,13 @@ const menuOpened = ref(false);
 const { isSmallDisplay, isLargeDisplay } = useWindowSize();
 
 const props = defineProps<{
-  searchItem: SearchResult;
+  searchItem: FileSearchResult;
   disableContextMenu?: boolean;
 }>();
 
 const emits = defineEmits<{
-  (e: 'click', entry: SearchResult): void;
-  (e: 'menuClick', event: Event, entry: SearchResult, onFinished: () => void): void;
+  (e: 'click', entry: FileSearchResult): void;
+  (e: 'menuClick', event: Event, entry: FileSearchResult, onFinished: () => void): void;
 }>();
 
 const syncStatus = computed(() => {
