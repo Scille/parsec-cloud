@@ -113,6 +113,11 @@
       content="#fcfcfc"
     />
 
+    <!--
+      On Electron, the Content-Security-Policy only allows this inline script through its
+      SHA-256 hash. If you change anything inside the `<script>` tag (even whitespace),
+      update the hash in `electron/src/cspRules.ts` (the browser console error gives the new one).
+    -->
     <script>
       (function () {
         var lang = navigator.language || navigator.userLanguage;

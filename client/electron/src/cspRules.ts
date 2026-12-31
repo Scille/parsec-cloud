@@ -84,7 +84,8 @@ export function setupContentSecurityPolicy(customScheme: string): void {
 
   const CSP_RULE = buildPolicy([
     [CspDirective.DefaultSrc, [customProtocol, 'devtools:']],
-    [CspDirective.ScriptSrc, [customProtocol, "'unsafe-inline'", 'https://*.stripe.com']],
+    // The hash allows the inline script in `client/index.html`, and must be updated whenever this script changes.
+    [CspDirective.ScriptSrc, [customProtocol, "'sha256-+2WIAh4fDT1QgxXgLGiWqb0XYwsCe9IdCn+GWux2gpY='", 'https://*.stripe.com']],
     [CspDirective.ImgSrc, [customProtocol, 'blob:', 'data:', 'https:', 'http:']],
     [CspDirective.StyleSrc, [customProtocol, "'unsafe-inline'", 'data:', 'https:', 'http:']],
     [CspDirective.FontSrc, [customProtocol, 'data:', 'https:*', 'http:*']],
@@ -103,7 +104,9 @@ export function setupContentSecurityPolicy(customScheme: string): void {
       return callback({ responseHeaders });
     }
 
-    if (details.resourceType !== 'mainFrame') {
+    // Only the app gets our policy: other pages (i.e. the SSO login page opened in a popup)
+    // must keep their own, otherwise their scripts would be blocked.
+    if (details.resourceType !== 'mainFrame' || !details.url.startsWith(customProtocol)) {
       return callback({ responseHeaders: details.responseHeaders });
     }
 
