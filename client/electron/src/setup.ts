@@ -25,7 +25,7 @@ export interface CapacitorElectronConfig {
   };
 }
 
-const AUTHORIZED_PROTOCOLS = ['http', 'https', 'parsec3'];
+const AUTHORIZED_PROTOCOLS = ['http:', 'https:', 'parsec3:'];
 const CHECK_UPDATE_INTERVAL = 1000 * 60 * 60; // 1 hour
 // `overlay` colors are the `normal` ones under a modal or popover backdrop.
 // Keep in sync with the theme and the backdrop opacity in src/theme.
@@ -465,7 +465,7 @@ export class ParsecApp {
     // Security
     this.MainWindow.webContents.setWindowOpenHandler((details) => {
       function isAuthorizedUrl(url: string): boolean {
-        return AUTHORIZED_PROTOCOLS.some((protocol) => url.startsWith(protocol));
+        return URL.canParse(url) && AUTHORIZED_PROTOCOLS.includes(new URL(url).protocol);
       }
 
       // Open browser on trying to reach an external link, but only if we know about it.
@@ -476,11 +476,8 @@ export class ParsecApp {
           this.log('warn', `App tried to open unauthorized URL ${details.url}`);
         }
       }
-      if (!details.url.includes(this.customScheme)) {
-        return { action: 'deny' };
-      } else {
-        return { action: 'allow' };
-      }
+      // Never open a second window: external links are handled by the browser, and the app only uses the main window.
+      return { action: 'deny' };
     });
 
     // The main window must only ever display the app: any other page would replace it, and
