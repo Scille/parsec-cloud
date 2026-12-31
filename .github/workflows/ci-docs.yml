@@ -1,4 +1,5 @@
 name: CI Docs
+run-name: CI Docs (${{ github.head_ref || github.ref_name }})
 
 on:
   workflow_call:
@@ -29,7 +30,8 @@ jobs:
       run:
         working-directory: docs
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Sparse checkout docs and server sources
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: |
             .github
@@ -39,7 +41,8 @@ jobs:
             server/tests
         timeout-minutes: 2
 
-      - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
+      - name: Install ripgrep
+        uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
           tool: ripgrep
 

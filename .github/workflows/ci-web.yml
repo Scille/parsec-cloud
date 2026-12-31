@@ -1,4 +1,5 @@
 name: CI Web
+run-name: CI Web (coverage=${{ inputs.enable-coverage }}) - ${{ github.head_ref || github.ref_name }}
 
 on:
   workflow_call:
@@ -55,6 +56,7 @@ jobs:
           # Setting the server addr so that getServerConfig() returns the proper host for openBao
           PARSEC_SERVER_ADDR: parsec3://parsec-testbed-server:6777?no_ssl=true
     outputs:
+      # Passed downstream to playwright-run and playwright-reports to avoid recalculating cache keys
       npm-cache-key: ${{ steps.restore-cache.outputs.cache-matched-key || steps.restore-cache.outputs.cache-primary-key }}
       npm-cache-path: ${{ steps.cachedata.outputs.path }}
     steps:
@@ -363,6 +365,7 @@ jobs:
           retention-days: 1
 
   playwright-reports:
+    name: 📊 Merge & Upload Playwright Reports
     # Run the report if the initial pre-check (format, unit test pass) and the workflow is not cancelled
     # We do not depends on the result of the playwright runs.
     if: needs.test-web-app.result == 'success' && !cancelled()

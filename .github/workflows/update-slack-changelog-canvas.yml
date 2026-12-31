@@ -1,4 +1,5 @@
 name: Update Slack PRs changelog canvas
+run-name: Update Slack Changelog (#${{ github.event.pull_request.number }} - ${{ github.event.pull_request.title }})
 
 # Each time a PR targeting `master` or a `releases/*` branch is merged, update
 # the Slack canvas used to redact the WIP changelog.
