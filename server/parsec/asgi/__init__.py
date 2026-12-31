@@ -234,12 +234,10 @@ def app_factory(
         # `Last-Event-ID` is used for SSE synchronization when an interruption occurs.
         # The `Api-Version` is send in all RPC and editics APIs requests.
         allow_headers=["Api-Version", "Authorization", "User-Agent", "Last-Event-ID"],
-        # Needed to be able to retrieve and show server version in the web app
-        # The `X-App-Server` header is used starting with v3.12 (in v3.10 and v3.11 we used the Server header, see #13558)
         # The `Api-Version` is send in all RPC and editics APIs responses.
         # The `Supported-Api-Versions` is send in all RPC and editics APIs responses
         # when the request contains an incompatible `Api-Version` header.
-        expose_headers=["X-App-Server", "Api-Version", "Supported-Api-Versions"],
+        expose_headers=["Api-Version", "Supported-Api-Versions"],
     )
     logger.debug(f"Allowed origins: {cors_allow_origins}")
     app.state.backend = backend
@@ -417,14 +415,6 @@ async def serve_parsec_asgi_app(
     # `app.state.backend` must be overwritten by caller !
     assert app.state.backend is not None
     assert not parsec_version.startswith("v")
-    if app.debug:
-        # ex: parsec/3.0.1+dev1
-        server_header = f"parsec/{parsec_version}"
-    else:
-        # Exposing a precise version may help potential attackers identify known vulnerabilities.
-        v_major, v_minor, _ = parsec_version.split(".", 2)
-        # ex: parsec/3.10
-        server_header = f"parsec/{v_major}.{v_minor}"
 
     logger.debug("Using the following TLS ciphers suite", ciphers=ssl_ciphers)
 
@@ -434,11 +424,8 @@ async def serve_parsec_asgi_app(
         app=app,
         host=host,
         port=port,
-        # Note this only tells uvicorn to NOT include its own "Server: uvicorn" header,
-        # but it does not affect the headers added just below.
+        # Note this only tells uvicorn to NOT include its own "Server: uvicorn" header.
         server_header=False,
-        # Using X-App-Server because Server header is usually stripped by reverse proxies, load balancers or CDN in prod
-        headers=[("X-App-Server", server_header)],
         log_level="info",
         # Remove default log config to inherit instead the one we set in `parsec.logging`
         log_config=None,

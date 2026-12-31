@@ -493,6 +493,13 @@ class BaseAuthenticatedRpcClient:
         raw_rep = await self._do_request(req.dump(), "authenticated")
         return authenticated_cmds.latest.realm_update_archiving.Rep.load(raw_rep)
 
+    async def server_version(
+        self,
+    ) -> authenticated_cmds.latest.server_version.Rep:
+        req = authenticated_cmds.latest.server_version.Req()
+        raw_rep = await self._do_request(req.dump(), "authenticated")
+        return authenticated_cmds.latest.server_version.Rep.load(raw_rep)
+
     async def shamir_recovery_delete(
         self, shamir_recovery_deletion_certificate: bytes
     ) -> authenticated_cmds.latest.shamir_recovery_delete.Rep:

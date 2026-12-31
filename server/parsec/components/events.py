@@ -14,6 +14,7 @@ from uuid import UUID
 import anyio
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
 
+from parsec import __version__ as parsec_version
 from parsec._parsec import (
     DeviceID,
     OrganizationID,
@@ -21,6 +22,7 @@ from parsec._parsec import (
     UserProfile,
     VlobID,
     anonymous_server_cmds,
+    authenticated_cmds,
 )
 from parsec.api import api
 from parsec.client_context import AnonymousServerClientContext, AuthenticatedClientContext
@@ -566,3 +568,13 @@ class BaseEventsComponent:
                 p.str for p in self._config.advisory_device_file_protection
             ],
         )
+
+    # Same as api_server_config above, this API has nothing to do with the event component
+    # maybe it will be time for the orphans to go on on their own
+    @api
+    async def api_server_version(
+        self,
+        client_ctx: AuthenticatedClientContext,
+        req: authenticated_cmds.latest.server_version.Req,
+    ) -> authenticated_cmds.latest.server_version.Rep:
+        return authenticated_cmds.latest.server_version.RepOk(parsec_version)

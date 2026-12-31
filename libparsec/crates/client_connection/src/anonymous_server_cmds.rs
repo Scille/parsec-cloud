@@ -67,22 +67,11 @@ impl AnonymousServerCmds {
     where
         T: ProtocolRequest<API_LATEST_MAJOR_VERSION> + Debug + 'static,
     {
-        self.send_verbose(request).await.map(|(rep, _)| rep)
-    }
-
-    /// Returns response, server version
-    pub async fn send_verbose<T>(
-        &self,
-        request: T,
-    ) -> ConnectionResult<(<T>::Response, Option<String>)>
-    where
-        T: ProtocolRequest<API_LATEST_MAJOR_VERSION> + Debug + 'static,
-    {
         #[cfg(feature = "test-with-testbed")]
         let request = {
             match self.send_hook.high_level_send(request).await {
                 crate::testbed::HighLevelSendResult::Resolved(rep) => {
-                    return Ok((rep?, Some("testbed".to_string())));
+                    return rep;
                 }
                 crate::testbed::HighLevelSendResult::PassToLowLevel(req) => req,
             }
@@ -93,10 +82,10 @@ impl AnonymousServerCmds {
         // Split non-generic code out of `send` to limit the amount of code generated
         // by monomorphization
         let api_version = api_version_major_to_full(T::API_MAJOR_VERSION);
-        let (response_body, version) = self.internal_send(api_version, request_body).await?;
+        let response_body = self.internal_send(api_version, request_body).await?;
 
         let rep = T::api_load_response(&response_body)?;
-        Ok((rep, version))
+        Ok(rep)
     }
 
     /// Returns (content, server version)
@@ -104,7 +93,7 @@ impl AnonymousServerCmds {
         &self,
         api_version: &ApiVersion,
         request_body: Vec<u8>,
-    ) -> Result<(Bytes, Option<String>), ConnectionError> {
+    ) -> Result<Bytes, ConnectionError> {
         let api_version_header_value = HeaderValue::from_str(&api_version.to_string())
             .expect("api version must contains valid char");
         let request_builder = self.client.post(self.url.clone());
@@ -116,18 +105,10 @@ impl AnonymousServerCmds {
         #[cfg(not(feature = "test-with-testbed"))]
         let resp = req.send().await?;
 
-        let server_version = resp
-            .headers()
-            // The "X-App-Server" header is used starting with v3.12 (see #13558)
-            .get("X-App-Server")
-            // The "Server" header was introduced in v3.10 and used until v3.11
-            .or_else(|| resp.headers().get("Server"))
-            .and_then(|v| Some(v.to_str().ok()?.to_string()));
-
         match resp.status().as_u16() {
             200 => {
                 let response_body = resp.bytes().await?;
-                Ok((response_body, server_version))
+                Ok(response_body)
             }
 
             // HTTP codes used by Parsec

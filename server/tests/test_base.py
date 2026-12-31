@@ -55,10 +55,7 @@ async def test_cors(backend: Backend) -> None:
         )
         assert rep.status_code == 200
         assert rep.headers["Access-Control-Allow-Origin"] == "https://parsec.invalid"
-        assert (
-            rep.headers["Access-Control-Expose-Headers"]
-            == "X-App-Server, Api-Version, Supported-Api-Versions"
-        )
+        assert rep.headers["Access-Control-Expose-Headers"] == "Api-Version, Supported-Api-Versions"
 
         rep = await client.options(
             "http://parsec.invalid/",

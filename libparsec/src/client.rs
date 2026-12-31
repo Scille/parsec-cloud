@@ -13,11 +13,11 @@ pub use libparsec_client::{
     ClientListUserDevicesError, ClientListUsersError, ClientListWorkspaceTimelineError,
     ClientListWorkspaceUserRoleChangesError, ClientListWorkspaceUsersError,
     ClientListWorkspacesInfoError, ClientOrganizationInfoError, ClientRenameWorkspaceError,
-    ClientRevokeUserError, ClientSelfPromoteToWorkspaceOwnerError, ClientSetupShamirRecoveryError,
-    ClientShareWorkspaceError, ClientUserUpdateProfileError, DeviceInfo, OrganizationInfo,
-    OtherShamirRecoveryInfo, RequestedRealmArchivingConfiguration, SelfShamirRecoveryInfo,
-    ServerOrganizationConfig, Tos, UserInfo, WorkspaceInfo, WorkspaceInfoItem,
-    WorkspaceTimelineEntry, WorkspaceUserAccessInfo, WorkspaceUserRoleChange,
+    ClientRevokeUserError, ClientSelfPromoteToWorkspaceOwnerError, ClientServerVersionError,
+    ClientSetupShamirRecoveryError, ClientShareWorkspaceError, ClientUserUpdateProfileError,
+    DeviceInfo, OrganizationInfo, OtherShamirRecoveryInfo, RequestedRealmArchivingConfiguration,
+    SelfShamirRecoveryInfo, ServerOrganizationConfig, Tos, UserInfo, WorkspaceInfo,
+    WorkspaceInfoItem, WorkspaceTimelineEntry, WorkspaceUserAccessInfo, WorkspaceUserRoleChange,
 };
 pub use libparsec_client_connection::ConnectionError;
 use libparsec_platform_async::event::{Event, EventListener};
@@ -813,6 +813,11 @@ pub async fn client_pki_get_addr(
 ) -> Result<ParsecPkiEnrollmentAddr, PkiGetAddrError> {
     let client = borrow_client(client)?;
     Ok(client.pki_get_addr().await)
+}
+
+pub async fn client_server_version(client: Handle) -> Result<String, ClientServerVersionError> {
+    let client = borrow_client(client)?;
+    client.server_version().await
 }
 
 pub fn is_path_confined(client: Handle, path: &str) -> bool {

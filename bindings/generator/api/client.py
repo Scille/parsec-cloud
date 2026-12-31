@@ -1047,5 +1047,19 @@ async def client_get_organization_bootstrap_date(
     raise NotImplementedError
 
 
+class ClientServerVersionError(ErrorVariant):
+    class Internal:
+        pass
+
+    class Offline:
+        pass
+
+
+async def client_server_version(
+    client_handle: Handle,
+) -> Result[str, ClientServerVersionError]:
+    raise NotImplementedError
+
+
 def is_path_confined(client: Handle, path: Ref[str]) -> bool:
     raise NotImplementedError

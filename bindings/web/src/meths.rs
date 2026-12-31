@@ -3807,27 +3807,12 @@ fn struct_server_config_js_to_rs(obj: JsValue) -> Result<libparsec::ServerConfig
             converted
         }
     };
-    let server_version = {
-        let js_val = Reflect::get(&obj, &"serverVersion".into())?;
-        if js_val.is_null() {
-            None
-        } else {
-            Some(
-                js_val
-                    .dyn_into::<JsString>()
-                    .ok()
-                    .and_then(|s| s.as_string())
-                    .ok_or_else(|| TypeError::new("Not a string"))?,
-            )
-        }
-    };
     Ok(libparsec::ServerConfig {
         account,
         cryptpad,
         organization_bootstrap,
         openbao,
         advisory_device_file_protection,
-        server_version,
     })
 }
 
@@ -3871,15 +3856,6 @@ fn struct_server_config_rs_to_js(rs_obj: libparsec::ServerConfig) -> Result<JsVa
         &"advisoryDeviceFileProtection".into(),
         &js_advisory_device_file_protection,
     )?;
-    let js_server_version = match rs_obj.server_version {
-        Some(val) =>
-        {
-            #[allow(clippy::useless_asref)]
-            JsValue::from_str(val.as_ref())
-        }
-        None => JsValue::NULL,
-    };
-    Reflect::set(&js_obj, &"serverVersion".into(), &js_server_version)?;
     Ok(js_obj)
 }
 
@@ -13009,6 +12985,36 @@ fn variant_client_self_promote_to_workspace_owner_error_rs_to_js(
                 &js_obj,
                 &"tag".into(),
                 &"ClientSelfPromoteToWorkspaceOwnerErrorWorkspaceNotFound".into(),
+            )?;
+        }
+    }
+    Ok(js_obj)
+}
+
+// ClientServerVersionError
+
+#[allow(dead_code)]
+fn variant_client_server_version_error_rs_to_js(
+    rs_obj: libparsec::ClientServerVersionError,
+) -> Result<JsValue, JsValue> {
+    let js_obj = Object::new().into();
+    let js_display = &rs_obj.to_string();
+    Reflect::set(&js_obj, &"error".into(), &js_display.into())?;
+    match rs_obj {
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::ClientServerVersionError::Internal { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"ClientServerVersionErrorInternal".into(),
+            )?;
+        }
+        #[allow(clippy::unneeded_struct_pattern)]
+        libparsec::ClientServerVersionError::Offline { .. } => {
+            Reflect::set(
+                &js_obj,
+                &"tag".into(),
+                &"ClientServerVersionErrorOffline".into(),
             )?;
         }
     }
@@ -29413,6 +29419,34 @@ pub fn clientSelfPromoteToWorkspaceOwner(client: u32, realm_id: String) -> Promi
                 let js_obj = Object::new().into();
                 Reflect::set(&js_obj, &"ok".into(), &false.into())?;
                 let js_err = variant_client_self_promote_to_workspace_owner_error_rs_to_js(err)?;
+                Reflect::set(&js_obj, &"error".into(), &js_err)?;
+                js_obj
+            }
+        })
+    }))
+}
+
+// client_server_version
+#[allow(non_snake_case)]
+#[wasm_bindgen]
+pub fn clientServerVersion(client_handle: u32) -> Promise {
+    future_to_promise(libparsec::WithTaskIDFuture::from(async move {
+        let ret = libparsec::client_server_version(client_handle).await;
+        Ok(match ret {
+            Ok(value) => {
+                let js_obj = Object::new().into();
+                Reflect::set(&js_obj, &"ok".into(), &true.into())?;
+                let js_value = {
+                    #[allow(clippy::useless_asref)]
+                    JsValue::from_str(value.as_ref())
+                };
+                Reflect::set(&js_obj, &"value".into(), &js_value)?;
+                js_obj
+            }
+            Err(err) => {
+                let js_obj = Object::new().into();
+                Reflect::set(&js_obj, &"ok".into(), &false.into())?;
+                let js_err = variant_client_server_version_error_rs_to_js(err)?;
                 Reflect::set(&js_obj, &"error".into(), &js_err)?;
                 js_obj
             }
