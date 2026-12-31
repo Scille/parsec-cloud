@@ -1,4 +1,5 @@
 name: ci
+run-name: CI (${{ github.head_ref || github.ref_name }}) - ${{ github.event_name }}
 
 on:
   workflow_dispatch:
@@ -25,6 +26,7 @@ permissions:
 
 jobs:
   dispatch:
+    name: 🚦 Dispatch & Path Filter
     runs-on: ubuntu-24.04
     outputs:
       rust: ${{ steps.need-check.outputs.rust }}
@@ -116,6 +118,7 @@ jobs:
         shell: python
 
   spelling:
+    name: 📝 Spellcheck
     uses: ./.github/workflows/cspell.yml
 
   ##############################################################################

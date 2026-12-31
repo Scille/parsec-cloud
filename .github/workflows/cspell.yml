@@ -1,4 +1,5 @@
 name: cspell
+run-name: Spellcheck (${{ github.ref != 'refs/heads/master' && !contains(github.ref, 'gh-readonly-queue') && 'incremental' || 'full' }}) - ${{ github.head_ref || github.ref_name }}
 
 on:
   workflow_call:
@@ -18,6 +19,7 @@ permissions:
 
 jobs:
   cspell:
+    name: 📝 Run CSpell
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout the repository

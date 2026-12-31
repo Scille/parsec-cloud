@@ -1,4 +1,5 @@
 name: Publish package
+run-name: Publish (${{ inputs.release_tag || github.ref_name }}, nightly=${{ inputs.nightly }}) - ${{ github.event_name }}
 
 on:
   workflow_dispatch:

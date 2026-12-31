@@ -1,5 +1,6 @@
 # When a tag is push on the repo, this workflow will run to create a release and add some artifact to it.
 name: Releaser
+run-name: Releaser (${{ env.NIGHTLY_RELEASE == 'true' && 'nightly' || github.ref_name }}) - ${{ github.event_name }}
 
 on:
   pull_request:

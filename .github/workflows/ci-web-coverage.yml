@@ -1,4 +1,5 @@
 name: CI Web Coverage
+run-name: CI Web Coverage (${{ github.ref_name }}) by @${{ github.actor }}
 
 # Manual entry point for `ci-web.yml`'s e2e coverage report, meant to be checked occasionally
 # (not on every push/PR) rather than run automatically.

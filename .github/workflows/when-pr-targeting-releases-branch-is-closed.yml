@@ -1,4 +1,5 @@
 name: PR targeting releases branch is closed
+run-name: Close Release Issues (#${{ github.event.pull_request.number }} -> ${{ github.base_ref }})
 
 on:
   pull_request:
