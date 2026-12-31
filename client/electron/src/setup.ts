@@ -483,9 +483,12 @@ export class ParsecApp {
       }
     });
 
+    // The main window must only ever display the app: any other page would replace it, and
+    // would be given access to what the preload script exposes (`nativeAPI`, libparsec).
     this.MainWindow.webContents.on('will-navigate', (event) => {
-      if (!this.MainWindow.webContents.getURL().includes(this.customScheme)) {
+      if (!URL.canParse(event.url) || new URL(event.url).protocol !== `${this.customScheme}:`) {
         event.preventDefault();
+        this.log('warn', `Blocked navigation to ${event.url}`);
       }
     });
   }
