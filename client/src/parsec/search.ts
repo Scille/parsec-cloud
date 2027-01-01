@@ -1,9 +1,11 @@
 // Parsec Cloud (https://parsec.cloud) Copyright (c) AGPL-3.0-only 2016-present Scille SAS
 
-import { statFolderChildren } from '@/parsec/file';
-import { EntryName, EntryStat, FsPath, WorkspaceHandle } from '@/parsec/types';
+import { highlight, HighlightSegment, match, MatchResult } from '@/common/search';
+import { cookEntryStat } from '@/parsec/file';
+import { DeviceID, EntryName, EntryStat, FileType, FsPath, UserInfo, WorkspaceHandle } from '@/parsec/types';
+import { getUserInfoFromDeviceID } from '@/parsec/user';
 import { getWorkspaceName } from '@/parsec/workspace';
-import * as FastFuzzy from 'fast-fuzzy';
+import { libparsec, EntryStat as ParsecEntryStat } from '@/plugins/libparsec';
 
 export interface SearchResult {
   workspaceHandle: WorkspaceHandle;
@@ -15,68 +17,28 @@ export interface SearchResult {
   highlightedPath?: Array<HighlightSegment>;
 }
 
-// Part of a name or path, `match` indicating if it should be highlighted.
-// Names are user inputs: segments are rendered as text (never as HTML) so that
-// they cannot inject anything in the page.
-export interface HighlightSegment {
-  text: string;
-  match: boolean;
-}
-
-export interface MatchResult {
-  index: number;
-  length: number;
-}
-
-function match(pattern: string, value: FsPath | EntryName): Array<MatchResult> {
-  const matches = [];
-  let index = 0;
-  // It matches the first occurrence, so we call it multiple times, moving the index in the string
-  while (index < value.length) {
-    const result = FastFuzzy.search(pattern, [value.slice(index)], {
-      returnMatchData: true,
-      ignoreCase: true,
-      ignoreSymbols: false,
-      threshold: pattern.length < 5 ? 0.9 : 0.75,
-    });
-    if (result && result.length > 0) {
-      matches.push({ index: result[0].match.index + index, length: result[0].match.length });
-      index += result[0].match.index + result[0].match.length;
-    } else {
-      index += value.length;
-    }
-  }
-  return matches;
-}
-
-function highlight(value: FsPath | EntryName, matches: Array<MatchResult>): Array<HighlightSegment> {
-  const segments: Array<HighlightSegment> = [];
-  let lastIndex = 0;
-
-  for (const matchResult of matches) {
-    if (matchResult.index > lastIndex) {
-      segments.push({ text: value.slice(lastIndex, matchResult.index), match: false });
-    }
-    segments.push({ text: value.slice(matchResult.index, matchResult.index + matchResult.length), match: true });
-    lastIndex = matchResult.index + matchResult.length;
-  }
-  if (lastIndex < value.length) {
-    segments.push({ text: value.slice(lastIndex), match: false });
-  }
-  return segments;
-}
-
-export const SearchInternals = {
-  match,
-  highlight,
-};
-
 export async function* fileSearch(
   workspaceHandle: WorkspaceHandle,
   root: FsPath,
   pattern: string,
   signal: AbortSignal,
 ): AsyncGenerator<SearchResult> {
+  function monitoredMatch(value: FsPath | EntryName): Array<MatchResult> {
+    const matches = match(pattern, value);
+    return matches;
+  }
+
+  const lastUpdaters = new Map<DeviceID, UserInfo | undefined>();
+
+  async function buildEntryStat(stat: ParsecEntryStat, name: EntryName, path: FsPath): Promise<EntryStat> {
+    if (!lastUpdaters.has(stat.lastUpdater)) {
+      const userInfoResult = await getUserInfoFromDeviceID(stat.lastUpdater);
+      lastUpdaters.set(stat.lastUpdater, userInfoResult.ok ? userInfoResult.value : undefined);
+    }
+    const entryStat = cookEntryStat(stat, name, path, lastUpdaters.get(stat.lastUpdater));
+    return entryStat;
+  }
+
   const rootResult = match(pattern, root);
   const stack: Array<{ path: FsPath; highlightedParent?: Array<HighlightSegment> }> = [
     {
@@ -92,39 +54,40 @@ export async function* fileSearch(
       return;
     }
     const { path, highlightedParent } = stack.pop()!;
-    const statsResult = await statFolderChildren(workspaceHandle, path, true, true);
+    const statsResult = await libparsec.workspaceStatFolderChildren(workspaceHandle, path);
     if (!statsResult.ok) {
       continue;
     }
-    for (const entry of statsResult.value) {
-      const result = match(pattern, entry.name);
+    for (const [name, stat] of statsResult.value) {
+      if (stat.confinementPoint) {
+        continue;
+      }
+      const entryPath = path === '/' ? `/${name}` : `${path}/${name}`;
+      const isFile = stat.tag === FileType.File;
+      const result = monitoredMatch(name);
 
-      if (result.length) {
+      if (result.length || highlightedParent) {
+        const entryStat = await buildEntryStat(stat, name, entryPath);
+
+        // Could have been aborted while listing the folder or getting the stats
+        if (signal.aborted) {
+          return;
+        }
         yield {
           workspaceHandle: workspaceHandle,
           workspaceName: wkName,
-          stats: entry,
+          stats: entryStat,
           parent: path,
-          titleMatch: true,
-          highlightedName: highlight(entry.name, result),
-          highlightedPath: highlightedParent,
-        };
-      } else if (highlightedParent) {
-        yield {
-          workspaceHandle: workspaceHandle,
-          workspaceName: wkName,
-          stats: entry,
-          parent: path,
-          titleMatch: false,
-          highlightedName: undefined,
+          titleMatch: result.length > 0,
+          highlightedName: result.length ? highlight(name, result) : undefined,
           highlightedPath: highlightedParent,
         };
       }
-      if (!entry.isFile()) {
-        const pathResult = match(pattern, entry.path);
+      if (!isFile) {
+        const pathResult = monitoredMatch(entryPath);
         stack.push({
-          path: entry.path,
-          highlightedParent: pathResult.length ? highlight(entry.path, pathResult) : undefined,
+          path: entryPath,
+          highlightedParent: pathResult.length ? highlight(entryPath, pathResult) : undefined,
         });
       }
 
